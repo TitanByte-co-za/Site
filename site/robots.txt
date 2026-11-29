@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://titanbyte.co.za/sitemap.xml
