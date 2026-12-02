@@ -381,6 +381,10 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await archivedRow.locator('[data-archive]').click();
     await archivedRow.getByRole('button',{name:'Archive'}).waitFor();
     const customer=page.locator('#customer-list article').filter({hasText:'UI Prospect'});
+    await customer.locator('details').first().locator('summary').click();
+    await customer.locator('[data-customer-edit] [name="business"]').fill('UI Prospect Updated');
+    await customer.getByRole('button',{name:'Save customer details'}).click();
+    await customer.locator('[data-customer-status]').getByText('Customer details saved and audited.').waitFor();
     const projects=customer.locator('[data-projects]');
     await projects.locator('summary').click();
     await projects.getByRole('button',{name:'New project'}).click();

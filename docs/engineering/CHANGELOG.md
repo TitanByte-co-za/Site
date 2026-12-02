@@ -14,6 +14,7 @@
 - Show linked quote summaries in CRM customer profiles.
 - Add reversible, audited enquiry archiving and an opt-in archived queue filter.
 - Show bounded audited staff activity on CRM customer profiles.
+- Add staff dashboard editing for validated CRM contact/company details and status.
 - Restrict staff suspension to role-bearing accounts and serialize the offline last-super-admin guard.
 - Limit SMTP worker error logs to syntax-validated short codes, omitting provider error text.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
