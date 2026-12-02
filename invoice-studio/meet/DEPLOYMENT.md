@@ -24,6 +24,8 @@ openssl rand -hex 32
 
 Use the two generated values as the LiveKit key and secret in both files. Set the advertised routable IPv4 address and TURN domain in `livekit.yaml`. Set HTTPS/WSS origins and the actual positive numeric TitanByte operator user IDs in `.env`. Confirm the IDs against existing accounts through a private administrator console before binding the public site. Restrict direct access to the gateway, Twirp and metrics. Do not expose any storage mount or allocation ports as an HTTP route.
 
+Before starting services, verify the effective host **and provider** firewall from an independent external network. Public TCP 7880 must not accept direct LiveKit HTTP/Twirp or WebSocket signaling; ports 8080 and 6789 must remain private. The public `/rtc` WSS endpoint should be reachable only through Caddy's `forward_auth` gate. Repeat the direct-port and re-entry checks on staging after firewall or proxy changes. Do not rely on the Compose file alone to enforce these host-network firewall rules.
+
 ```sh
 sh deploy.sh
 docker compose -f compose.production.yml ps
