@@ -14,7 +14,7 @@ Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`,
 
 The queue supports search/status filtering, assignment, status changes, internal notes and reversible archiving. Archived enquiries are hidden by default; use “Include archived enquiries” to find and restore them. Archiving retains the record and does not change its configured expiry. Converting an enquiry creates or returns its linked prospect. Customer records, notes and quote drafts inherit the enquiry's expiry. Avoid putting unnecessary sensitive information into internal notes.
 
-Customer profiles let management, sales and super-admin staff update validated contact/company details and status, and show linked quote summaries and audited staff activity. These roles can also create projects and change their title, description or lifecycle status. Project records inherit the customer expiry; the activity timeline is not a customer communication log, and this feature does not store project files, contracts or customer communications.
+Customer profiles let management, sales and super-admin staff update validated contact/company details and status, and show linked quote summaries and audited staff activity. These roles can also create projects and edit the project title, description and lifecycle status. Project records inherit the customer expiry; the activity timeline is not a customer communication log, and this feature does not store project files, contracts or customer communications.
 
 Public intake is disabled unless the approved notice version and bounded retention settings are supplied with `ENQUIRY_INTAKE_ENABLED=true`. Enabling those settings is a business/privacy decision, not part of staff onboarding.
 

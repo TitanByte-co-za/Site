@@ -392,8 +392,10 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await projectForm.getByLabel('Project title').fill('UI discovery project');
     await projectForm.locator('textarea[name="description"]').fill('Synthetic browser test project');
     await projectForm.getByRole('button',{name:'Create project'}).click();
-    await projects.locator('article').filter({hasText:'UI discovery project'}).waitFor();
-    const projectCard=projects.locator('article').filter({hasText:'UI discovery project'});
+    await projects.locator('article').first().waitFor();
+    const projectCard=projects.locator('article').first();
+    await projectCard.locator('[name="title"]').fill('UI discovery updated');
+    await projectCard.locator('[name="description"]').fill('Updated from the staff dashboard');
     await projectCard.locator('select').selectOption('active');
     await projectCard.getByRole('button',{name:'Save project'}).click();
     await projectCard.getByRole('status').getByText('Project updated.').waitFor();
