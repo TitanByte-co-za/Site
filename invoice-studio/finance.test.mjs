@@ -69,6 +69,9 @@ test('company API rejects cross-site PATCH mutations before route handling',asyn
   const response=await ctx.call('/api/company/admin/projects/1',{cookie:admin.cookie,method:'PATCH',body:{status:'active'},headers:{Origin:'https://attacker.example','Sec-Fetch-Site':'cross-site'}});
   assert.equal(response.status,403);
   assert.match(response.data.error,/site origin/i);
+  const sameOrigin=await ctx.call('/api/company/admin/projects/1',{cookie:admin.cookie,method:'PATCH',body:{status:'active'},headers:{Origin:ctx.origin,'Sec-Fetch-Site':'same-origin'}});
+  assert.equal(sameOrigin.status,404);
+  assert.match(sameOrigin.data.error,/project not found/i);
 });
 
 test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
