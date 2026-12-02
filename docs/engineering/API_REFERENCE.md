@@ -1,6 +1,6 @@
 # Company Operations API
 
-All paths use the same origin and JSON request bodies. API responses are `application/json`; `/api` responses are `no-store`. Mutations require same-origin JSON requests under the server's existing origin guard.
+The endpoints below use the same origin. Mutating JSON endpoints require same-origin JSON requests under the server's existing origin guard. JSON API responses use `application/json`, and `/api` responses are `no-store`; endpoints that return documents use their documented content type instead.
 
 - `GET /healthz` performs a minimal SQLite readiness query and returns `{ status: "ok" }`; on database failure it returns 503 with `{ status: "unavailable" }`. It exposes no database path or operational secrets and uses `Cache-Control: no-store`.
 ## Legal records and privacy requests
