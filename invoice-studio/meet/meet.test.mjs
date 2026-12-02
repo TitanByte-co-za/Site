@@ -59,6 +59,8 @@ test('LiveKit grants and room policies are scoped',()=>{
 });
 test('authenticated meeting lifecycle and membership isolation',async t=>{
   const {origin}=await backend(t);
+  const health=await fetch(origin+meet+'/health').then(response=>response.json());
+  assert.equal(health.media,null,'the no-media sweeper should leave media health unreported');
   const host=(await auth(origin,'host-fixture')).cookie;
   const outsider=(await auth(origin,'unrelated-fixture')).cookie;
   const admin=(await auth(origin,'admin-fixture')).cookie;
