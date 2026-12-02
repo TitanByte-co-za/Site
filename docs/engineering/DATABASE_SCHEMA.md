@@ -10,6 +10,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_notification_outbox`: one staff-alert row per enquiry. Contains no mail address or body; tracks pending, sending, sent, failed and uncertain delivery states and attempt count.
 - `company_customers`: CRM prospect created from a converted enquiry; unique source relation, status and matching expiry.
 - `company_customer_notes`: staff-only profile notes; cascades with prospect deletion.
+- `company_projects`: CRM project metadata linked to a customer; title, description, constrained lifecycle status, creator and timestamps. Project expiry follows its customer and projects cascade when the customer is purged.
 - `company_quotes`: draft-only quote metadata. Defaults leave currency, VAT rate, terms version, VAT/total calculations and approval unset. Each quote inherits prospect expiry.
 - `company_quote_lines`: ordered line description, quantity in thousandths, and optional integer minor-unit unit price.
 - `company_quote_versions`: immutable API-created JSON snapshots for each draft creation/update.
@@ -17,7 +18,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
 - User accounts gain nullable `disabled_at` and `disabled_by` suspension metadata in migration `013-account-suspension.sql`; suspending a staff account revokes active sessions.
 
-Migrations added on this branch: `008-company-operations.sql` through `013-account-suspension.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts. Tests create isolated temporary databases; no real customer details are used.
+Migrations added on this branch: `008-company-operations.sql` through `014-company-projects.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts; migration 014 adds expiring CRM project metadata. Tests create isolated temporary databases; no real customer details are used.
 
 ## Retention and backups
 

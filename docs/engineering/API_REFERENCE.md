@@ -22,6 +22,7 @@ Requires a valid TitanByte account session and an entry in `company_roles`.
 - `GET /api/company/admin/enquiries/:id/notes` returns internal notes.
 - `GET /api/company/admin/customers?q=...` returns up to 100 searchable CRM records created by enquiry conversion.
 - `GET /api/company/admin/customers/:id` returns a prospect profile, linked enquiry context and internal notes.
+- Customer profiles also include up to 100 linked CRM projects. `POST /api/company/admin/customers/:id/projects` accepts a title and optional description, creates a planning project with the customer's expiry, and audits creation. `PATCH /api/company/admin/projects/:id` accepts validated title, description and/or status (`planning`, `active`, `on_hold`, `completed`, `cancelled`); management roles can update and changes are audited.
 - `PATCH /api/company/admin/customers/:id` accepts validated `name`, `email`, `phone`, `business`, `status` (`prospect`, `active`, `inactive`) and/or `note`. Updates are audited.
 - `GET /api/company/admin/quotes` lists actual quote drafts and status.
 - `POST /api/company/admin/customers/:id/quotes` accepts `title` and 1–100 `lineItems` with `description`, integer `quantityMilli` and optional nullable `unitPriceCents`. Creates an explicitly unapproved `DRAFT-TB-...` record with a version snapshot; currency, VAT and terms are unset and there is no approval or customer-send route.

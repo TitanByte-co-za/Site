@@ -138,7 +138,40 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     const id=Number(req.params.id), customer=db.prepare(`SELECT c.*,e.reference enquiryReference,e.service,e.goal,e.requirements FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.id=?`).get(id);
     if(!customer)return res.status(404).json({error:'Customer not found.'});
     const notes=db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id').all(id);
-    res.json({customer,notes});
+    const projects=db.prepare('SELECT id,reference,title,description,status,created_at createdAt,updated_at updatedAt FROM company_projects WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').all(id);
+    res.json({customer,notes,projects});
+  });
+  app.post('/api/company/admin/customers/:id/projects',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canManage.has(role))return res.status(403).json({error:'This role cannot create CRM projects.'});
+    const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:'Customer not found.'});
+    const customer=db.prepare('SELECT id,expires_at FROM company_customers WHERE id=?').get(id);
+    if(!customer)return res.status(404).json({error:'Customer not found.'});
+    const title=clean(req.body?.title,120),description=clean(req.body?.description,2000);
+    if(title.length<3)return res.status(400).json({error:'Enter a project title.'});
+    const now=new Date().toISOString(),reference='PROJ-TB-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+randomBytes(4).toString('hex').toUpperCase();
+    const projectId=transact(db,()=>{
+      const inserted=db.prepare("INSERT INTO company_projects(reference,customer_id,title,description,status,created_by,created_at,updated_at,expires_at) VALUES(?,?,?,?,'planning',?,?,?,?)")
+        .run(reference,id,title,description,user.id,now,now,customer.expires_at);
+      const projectId=Number(inserted.lastInsertRowid);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'project.created','project',projectId,now);
+      return projectId;
+    });
+    res.status(201).json({id:projectId,reference,title,description,status:'planning',createdAt:now});
+  });
+  app.patch('/api/company/admin/projects/:id',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canManage.has(role))return res.status(403).json({error:'This role cannot update CRM projects.'});
+    const id=Number(req.params.id),current=db.prepare('SELECT * FROM company_projects WHERE id=?').get(id);
+    if(!Number.isSafeInteger(id)||id<1||!current)return res.status(404).json({error:'Project not found.'});
+    const title=req.body?.title===undefined?current.title:clean(req.body.title,120),description=req.body?.description===undefined?current.description:clean(req.body.description,2000),status=req.body?.status===undefined?current.status:req.body.status;
+    if(title.length<3||!['planning','active','on_hold','completed','cancelled'].includes(status))return res.status(400).json({error:'Check the project title and status.'});
+    const now=new Date().toISOString();
+    transact(db,()=>{
+      db.prepare('UPDATE company_projects SET title=?,description=?,status=?,updated_at=? WHERE id=?').run(title,description,status,now,id);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'project.updated','project',id,now);
+    });
+    res.json({id,reference:current.reference,title,description,status,updatedAt:now});
   });
   app.patch('/api/company/admin/customers/:id',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
