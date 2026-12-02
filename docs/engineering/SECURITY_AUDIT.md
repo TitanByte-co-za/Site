@@ -13,6 +13,7 @@ Company enquiry intake is disabled by default. When enabled, configuration requi
 ## Priority risks and unknowns
 
 - Production HTTPS/proxy/firewall, secret storage/rotation, database filesystem protection, backups/restore, monitoring and incident readiness are unverified.
+- The Docker image creates `/data` as mode `0700` for its `node` owner. Host-mounted `DATA_DIR` permissions and Windows ACLs remain operator-managed and need staging verification.
 - The company role set, offline bootstrap, role-change audit, staff role screen and session revocation now exist. No MFA, general password reset/recovery or production bootstrap authorization exists. Meet admin remains separately scoped.
 - Enquiry retention runs in-process and depends on scheduled startup/hourly purge; multiple application replicas, backup expiration and legal holds are not addressed. Production retention/privacy approval is still required.
 - Cookie security and origin behavior depend on correct `NODE_ENV` and trusted proxy config.

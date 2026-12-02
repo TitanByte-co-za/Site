@@ -10,7 +10,7 @@ COPY invoice-studio/meet ./meet
 COPY invoice-studio/signature ./signature
 RUN npm run build:meet && npm prune --omit=dev --ignore-scripts
 COPY site /app/site
-RUN mkdir /data && chown node:node /data
+RUN install -d -m 0700 -o node -g node /data
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data
 VOLUME /data

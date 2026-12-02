@@ -7,7 +7,7 @@ This guide describes the current source configuration only. No host, production 
 - Node.js 24 is required. Install the locked dependencies with `npm ci --ignore-scripts --prefix invoice-studio`.
 - Start with `npm start --prefix invoice-studio`; build the Meet browser bundle first with `npm run build:meet --prefix invoice-studio`.
 - `HOST` defaults to `127.0.0.1`; `PORT` defaults to `8080`.
-- `DATA_DIR` selects the persistent private SQLite directory. Keep it outside the static site root, restrict OS access and include SQLite WAL state in operational backups.
+- `DATA_DIR` selects the persistent private SQLite directory. Keep it outside the static site root. On Linux, use a dedicated app-owned directory with mode `0700` and database files with mode `0600`; on Windows, use an ACL limited to the service account and designated operators. Include SQLite WAL state in operational backups.
 - Set `NODE_ENV=production` only when serving HTTPS; the session cookie's `Secure` attribute depends on it.
 - Set `TRUST_SINGLE_PROXY=1` only when exactly one trusted reverse proxy fronts the app. Rate limiting and origin checks require correct proxy configuration.
 - `STUDIO_JOB_INTERVAL_MS` controls existing recurring work (default 60 seconds; `0` disables its worker).
