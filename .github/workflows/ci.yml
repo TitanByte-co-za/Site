@@ -27,7 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: invoice-studio/package-lock.json
       - name: Install locked dependencies
-        run: npm ci --prefix invoice-studio
+        run: npm ci --ignore-scripts --prefix invoice-studio
       - name: Install Chromium for browser tests
         run: npm exec --prefix invoice-studio -- playwright install --with-deps chromium
       - name: Build Meet client
