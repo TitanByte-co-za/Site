@@ -19,5 +19,6 @@
 **/id_ed25519
 **/id_ecdsa
 **/id_dsa
+invoice-studio/meet/infrastructure
 **/*.zip
 **/*.test.mjs
