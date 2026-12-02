@@ -66,7 +66,7 @@ export function installCompanyOperations(app, db, account) {
     const result=transact(db,()=>{
       const inserted=db.prepare(`INSERT INTO company_enquiries(reference,name,email,phone,service,goal,business,budget,requirements,privacy_notice_version,created_at,updated_at,expires_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(reference,name,email,phone,service,goal,business,budget,requirements,notice,created,created,expiresAt);
-      db.prepare("INSERT INTO company_notification_outbox(enquiry_id,kind,created_at) VALUES(?,'staff_enquiry_alert',?)").run(inserted.lastInsertRowid,created);
+      db.prepare("INSERT INTO company_notification_outbox(enquiry_id,kind,created_at,updated_at) VALUES(?,'staff_enquiry_alert',?,?)").run(inserted.lastInsertRowid,created,created);
       return inserted;
     });
     res.status(201).json({reference,id:result.lastInsertRowid});
@@ -166,16 +166,17 @@ export function installCompanyOperations(app, db, account) {
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
     const role=roleOf(db,user.id); if(!role||!canReadSummary.has(role)) return res.status(403).json({error:'Company staff access required.'});
     const quotes=db.prepare(`SELECT status,COUNT(*) count FROM company_quotes GROUP BY status`).all();
-    const pendingNotifications=db.prepare("SELECT COUNT(*) n FROM company_notification_outbox WHERE status='pending'").get().n;
+    const notificationStatus=db.prepare("SELECT COALESCE(SUM(status IN ('pending','sending')),0) pending,COALESCE(SUM(status='failed'),0) failed,COALESCE(SUM(status='uncertain'),0) uncertain FROM company_notification_outbox").get();
+    const pendingNotifications=notificationStatus.pending;
     const openEnquiries=db.prepare("SELECT COUNT(*) n FROM company_enquiries WHERE status IN ('new','waiting')").get().n;
     if(role==='technical'){
       const assignedEnquiries=db.prepare("SELECT COUNT(*) n FROM company_enquiries WHERE assigned_to=? AND status IN ('new','in_progress','waiting')").get(user.id).n;
       return res.json({role,assignedEnquiries,outstandingActions:assignedEnquiries});
     }
     const quoteDrafts=db.prepare("SELECT COUNT(*) n FROM company_quotes WHERE status='draft'").get().n;
-    const pendingNotificationRows=db.prepare("SELECT o.id,o.status,o.created_at createdAt,e.reference FROM company_notification_outbox o JOIN company_enquiries e ON e.id=o.enquiry_id WHERE o.status='pending' ORDER BY o.id DESC LIMIT 20").all();
-    if(role==='management_readonly')return res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,outstandingActions:openEnquiries+quoteDrafts});
-    res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,pendingNotificationRows,outstandingActions:openEnquiries+quoteDrafts,recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
+    const pendingNotificationRows=db.prepare("SELECT o.id,o.status,o.created_at createdAt,e.reference FROM company_notification_outbox o JOIN company_enquiries e ON e.id=o.enquiry_id WHERE o.status IN ('pending','sending','failed','uncertain') ORDER BY o.id DESC LIMIT 20").all();
+    if(role==='management_readonly')return res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,failedNotifications:notificationStatus.failed,uncertainNotifications:notificationStatus.uncertain,outstandingActions:openEnquiries+quoteDrafts+notificationStatus.failed+notificationStatus.uncertain});
+    res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,failedNotifications:notificationStatus.failed,uncertainNotifications:notificationStatus.uncertain,pendingNotificationRows,outstandingActions:openEnquiries+quoteDrafts+notificationStatus.failed+notificationStatus.uncertain,recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
   });
   app.get('/api/company/admin/quotes',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

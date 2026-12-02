@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -15,6 +15,22 @@ import { recurringBatch, reminderBatch, deliver } from './automation.mjs';
 import { csv, xlsx } from './reports.mjs';
 import { totals, normalize } from './public/document.mjs';
 import { assignCompanyRole } from './company-operations.mjs';
+import { smtpSettings, createSmtpTransport, createMockMailTransport, renderEnquiryNotification, deliverCompanyOutbox } from './company-mail.mjs';
+
+test('company mail outbox migration preserves queued rows and enables delivery state tracking',()=>{
+  const db=new DatabaseSync(':memory:');
+  try{
+    db.exec(`PRAGMA foreign_keys=ON;
+      CREATE TABLE company_enquiries(id INTEGER PRIMARY KEY);
+      INSERT INTO company_enquiries VALUES(7);
+      CREATE TABLE company_notification_outbox(id INTEGER PRIMARY KEY,enquiry_id INTEGER NOT NULL REFERENCES company_enquiries(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('staff_enquiry_alert')),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sent','failed')),created_at TEXT NOT NULL,UNIQUE(enquiry_id,kind));
+      INSERT INTO company_notification_outbox VALUES(9,7,'staff_enquiry_alert','pending','2026-12-02T00:00:00.000Z');`);
+    db.exec(readFileSync(new URL('./migrations/012-company-mail-outbox.sql',import.meta.url),'utf8'));
+    assert.deepEqual({...db.prepare('SELECT id,enquiry_id,kind,status,attempts,created_at,updated_at FROM company_notification_outbox').get()},
+      {id:9,enquiry_id:7,kind:'staff_enquiry_alert',status:'pending',attempts:0,created_at:'2026-12-02T00:00:00.000Z',updated_at:'2026-12-02T00:00:00.000Z'});
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  }finally{db.close();}
+});
 
 const day=today();
 const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
@@ -40,7 +56,7 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
   }
   const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,NODE_ENV:'test',
     PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||'',
-    ENQUIRY_INTAKE_ENABLED:enquiryEnabled?'true':'false',ENQUIRY_PRIVACY_NOTICE_VERSION:enquiryEnabled?'test-notice-1':'',ENQUIRY_RETENTION_DAYS:enquiryEnabled?'30':''},
+    ENQUIRY_INTAKE_ENABLED:enquiryEnabled?'true':'false',ENQUIRY_PRIVACY_NOTICE_VERSION:enquiryEnabled?'test-notice-1':'',ENQUIRY_RETENTION_DAYS:enquiryEnabled?'30':'',COMPANY_OUTBOX_ENABLED:'false'},
     stdio:['ignore','pipe','pipe']});
   const closed=once(server,'exit');
   t.after(async()=>{
@@ -142,6 +158,31 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(summary.data.pendingNotificationRows[0].reference,created.data.reference);
   assert.equal(summary.data.quotes.find(row=>row.status==='draft').count,1);
   assert.equal(summary.data.outstandingActions,1);
+  const expiry=new Date(Date.now()+86400000).toISOString();
+  const other=ctx.db.prepare("INSERT INTO company_enquiries(reference,name,email,service,goal,privacy_notice_version,created_at,updated_at,expires_at) VALUES('TB-OTHER-00000000','Other Visitor','other@example.test','Other','Build something new','test-notice-1',?,?,?)").run(new Date().toISOString(),new Date().toISOString(),expiry);
+  assert.equal(smtpSettings({}),null);
+  const smtpEnv={SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_SECURE:'false',SMTP_USER:'test-user',SMTP_PASSWORD:'test-only-secret',COMPANY_EMAIL_FROM:'TitanByte <noreply@example.test>',COMPANY_NOTIFICATION_TO:'ops@example.test'};
+  const settings=smtpSettings(smtpEnv);
+  assert.equal(settings.port,587);
+  const transporter=createSmtpTransport(smtpEnv);assert.ok(transporter);transporter.close();
+  const template=renderEnquiryNotification({reference:'TB-<unsafe>',service:'<script>alert(1)</script>'},'https://titanbyte.co.za');
+  assert.match(template.html,/&lt;script&gt;/);assert.doesNotMatch(template.html,/<script>/);
+  const preview=createMockMailTransport(),messages=[],sendMail=preview.sendMail.bind(preview);
+  preview.sendMail=async message=>{const info=await sendMail(message);messages.push(info.message.toString());return info;};
+  const delivery=await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:preview,limit:1});
+  assert.equal(delivery.sent,1);
+  assert.equal(ctx.db.prepare('SELECT status,attempts FROM company_notification_outbox WHERE enquiry_id=?').get(created.data.id).status,'sent');
+  assert.match(messages[0],new RegExp(created.data.reference));
+  assert.doesNotMatch(messages[0],/visitor@example\.test/);
+  const another=ctx.db.prepare("INSERT INTO company_notification_outbox(enquiry_id,kind,created_at,updated_at) VALUES(?,'staff_enquiry_alert',?,?)").run(other.lastInsertRowid,new Date().toISOString(),new Date().toISOString());
+  const uncertain=await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:{sendMail:async()=>{throw Object.assign(Error('SMTP test failure'),{code:'ECONNECTION'});}}});
+  assert.equal(uncertain.uncertain,1);
+  assert.equal(ctx.db.prepare('SELECT status,last_error_category FROM company_notification_outbox WHERE id=?').get(another.lastInsertRowid).status,'uncertain');
+  assert.equal((await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:preview})).sent,0);
+  const mailSummary=await ctx.call('/api/company/admin/summary',{cookie:staff.cookie});
+  assert.equal(mailSummary.data.uncertainNotifications,1);
+  assert.equal(mailSummary.data.pendingNotificationRows.find(row=>row.id===another.lastInsertRowid).status,'uncertain');
+  preview.close();
   assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,2);
   const calculated=await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:staff.cookie,method:'PATCH',body:{currency:'ZAR',vatRateBps:1500}});
   assert.equal(calculated.data.subtotalCents,400000);
@@ -165,8 +206,6 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:readonly.cookie,method:'PATCH',body:{title:'Blocked edit'}})).status,403);
   const technician=await ctx.user('company-technician');
   ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)").run(technician.id,new Date().toISOString());
-  const expiry=new Date(Date.now()+86400000).toISOString();
-  const other=ctx.db.prepare("INSERT INTO company_enquiries(reference,name,email,service,goal,privacy_notice_version,created_at,updated_at,expires_at) VALUES('TB-OTHER-00000000','Other Visitor','other@example.test','Other','Build something new','test-notice-1',?,?,?)").run(new Date().toISOString(),new Date().toISOString(),expiry);
   assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{assignedTo:technician.id}})).status,200);
   assert.equal((await ctx.call('/api/company/admin',{cookie:technician.cookie})).data.enquiries.length,1);
   assert.equal((await ctx.call('/api/company/admin/summary',{cookie:technician.cookie})).data.assignedEnquiries,0);
@@ -206,6 +245,10 @@ test('company enquiries require configured privacy acceptance and are visible on
 
 test('company enquiry intake is disabled unless explicitly configured',async t=>{
   const ctx=await start(t);
+  const health=await ctx.call('/healthz');
+  assert.equal(health.status,200);
+  assert.deepEqual(health.data,{status:'ok'});
+  assert.equal(health.headers.get('cache-control'),'no-store');
   assert.equal((await ctx.call('/api/company/enquiries/config')).data.enabled,false);
   assert.equal((await ctx.call('/api/company/enquiries',{body:{}})).status,503);
 });

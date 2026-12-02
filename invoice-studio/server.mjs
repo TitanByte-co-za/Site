@@ -14,6 +14,7 @@ import { installProfiles } from './profile.mjs';
 import { installLegal, registrationLegal, recordAcceptance } from './legal.mjs';
 import { renderDocument, watermark, normalize, esc } from './public/document.mjs';
 import { installCompanyOperations } from './company-operations.mjs';
+import { smtpSettings, createSmtpTransport, deliverCompanyOutbox } from './company-mail.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const site=fileURLToPath(new URL('../site/',import.meta.url));
@@ -72,9 +73,28 @@ app.use(['/admin','/contact'],(req,res,next)=>{
 installMeet(app,db,account);
 installSignatureStudio(app,db,account);
 app.use(express.json({limit:'12mb'}));
+app.get('/healthz',(_req,res)=>{
+  res.set('Cache-Control','no-store');
+  try{db.prepare('SELECT 1').get();res.json({status:'ok'});}
+  catch{res.status(503).json({status:'unavailable'});}
+});
 installProfiles(app,db,account);
 installLegal(app,db,account);
 installCompanyOperations(app,db,account);
+if(process.env.COMPANY_OUTBOX_ENABLED==='true'){
+  const mail=smtpSettings(),origin=process.env.COMPANY_PUBLIC_ORIGIN;
+  if(!mail||!origin)throw new Error('Company email delivery requires complete SMTP, sender, recipient and public-origin settings.');
+  let publicOrigin;
+  try{const url=new URL(origin);if(url.protocol!=='https:'||url.origin!==origin||url.username||url.password)throw Error();publicOrigin=url.origin;}
+  catch{throw new Error('COMPANY_PUBLIC_ORIGIN must be an HTTPS origin with no path or credentials.');}
+  const interval=Number(process.env.COMPANY_OUTBOX_INTERVAL_MS||60000);
+  if(!Number.isSafeInteger(interval)||interval<1000||interval>2147483647)throw new Error('Invalid company outbox interval.');
+  const transport=createSmtpTransport();
+  const sendQueued=()=>deliverCompanyOutbox(db,{from:mail.from,to:mail.to,origin:publicOrigin,transport})
+    .catch(error=>console.error('Company outbox poll failed:',String(error?.code||error?.name||'unknown')));
+  const mailTimer=setInterval(sendQueued,interval);mailTimer.unref();
+  void sendQueued();
+}
 app.use(studioPath,(req,res,next)=>{
   res.set({'Cache-Control':'no-store','Content-Security-Policy':studioPolicy});
   if(!account(req)) return res.redirect(req.path==='/workspace.html'&&req.query.page==='subscription'?'/account/?next=subscription':'/account/?next=invoice');

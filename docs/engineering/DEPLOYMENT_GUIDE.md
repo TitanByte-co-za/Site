@@ -1,0 +1,18 @@
+# Deployment Preparation
+
+This guide describes the current source configuration only. No host, production environment or deployment is approved or verified.
+
+## Runtime settings
+
+- Node.js 24 is required. Install the locked dependencies with `npm ci --prefix invoice-studio`.
+- Start with `npm start --prefix invoice-studio`; build the Meet browser bundle first with `npm run build:meet --prefix invoice-studio`.
+- `HOST` defaults to `127.0.0.1`; `PORT` defaults to `8080`.
+- `DATA_DIR` selects the persistent private SQLite directory. Keep it outside the static site root, restrict OS access and include SQLite WAL state in operational backups.
+- Set `NODE_ENV=production` only when serving HTTPS; the session cookie's `Secure` attribute depends on it.
+- Set `TRUST_SINGLE_PROXY=1` only when exactly one trusted reverse proxy fronts the app. Rate limiting and origin checks require correct proxy configuration.
+- `STUDIO_JOB_INTERVAL_MS` controls existing recurring work (default 60 seconds; `0` disables its worker).
+- Online enquiry collection is off by default. Enable it only after review using `ENQUIRY_INTAKE_ENABLED=true`, `ENQUIRY_PRIVACY_NOTICE_VERSION=<approved-version>`, and `ENQUIRY_RETENTION_DAYS=<approved-1-to-3650-days>`. Define backup expiration separately.
+
+`GET /healthz` checks SQLite readiness. Before traffic, run migrations from the matching source version, confirm writable persistent storage, perform an encrypted SQLite backup and restore validation, verify SMTP/Cloudflare/hosting controls through their own approved procedures, and test account recovery and operational alerting. Staff enquiry SMTP delivery is implemented but gated; see [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md). Pending outbox rows remain queued while the worker is disabled.
+
+Follow the detailed backup and privacy procedures in [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md). Do not change Afrihost DNS/email, deploy, purchase services or enable production intake without explicit approvals and required management/legal decisions.

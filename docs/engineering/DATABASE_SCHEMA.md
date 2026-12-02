@@ -7,7 +7,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_roles`: one staff role per existing account; roles are assigned offline only.
 - `company_enquiries`: public enquiry, unique reference, status, assignee, notice version, creation/update times and configured expiry. Indexed for status/activity and assignee queues.
 - `company_enquiry_notes`: staff-only notes; cascades with enquiry deletion.
-- `company_notification_outbox`: one pending staff-alert row per enquiry. Contains no mail address or body; no sender is currently implemented.
+- `company_notification_outbox`: one staff-alert row per enquiry. Contains no mail address or body; tracks pending, sending, sent, failed and uncertain delivery states and attempt count.
 - `company_customers`: CRM prospect created from a converted enquiry; unique source relation, status and matching expiry.
 - `company_customer_notes`: staff-only profile notes; cascades with prospect deletion.
 - `company_quotes`: draft-only quote metadata. Defaults leave currency, VAT rate, terms version, VAT/total calculations and approval unset. Each quote inherits prospect expiry.
@@ -16,7 +16,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_audit_log`: actor, action, entity and timestamp for staff changes.
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
 
-Migrations added on this branch: `008-company-operations.sql`, `009-company-crm.sql`, `010-company-quotes.sql`, and `011-company-access-audit.sql`. Tests create isolated temporary databases; no real customer details are used.
+Migrations added on this branch: `008-company-operations.sql` through `012-company-mail-outbox.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking. Tests create isolated temporary databases; no real customer details are used.
 
 ## Retention and backups
 
