@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.mjs",
     "admin:role": "node assign-company-role.mjs",
-    "check": "node --check server.mjs && node --check company-operations.mjs && node --check company-mail.mjs && node --check company-quote-pdf.mjs && node --check assign-company-role.mjs && node --check ../site/assets/admin.mjs && node --check ../site/assets/account.mjs && node --check ../site/assets/app.js",
+    "check": "node check-syntax.mjs",
     "test": "node --test",
     "build:meet": "node meet/build.mjs",
     "test:meet": "npm run build:meet && node --test meet/meet.test.mjs"

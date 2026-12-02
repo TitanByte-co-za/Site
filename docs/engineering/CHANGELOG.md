@@ -24,6 +24,7 @@
 - Assert the public Meet page sends its content security, content type, referrer and cache-control headers.
 - Mark public legal and accessibility pages as unapproved drafts; remove unsupported claims that supplier particulars are already disclosed.
 - Record the November 2026 official POPIA notice with its narrow scope and leave TitanByte applicability undecided.
+- Check syntax across all first-party `.js` and `.mjs` files in the app and public site, rather than maintaining a partial file list.
 - Refresh local security evidence: 63-commit redacted Gitleaks run and a partial Standard source review with no reportable findings across five high-impact surfaces.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 

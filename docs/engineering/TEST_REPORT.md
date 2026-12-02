@@ -13,7 +13,7 @@
 - `npm audit --prefix invoice-studio`: zero vulnerabilities on 2026-12-03, including development dependencies.
 - Redacted Gitleaks 8.30.1 repository-history scan: 63 commits scanned, no leaks found. It does not cover untracked files or remote-only history.
 - The current local Standard Codex Security scan reviewed five high-impact source/configuration surfaces and reported zero findings. Coverage was partial; deployed firewall, POSIX execution, and Docker image build were not verified.
-- `npm run check --prefix invoice-studio`: passed syntax checks for server and changed JavaScript entry points.
+- `npm run check --prefix invoice-studio`: passed syntax checks for all 63 first-party `.js` and `.mjs` files under `invoice-studio/` and `site/`; the check skips dependency directories and includes tests and the generated Meet bundle.
 - On POSIX, the server sets umask `077` and tightens `DATA_DIR`/`studio.sqlite` to `0700`/`0600`, including pre-existing paths. The integration harness makes fixtures permissive before startup and checks the resulting modes. The latest run here is Windows, so those POSIX assertions were not exercised locally; Windows ACLs remain operator-managed.
 - Repository Markdown link check: a local relative-target scan found zero missing internal link targets; external URLs were not checked.
 - CI command compatibility: `npm exec --prefix invoice-studio -- playwright --version` resolved Playwright 1.64.1 locally, and the workflow's Meet build and syntax-check commands passed. Workflow execution is not run on GitHub because this branch has not been pushed; Ubuntu `playwright install --with-deps chromium` and the GitHub-hosted browser environment remain unverified.
