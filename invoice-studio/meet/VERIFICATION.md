@@ -2,6 +2,10 @@
 
 Executed on 2 December 2026 against a local Express gateway, SQLite fixture and the official self-hosted LiveKit v1.13.11 server. The browser tests used independent Chromium browser contexts and application URLs. Camera and microphone sources were browser test devices. Screen video was a locally created animated canvas returned by the test's capture adapter. A remote browser sampled changing decoded pixels after LiveKit delivery and checked that presentation media was removed on stop. The application source calls the native Screen Capture API and has no test-media adapter.
 
+## Repeat run on 3 December 2026
+
+Ran `npm test --prefix invoice-studio` with self-hosted LiveKit v1.13.11 bound to loopback at `ws://127.0.0.1:7880`. The full suite passed: 27 tests, 0 failures and 0 skips; the independent-browser media acceptance test passed. To provision the pinned Windows amd64 test server, its archive was downloaded from the official LiveKit release and matched against that release's published `checksums.txt`; verified SHA-256: `5d071ea43339f0140d24a66f0b2ff8a7bf6c4d0dceb19b30abca835670213667`. The temporary SFU process was stopped after the run. This loopback result does not verify physical screen selection, public signaling/ingress, TURN relay, or production network behavior.
+
 ## Acceptance matrix
 
 | Requested check | Result | Evidence |
