@@ -27,6 +27,7 @@
 - Check syntax across all first-party `.js` and `.mjs` files in the app and public site, rather than maintaining a partial file list.
 - Verify visitor-supplied enquiry markup stays inert in the staff queue and converted CRM customer list.
 - Refresh the redacted Gitleaks history scan for the current branch: 70 commits scanned with no leaks reported.
+- Complete the latest partial Standard security review with zero reportable source findings across six selected code/configuration surfaces; preserve production verification and broader repository review as follow-up.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included
