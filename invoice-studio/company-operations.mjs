@@ -139,7 +139,8 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     if(!customer)return res.status(404).json({error:'Customer not found.'});
     const notes=db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id').all(id);
     const projects=db.prepare('SELECT id,reference,title,description,status,created_at createdAt,updated_at updatedAt FROM company_projects WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').all(id);
-    res.json({customer,notes,projects});
+    const quotes=db.prepare('SELECT id,reference,title,status,currency,subtotal_cents subtotalCents,total_cents totalCents,created_at createdAt FROM company_quotes WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').all(id);
+    res.json({customer,notes,projects,quotes});
   });
   app.post('/api/company/admin/customers/:id/projects',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

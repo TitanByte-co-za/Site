@@ -221,6 +221,7 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(draft.data.status,'draft');
   assert.equal(draft.data.subtotalCents,null);
   assert.equal(draft.data.totalCents,null);
+  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.quotes[0].reference,draft.data.reference);
   const priced=await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:staff.cookie,method:'PATCH',body:{lineItems:[{description:'Discovery workshop',quantityMilli:1500,unitPriceCents:250000},{description:'Support',quantityMilli:500,unitPriceCents:50000}]}});
   assert.equal(priced.data.subtotalCents,400000);
   assert.equal(priced.data.totalCents,null);
@@ -383,6 +384,8 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await form.getByLabel('Unit price in minor units (optional)').fill('250000');
     await form.getByRole('button',{name:'Save draft'}).click();
     await page.locator('#quote-list').getByText('Internal website estimate').waitFor();
+    await customer.locator('[data-customer-quotes] summary').click();
+    await customer.locator('[data-customer-quote-list]').getByText(/Internal website estimate/).waitFor();
     assert.match(await page.locator('#quote-list').innerText(),/not approved and cannot be sent/);
     const quoteCard=page.locator('#quote-list article').first();
     await quoteCard.getByRole('button',{name:'Edit draft'}).click();

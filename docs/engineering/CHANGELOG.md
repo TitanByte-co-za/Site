@@ -11,6 +11,7 @@
 - Document the existing authenticated privacy request workflow, add account-isolation/deduplication tests, and create the staff administrator guide.
 - Add audited staff account suspension/reactivation with session revocation and last-super-admin protection.
 - Add audited CRM project metadata with inherited customer expiry and staff status controls.
+- Show linked quote summaries in CRM customer profiles.
 - Restrict staff suspension to role-bearing accounts and serialize the offline last-super-admin guard.
 - Limit SMTP worker error logs to syntax-validated short codes, omitting provider error text.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.

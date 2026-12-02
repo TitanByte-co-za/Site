@@ -14,7 +14,7 @@ Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`,
 
 The queue supports search/status filtering, assignment, status changes and internal notes. Converting an enquiry creates or returns its linked prospect. Customer records, notes and quote drafts inherit the enquiry's expiry. Avoid putting unnecessary sensitive information into internal notes.
 
-Customer profiles also support metadata-only project tracking. Management, sales and super-admin roles can create projects and change their title, description or lifecycle status. Project records inherit the customer expiry; this feature does not store project files, contracts or customer communications.
+Customer profiles show linked quote summaries and support metadata-only project tracking. Management, sales and super-admin roles can create projects and change their title, description or lifecycle status. Project records inherit the customer expiry; this feature does not store project files, contracts or customer communications.
 
 Public intake is disabled unless the approved notice version and bounded retention settings are supplied with `ENQUIRY_INTAKE_ENABLED=true`. Enabling those settings is a business/privacy decision, not part of staff onboarding.
 
