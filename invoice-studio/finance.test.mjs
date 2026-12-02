@@ -351,6 +351,12 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await edit.getByLabel('Unit price in minor units (optional)').nth(1).fill('50000');
     await edit.getByRole('button',{name:'Save draft'}).click();
     await page.locator('#quote-list').getByText('Internal website estimate').waitFor();
+    let techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
+    await techCard.getByRole('button',{name:'Suspend account'}).click();
+    await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/suspended/).waitFor();
+    techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
+    await techCard.getByRole('button',{name:'Reactivate account'}).click();
+    await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/active/).waitFor();
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Admin page should not overflow a 390px viewport.');
     assert.deepEqual(errors,[]);
