@@ -21,6 +21,7 @@
 - Restrict staff suspension to role-bearing accounts and serialize the offline last-super-admin guard.
 - Limit SMTP worker error logs to syntax-validated short codes, omitting provider error text.
 - Tighten POSIX runtime data-directory/database modes and reclaim expired Meet rate-limit entries during map pressure and periodic sweeping.
+- Assert the public Meet page sends its content security, content type, referrer and cache-control headers.
 - Refresh local security evidence: 63-commit redacted Gitleaks run and a partial Standard source review with no reportable findings across five high-impact surfaces.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 

@@ -104,6 +104,16 @@ test('authenticated meeting lifecycle and membership isolation',async t=>{
   assert.equal((await call(origin,rooms+'/'+scheduled.data.id+'/join',{name:'Host'},host)).status,425);
   assert.equal((await fetch(created.data.invite)).headers.get('x-robots-tag'),'noindex, nofollow');
   assert.equal((await fetch(origin+'/tools/meet/')).status,200);
+  const publicMeet=await fetch(origin+'/meet/');
+  assert.equal(publicMeet.status,200);
+  assert.equal(publicMeet.headers.get('x-content-type-options'),'nosniff');
+  assert.equal(publicMeet.headers.get('referrer-policy'),'no-referrer');
+  assert.equal(publicMeet.headers.get('cache-control'),'no-cache');
+  const policy=publicMeet.headers.get('content-security-policy');
+  assert.match(policy,/default-src 'self'/);
+  assert.match(policy,/object-src 'none'/);
+  assert.match(policy,/frame-ancestors 'none'/);
+  assert.match(policy,/form-action 'self'/);
   const webhook=await fetch(origin+'/meet/hooks/livekit',{method:'POST',headers:{'Content-Type':'application/webhook+json'},body:'{}'});
   assert.equal(webhook.status,media?401:503);
 });
