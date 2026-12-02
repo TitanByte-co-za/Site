@@ -91,7 +91,10 @@ if(process.env.COMPANY_OUTBOX_ENABLED==='true'){
   if(!Number.isSafeInteger(interval)||interval<1000||interval>2147483647)throw new Error('Invalid company outbox interval.');
   const transport=createSmtpTransport();
   const sendQueued=()=>deliverCompanyOutbox(db,{from:mail.from,to:mail.to,origin:publicOrigin,transport})
-    .catch(error=>console.error('Company outbox poll failed:',String(error?.code||error?.name||'unknown')));
+    .catch(error=>{
+      const code=typeof error?.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(error.code)?error.code:'unknown';
+      console.error('Company outbox poll failed:',code);
+    });
   const mailTimer=setInterval(sendQueued,interval);mailTimer.unref();
   void sendQueued();
 }
