@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Use Node.js 24 or newer. From the Invoice Studio directory, run `npm ci` and `npm start`. Open `http://127.0.0.1:8080/tools/`. The original `START_TITANBYTE.bat` launcher also serves the main site and Studio. On Windows the server uses installed Google Chrome when available. For other environments run `npx playwright install chromium` or set `CHROMIUM_PATH`. Automated verification uses an isolated SQLite database and Playwright.
+Use Node.js 24 or newer. From the Invoice Studio directory, run `npm ci --ignore-scripts` and `npm start`. Open `http://127.0.0.1:8080/tools/`. The original `START_TITANBYTE.bat` launcher also serves the main site and Studio. On Windows the server uses installed Google Chrome when available. For other environments run `npx playwright install chromium` or set `CHROMIUM_PATH`. Automated verification uses an isolated SQLite database and Playwright.
 
 | Setting | Behaviour |
 |---|---|

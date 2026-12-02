@@ -5,7 +5,7 @@ in invoice-studio/. Both are served from one origin.
 
 LOCAL PREVIEW
 - Install Node.js 24 or newer.
-- Double-click START_TITANBYTE.bat, or run npm ci and npm start from invoice-studio/.
+- Double-click START_TITANBYTE.bat, or run npm ci --ignore-scripts and npm start from invoice-studio/.
 - Open http://127.0.0.1:8080/?preview=tools-preview-6
 - PDF export uses installed Chrome on Windows when available. Otherwise run
   npx playwright install chromium in invoice-studio/, or set CHROMIUM_PATH.

@@ -7,7 +7,7 @@ The complete source includes the TitanByte marketing website, account portal, In
 Install Node.js 24 or newer. From the repository root, run:
 
 ```sh
-npm ci --prefix invoice-studio
+npm ci --ignore-scripts --prefix invoice-studio
 npm run --prefix invoice-studio build:meet
 npm start --prefix invoice-studio
 ```
