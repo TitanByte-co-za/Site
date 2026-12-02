@@ -1,0 +1,38 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: invoice-studio/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --prefix invoice-studio
+      - name: Install Chromium for browser tests
+        run: npm exec --prefix invoice-studio -- playwright install --with-deps chromium
+      - name: Build Meet client
+        run: npm run --prefix invoice-studio build:meet
+      - name: Run test suite
+        run: npm test --prefix invoice-studio
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --prefix invoice-studio

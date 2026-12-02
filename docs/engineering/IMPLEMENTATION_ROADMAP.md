@@ -1,0 +1,13 @@
+# Implementation Roadmap
+
+This plan is ordered by dependency and risk; dates require founder approval.
+
+1. **Engineering baseline:** CI (implemented locally on feature branch); confirm CI execution after approved PR; dependency/security review; add documented release evidence.
+2. **Management and deployment facts:** verify legal/company particulars, deployed source/host, data location, owner roles, DNS/mail configuration without changes, support and recovery targets.
+3. **Foundation for company operations:** agree data controller/processor roles, retention/deletion, admin bootstrap/MFA, notification provider and internal-vs-tenant data boundary.
+4. **Enquiries vertical slice:** validated server intake, abuse controls, durable storage, staff queue, status/assignment/audit, notification outbox and retention only after approved data/consent policy.
+5. **Quotes/customers/admin:** configurable quote numbering/VAT/terms, customer records, quote delivery/acceptance history and role-based admin. No pricing/tax/contract facts until management confirms.
+6. **Production architecture:** select host and database from availability, cost, region, operational capacity and scale; staging, CI/CD, secrets, monitoring, backups and restore drill.
+7. **Product platform:** confirm each tool's deployed/commercial lifecycle; stabilize and support before product expansion.
+
+Do not split services or replace the stack without measurements and an approved architecture decision. No deployment, DNS, email, purchase or production data change is authorized by this roadmap.

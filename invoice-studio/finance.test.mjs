@@ -20,7 +20,7 @@ const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{desc
 const login={username:'legacy-user',password:'stable-password-1'};
 
 
-async function start(t,{brokenPdf=false,worker=false,legacy=false}={}){
+async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false}={}){
   const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
   let db;
   const placeholder=createServer().listen(0,'127.0.0.1');
@@ -38,7 +38,8 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false}={}){
     before.close();
   }
   const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,NODE_ENV:'test',
-    PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||''},
+    PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||'',
+    ENQUIRY_INTAKE_ENABLED:enquiryEnabled?'true':'false',ENQUIRY_PRIVACY_NOTICE_VERSION:enquiryEnabled?'test-notice-1':'',ENQUIRY_RETENTION_DAYS:enquiryEnabled?'30':''},
     stdio:['ignore','pipe','pipe']});
   const closed=once(server,'exit');
   t.after(async()=>{
@@ -82,6 +83,37 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false}={}){
   }
   return {origin,call,db,user,plan};
 }
+
+test('company enquiries require configured privacy acceptance and are visible only to authorised staff',async t=>{
+  const ctx=await start(t,{enquiryEnabled:true});
+  const config=await ctx.call('/api/company/enquiries/config');
+  assert.deepEqual(config.data,{enabled:true,privacyNoticeVersion:'test-notice-1'});
+  const submission={name:'Test Visitor',email:'visitor@example.test',phone:'',service:'Web Development',goal:'Build something new',business:'Example Co',budget:'Not yet determined',requirements:'Synthetic test only',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'};
+  assert.equal((await ctx.call('/api/company/enquiries',{body:{...submission,privacyAcknowledged:false}})).status,400);
+  const created=await ctx.call('/api/company/enquiries',{body:submission});
+  assert.equal(created.status,201,JSON.stringify(created.data));
+  assert.match(created.data.reference,/^TB-\d{8}-[A-F0-9]{8}$/);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_notification_outbox').get().n,1);
+  assert.equal((await ctx.call('/api/company/admin')).status,401);
+  const staff=await ctx.user('company-staff');
+  assert.equal((await ctx.call('/api/company/admin',{cookie:staff.cookie})).status,403);
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(staff.id,new Date().toISOString());
+  const queue=await ctx.call('/api/company/admin',{cookie:staff.cookie});
+  assert.equal(queue.status,200);
+  assert.equal(queue.data.stats.total,1);
+  assert.equal(queue.data.enquiries[0].email,'visitor@example.test');
+  const updated=await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'in_progress',note:'Synthetic internal note'}});
+  assert.equal(updated.status,200);
+  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id+'/notes',{cookie:staff.cookie})).data.notes[0].note,'Synthetic internal note');
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_audit_log').get().n,1);
+  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'invented'}})).status,400);
+});
+
+test('company enquiry intake is disabled unless explicitly configured',async t=>{
+  const ctx=await start(t);
+  assert.equal((await ctx.call('/api/company/enquiries/config')).data.enabled,false);
+  assert.equal((await ctx.call('/api/company/enquiries',{body:{}})).status,503);
+});
 const route='/api/studio';
 const api=(ctx,user,path,body,method)=>ctx.call(route+path,{cookie:user.cookie,body,method});
 const business=async(ctx,user,name)=>{

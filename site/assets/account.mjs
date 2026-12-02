@@ -9,6 +9,7 @@ const profileStatus = document.querySelector('#profile-status');
 const picture = document.querySelector('#character-preview');
 const next = new URLSearchParams(location.search).get('next');
 const invoice = ['invoice','subscription'].includes(next);
+const adminTarget = next === 'admin' ? '/admin/' : null;
 const signatureTarget=next==='signature'?'/tools/email-signature-studio/':null;
 const meetReturn=new URLSearchParams(location.search).get('return');
 const meetTarget=next==='meet'&&/^\/meet\/(?:new|dashboard|join|room\/[\w-]{24})\/?$/.test(meetReturn||'')?meetReturn:null;
@@ -93,7 +94,8 @@ authForm.addEventListener('submit', async event => {
   try {
     await request('auth/' + mode, 'POST', Object.fromEntries(new FormData(authForm)));
     authForm.reset();
-    if (signatureTarget) location.assign(signatureTarget);
+    if (adminTarget) location.assign(adminTarget);
+    else if (signatureTarget) location.assign(signatureTarget);
     else if (meetTarget) location.assign(meetTarget);
     else if (invoice) location.assign(studioTarget);
     else putProfile(await request('profile'));
@@ -130,7 +132,8 @@ document.querySelector('#signout').addEventListener('click', async event => {
 
 try {
   const session = await request('session');
-  if (session.username) putProfile(await request('profile'));
+  if (session.username && adminTarget) location.assign(adminTarget);
+  else if (session.username) putProfile(await request('profile'));
   if (!active && invoice) document.querySelector('#signin-description').textContent =
     'Log in or create an account to open Invoice Studio and export PDFs.';
 } catch (error) {

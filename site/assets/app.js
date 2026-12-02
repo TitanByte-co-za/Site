@@ -23,6 +23,7 @@ if (enquiryForm) {
   const phone = enquiryForm.elements.namedItem('Phone');
   const status = document.querySelector('#form-status');
   const submit = enquiryForm.querySelector('[type="submit"]');
+  let intakeConfig = null;
 
   function validateContact() {
     const phoneNumber = phone.value.trim();
@@ -40,12 +41,44 @@ if (enquiryForm) {
   enquiryForm.addEventListener('change', validateContact);
   window.addEventListener('pageshow', validateContact);
   validateContact();
-  submit.disabled = false;
+  fetch('/api/company/enquiries/config').then(response => response.json()).then(config => {
+    intakeConfig = config.enabled ? config : null;
+    if (intakeConfig) {
+      const consent = document.createElement('label');
+      consent.className = 'plan-consent';
+      consent.innerHTML = '<input type="checkbox" name="privacyAcknowledged" required> I have read the <a href="/legal/privacy/">Privacy Notice</a> and agree to TitanByte using these details to respond to my enquiry.';
+      enquiryForm.querySelector('.plan-submit').before(consent);
+      const version = document.createElement('input');
+      version.type = 'hidden'; version.name = 'privacyNoticeVersion'; version.value = config.privacyNoticeVersion;
+      enquiryForm.append(version);
+      submit.querySelector('span')?.remove();
+      submit.firstChild.textContent = 'Send enquiry ';
+      enquiryForm.querySelector('.plan-submit p').textContent = 'Your enquiry will be securely submitted to TitanByte.';
+    }
+  }).catch(() => {}).finally(() => { submit.disabled = false; });
 
   enquiryForm.addEventListener('submit', event => {
     event.preventDefault();
     validateContact();
     if (!enquiryForm.reportValidity()) return;
+
+    if (intakeConfig) {
+      submit.disabled = true;
+      status.textContent = 'Submitting your enquiry…';
+      const values = Object.fromEntries(new FormData(enquiryForm));
+      const payload = {
+        name: values.Name, email: values.Email, phone: values.Phone, service: values.Service,
+        goal: values.Goal, business: values.Business, budget: values.Budget,
+        requirements: values.Requirements, privacyAcknowledged: Boolean(values.privacyAcknowledged),
+        privacyNoticeVersion: values.privacyNoticeVersion, website: values.website
+      };
+      fetch('/api/company/enquiries', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+        .then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error || 'The enquiry could not be submitted.'); return result; })
+        .then(result => { status.textContent = result.reference ? 'Thank you. Your enquiry reference is ' + result.reference + '.' : 'Thank you.'; enquiryForm.reset(); })
+        .catch(error => { status.textContent = error.message + ' You can still email sha-lai@titanbyte.co.za.'; })
+        .finally(() => { submit.disabled = false; });
+      return;
+    }
 
     const brief = Array.from(new FormData(enquiryForm), ([label, value]) => [label, value.trim()])
       .filter(([, value]) => value)
