@@ -1,6 +1,6 @@
 # Project Status
 
-**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `17c6433` (sanitize SMTP worker error logging).
+**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest implementation commit:** `17c6433` (sanitize SMTP worker error logging).
 
 ## Current state
 
