@@ -16,8 +16,8 @@ All paths use the same origin and JSON request bodies. API responses are `applic
 
 Requires a valid TitanByte account session and an entry in `company_roles`.
 
-- `GET /api/company/admin?q=...&status=...` returns role, real enquiry counts and up to 100 matching rows. Status filters are validated. Technical roles see only their assigned rows; management read-only sees counts only. Roles with update access also receive valid staff assignees.
-- `PATCH /api/company/admin/enquiries/:id` accepts `status` (`new`, `in_progress`, `waiting`, `converted`, `closed`), `assignedTo` (existing user ID or null) and/or `note`. Managers, admins, sales and super admins can update; notes and assignments are audited.
+- `GET /api/company/admin?q=...&status=...&includeArchived=true` returns role, real enquiry counts and up to 100 matching rows. Archived rows are excluded by default; `includeArchived` must be `true` or `false`. Status filters are validated. Technical roles see only their assigned rows; management read-only sees counts only. Roles with update access also receive valid staff assignees.
+- `PATCH /api/company/admin/enquiries/:id` accepts `status` (`new`, `in_progress`, `waiting`, `converted`, `closed`), `assignedTo` (existing user ID or null), `note` and/or boolean `archived`. Archive/restore preserves the record and adds an audit event; archive state is reversible until normal retention expiry.
 - Setting an enquiry status to `converted` creates or returns its linked CRM prospect in the same transaction. Its expiry is inherited from the enquiry.
 - `GET /api/company/admin/enquiries/:id/notes` returns internal notes.
 - `GET /api/company/admin/customers?q=...` returns up to 100 searchable CRM records created by enquiry conversion.

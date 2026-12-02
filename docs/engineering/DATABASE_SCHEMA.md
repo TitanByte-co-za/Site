@@ -6,6 +6,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 
 - `company_roles`: one staff role per existing account; roles are assigned offline only.
 - `company_enquiries`: public enquiry, unique reference, status, assignee, notice version, creation/update times and configured expiry. Indexed for status/activity and assignee queues.
+- Enquiries gain nullable `archived_at` in migration 015; an index supports the default active queue and optional archived view. Archiving never bypasses expiry purge.
 - `company_enquiry_notes`: staff-only notes; cascades with enquiry deletion.
 - `company_notification_outbox`: one staff-alert row per enquiry. Contains no mail address or body; tracks pending, sending, sent, failed and uncertain delivery states and attempt count.
 - `company_customers`: CRM prospect created from a converted enquiry; unique source relation, status and matching expiry.
@@ -18,7 +19,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
 - User accounts gain nullable `disabled_at` and `disabled_by` suspension metadata in migration `013-account-suspension.sql`; suspending a staff account revokes active sessions.
 
-Migrations added on this branch: `008-company-operations.sql` through `014-company-projects.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts; migration 014 adds expiring CRM project metadata. Tests create isolated temporary databases; no real customer details are used.
+Migrations added on this branch: `008-company-operations.sql` through `015-company-enquiry-archive.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts; migration 014 adds expiring CRM project metadata; migration 015 adds reversible enquiry archive timestamps. Tests create isolated temporary databases; no real customer details are used.
 
 ## Retention and backups
 

@@ -12,7 +12,7 @@ Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`,
 
 ## Enquiries and CRM prospects
 
-The queue supports search/status filtering, assignment, status changes and internal notes. Converting an enquiry creates or returns its linked prospect. Customer records, notes and quote drafts inherit the enquiry's expiry. Avoid putting unnecessary sensitive information into internal notes.
+The queue supports search/status filtering, assignment, status changes, internal notes and reversible archiving. Archived enquiries are hidden by default; use “Include archived enquiries” to find and restore them. Archiving retains the record and does not change its configured expiry. Converting an enquiry creates or returns its linked prospect. Customer records, notes and quote drafts inherit the enquiry's expiry. Avoid putting unnecessary sensitive information into internal notes.
 
 Customer profiles show linked quote summaries and support metadata-only project tracking. Management, sales and super-admin roles can create projects and change their title, description or lifecycle status. Project records inherit the customer expiry; this feature does not store project files, contracts or customer communications.
 

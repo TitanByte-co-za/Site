@@ -233,6 +233,15 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(summary.data.outstandingActions,1);
   const expiry=new Date(Date.now()+86400000).toISOString();
   const other=ctx.db.prepare("INSERT INTO company_enquiries(reference,name,email,service,goal,privacy_notice_version,created_at,updated_at,expires_at) VALUES('TB-OTHER-00000000','Other Visitor','other@example.test','Other','Build something new','test-notice-1',?,?,?)").run(new Date().toISOString(),new Date().toISOString(),expiry);
+  assert.equal((await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:projectReader.cookie,method:'PATCH',body:{archived:true}})).status,403);
+  assert.equal((await ctx.call('/api/company/admin?includeArchived=yes',{cookie:staff.cookie})).status,400);
+  const archived=await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:staff.cookie,method:'PATCH',body:{archived:true}});
+  assert.ok(archived.data.archivedAt);
+  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000',{cookie:staff.cookie})).data.enquiries.length,0);
+  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000&includeArchived=true',{cookie:staff.cookie})).data.enquiries[0].archivedAt,archived.data.archivedAt);
+  assert.equal((await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:staff.cookie,method:'PATCH',body:{archived:false}})).data.archivedAt,null);
+  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000',{cookie:staff.cookie})).data.enquiries.length,1);
+  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE entity_type='enquiry' AND action IN ('enquiry.archived','enquiry.restored')").get().n,2);
   assert.equal(smtpSettings({}),null);
   const smtpEnv={SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_SECURE:'false',SMTP_USER:'test-user',SMTP_PASSWORD:'test-only-secret',COMPANY_EMAIL_FROM:'TitanByte <noreply@example.test>',COMPANY_NOTIFICATION_TO:'ops@example.test'};
   const settings=smtpSettings(smtpEnv);
@@ -363,6 +372,12 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await enquiry.getByLabel(/Status for/).selectOption('converted');
     await enquiry.getByRole('button',{name:'Save update'}).click();
     await page.locator('#customer-list h3').filter({hasText:'UI Prospect'}).waitFor();
+    await page.getByLabel('Include archived enquiries').check();
+    const archivedRow=page.locator('#enquiry-list article').first();
+    await archivedRow.locator('[data-archive]').click();
+    await archivedRow.getByRole('button',{name:'Restore from archive'}).waitFor();
+    await archivedRow.locator('[data-archive]').click();
+    await archivedRow.getByRole('button',{name:'Archive'}).waitFor();
     const customer=page.locator('#customer-list article').filter({hasText:'UI Prospect'});
     const projects=customer.locator('[data-projects]');
     await projects.locator('summary').click();

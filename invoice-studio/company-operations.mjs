@@ -79,14 +79,16 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     const role=roleOf(db,user.id); if(!role||!canReadSummary.has(role)) return res.status(403).json({error:'Company staff access required.'});
     const assignedOnly=role==='technical';
     const stats=assignedOnly?db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(status='new'),0) new, COALESCE(SUM(status='in_progress'),0) inProgress, COALESCE(SUM(status='waiting'),0) waiting, COALESCE(SUM(status='converted'),0) converted, COALESCE(SUM(status='closed'),0) closed FROM company_enquiries WHERE assigned_to=?`).get(user.id):db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(status='new'),0) new, COALESCE(SUM(status='in_progress'),0) inProgress, COALESCE(SUM(status='waiting'),0) waiting, COALESCE(SUM(status='converted'),0) converted, COALESCE(SUM(status='closed'),0) closed FROM company_enquiries`).get();
-    const query=clean(req.query.q,100), status=req.query.status||'';
+    const query=clean(req.query.q,100), status=req.query.status||'',includeArchived=req.query.includeArchived==='true';
     if(status&&!['new','in_progress','waiting','converted','closed'].includes(status))return res.status(400).json({error:'Invalid enquiry status filter.'});
+    if(req.query.includeArchived!==undefined&&!['true','false'].includes(req.query.includeArchived))return res.status(400).json({error:'Invalid archived filter.'});
     const restricted=role==='management_readonly';
     const where=[],params=[];
     if(assignedOnly){where.push('e.assigned_to=?');params.push(user.id);}
     if(status){where.push('e.status=?');params.push(status);}
+    if(!includeArchived)where.push('e.archived_at IS NULL');
     if(query){where.push("(e.name LIKE ? ESCAPE '\\' OR e.email LIKE ? ESCAPE '\\' OR e.reference LIKE ? ESCAPE '\\' OR e.service LIKE ? ESCAPE '\\')");const pattern='%'+query.replace(/[\\%_]/g,char=>'\\'+char)+'%';params.push(pattern,pattern,pattern,pattern);}
-    const sql=`SELECT e.id,e.reference,e.name,e.email,e.phone,e.service,e.goal,e.status,e.created_at createdAt,e.updated_at updatedAt,e.assigned_to assignedTo,u.username assignee
+    const sql=`SELECT e.id,e.reference,e.name,e.email,e.phone,e.service,e.goal,e.status,e.created_at createdAt,e.updated_at updatedAt,e.archived_at archivedAt,e.assigned_to assignedTo,u.username assignee
       FROM company_enquiries e LEFT JOIN users u ON u.id=e.assigned_to ${where.length?'WHERE '+where.join(' AND ')+' ':''}ORDER BY e.created_at DESC LIMIT 100`;
     const enquiries=restricted?[]:db.prepare(sql).all(...params);
     const assignees=canManage.has(role)?db.prepare("SELECT u.id,u.username FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role IN ('super_admin','admin','project_manager','sales','technical') AND u.disabled_at IS NULL ORDER BY u.username COLLATE NOCASE").all():[];
@@ -97,7 +99,7 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     const role=roleOf(db,user.id); if(!role||!canManage.has(role)) return res.status(403).json({error:'This role cannot update enquiries.'});
     const id=Number(req.params.id), body=req.body||{};
     if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:'Invalid enquiry id.'});
-    const current=db.prepare('SELECT id,status,assigned_to FROM company_enquiries WHERE id=?').get(id);
+    const current=db.prepare('SELECT id,status,assigned_to,archived_at FROM company_enquiries WHERE id=?').get(id);
     if(!current) return res.status(404).json({error:'Enquiry not found.'});
     const status=body.status===undefined?current.status:body.status;
     if(!['new','in_progress','waiting','converted','closed'].includes(status)) return res.status(400).json({error:'Invalid enquiry status.'});
@@ -108,9 +110,12 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
       if(assigned!==null&&(!Number.isSafeInteger(assigned)||!db.prepare('SELECT 1 FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.uid=? AND u.disabled_at IS NULL').get(assigned))) return res.status(400).json({error:'Assignee must be an active TitanByte staff account.'});
     }
     const now=new Date().toISOString();
+    if(body.archived!==undefined&&typeof body.archived!=='boolean')return res.status(400).json({error:'Archived must be true or false.'});
+    const archivedAt=body.archived===undefined?current.archived_at:body.archived?(current.archived_at||now):null;
     transact(db,()=>{
-      db.prepare('UPDATE company_enquiries SET status=?,assigned_to=?,updated_at=? WHERE id=?').run(status,assigned,now,id);
+      db.prepare('UPDATE company_enquiries SET status=?,assigned_to=?,archived_at=?,updated_at=? WHERE id=?').run(status,assigned,archivedAt,now,id);
       db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'enquiry.updated','enquiry',id,now);
+      if(body.archived!==undefined&&Boolean(current.archived_at)!==body.archived)db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,body.archived?'enquiry.archived':'enquiry.restored','enquiry',id,now);
       if(status==='converted'){
         const enquiry=db.prepare('SELECT * FROM company_enquiries WHERE id=?').get(id);
         db.prepare(`INSERT INTO company_customers(source_enquiry_id,name,email,phone,business,created_by,created_at,updated_at,expires_at)
@@ -120,7 +125,7 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
       if(body.note!==undefined){const note=clean(body.note,2000);if(!note) throw Object.assign(Error('Note cannot be empty.'),{status:400});db.prepare('INSERT INTO company_enquiry_notes(enquiry_id,author_uid,note,created_at) VALUES(?,?,?,?)').run(id,user.id,note,now);}
     });
     const customer=status==='converted'?db.prepare('SELECT id FROM company_customers WHERE source_enquiry_id=?').get(id)?.id:null;
-    res.json({id,status,assignedTo:assigned,updatedAt:now,...customer?{customerId:customer}:{}});
+    res.json({id,status,assignedTo:assigned,archivedAt,updatedAt:now,...customer?{customerId:customer}:{}});
   });
   app.get('/api/company/admin/customers',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

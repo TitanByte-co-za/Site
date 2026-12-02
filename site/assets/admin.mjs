@@ -16,7 +16,7 @@ function drawEnquiries(enquiries,assignees=[],emptyMessage='No matching enquirie
   if(!enquiries.length){list.innerHTML=`<p>${esc(emptyMessage)}</p>`;return;}
   list.replaceChildren(...enquiries.map(item=>{
     const card=document.createElement('article');card.className='feature';
-    card.innerHTML=`<h3>${esc(item.reference)} · ${esc(item.name)}</h3><p>${esc(item.service)} · ${esc(item.goal)} · ${esc(item.status)}</p><p>${esc(item.email)} ${item.phone?`· ${esc(item.phone)}`:''}</p>${assignees.length?`<label>Assign to <select aria-label="Assignee for ${esc(item.reference)}"><option value="">Unassigned</option>${assignees.map(user=>`<option value="${user.id}">${esc(user.username)}</option>`).join('')}</select></label> `:''}<label>Status <select aria-label="Status for ${esc(item.reference)}"><option value="new">New</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="converted">Converted</option><option value="closed">Closed</option></select></label> <label>Internal note <input maxlength="2000" aria-label="Internal note for ${esc(item.reference)}"></label> <button class="btn" type="button">Save update</button><p role="status"></p>`;
+    card.innerHTML=`<h3>${esc(item.reference)} · ${esc(item.name)}</h3><p>${esc(item.service)} · ${esc(item.goal)} · ${esc(item.status)}${item.archivedAt?' · archived':''}</p><p>${esc(item.email)} ${item.phone?`· ${esc(item.phone)}`:''}</p>${assignees.length?`<label>Assign to <select aria-label="Assignee for ${esc(item.reference)}"><option value="">Unassigned</option>${assignees.map(user=>`<option value="${user.id}">${esc(user.username)}</option>`).join('')}</select></label> `:''}<label>Status <select aria-label="Status for ${esc(item.reference)}"><option value="new">New</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="converted">Converted</option><option value="closed">Closed</option></select></label> <label>Internal note <input maxlength="2000" aria-label="Internal note for ${esc(item.reference)}"></label> <button class="btn" type="button">Save update</button>${assignees.length?` <button class="btn secondary" data-archive type="button">${item.archivedAt?'Restore from archive':'Archive'}</button>`:''}<p role="status"></p>`;
     const select=card.querySelector('select[aria-label^="Status"]');select.value=item.status;
     const assignee=card.querySelector('select[aria-label^="Assignee"]');if(assignee)assignee.value=item.assignedTo??'';
     card.querySelector('button').addEventListener('click',async event=>{
@@ -24,6 +24,7 @@ function drawEnquiries(enquiries,assignees=[],emptyMessage='No matching enquirie
       try{await request('/enquiries/'+item.id,{method:'PATCH',body:JSON.stringify({status:select.value,...assignee?{assignedTo:assignee.value?Number(assignee.value):null}:{},...note?{note}:{}})});showMessage(message,select.value==='converted'?'Enquiry converted to a CRM prospect.':'Update saved.');card.querySelector('input').value='';await load();}
       catch(error){showMessage(message,error.message);}finally{button.disabled=false;}
     });
+    card.querySelector('[data-archive]')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await request('/enquiries/'+item.id,{method:'PATCH',body:JSON.stringify({archived:!item.archivedAt})});await load();}catch(error){showMessage(card.querySelector('[role="status"]'),error.message);button.disabled=false;}});
     return card;
   }));
 }
@@ -130,7 +131,8 @@ async function drawStaff(){
 
 async function load(){
   try{
-    const [data,overview]=await Promise.all([request(''),request('/summary')]);drawOverview(overview,data.stats);
+    const includeArchived=document.querySelector('#enquiry-archived')?.checked;
+    const [data,overview]=await Promise.all([request(includeArchived?'?includeArchived=true':''),request('/summary')]);drawOverview(overview,data.stats);
     if(data.restricted){
       drawEnquiries([] ,[], 'Enquiry details are restricted for this role. The overview above contains aggregate counts.');
       document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;
@@ -150,7 +152,8 @@ async function load(){
 }
 
 document.querySelector('#customer-search')?.addEventListener('input',event=>{void drawCustomers(event.currentTarget.value).catch(error=>showMessage(status,error.message));});
-async function filterEnquiries(){const query=document.querySelector('#enquiry-search').value.trim(),state=document.querySelector('#enquiry-status').value,params=new URLSearchParams();if(query)params.set('q',query);if(state)params.set('status',state);try{const data=await request('?'+params);drawEnquiries(data.enquiries,data.assignees||[]);}catch(error){showMessage(status,error.message);}}
+async function filterEnquiries(){const query=document.querySelector('#enquiry-search').value.trim(),state=document.querySelector('#enquiry-status').value,includeArchived=document.querySelector('#enquiry-archived').checked,params=new URLSearchParams();if(query)params.set('q',query);if(state)params.set('status',state);if(includeArchived)params.set('includeArchived','true');try{const data=await request('?'+params);drawEnquiries(data.enquiries,data.assignees||[]);}catch(error){showMessage(status,error.message);}}
 document.querySelector('#enquiry-search')?.addEventListener('input',()=>void filterEnquiries());
 document.querySelector('#enquiry-status')?.addEventListener('change',()=>void filterEnquiries());
+document.querySelector('#enquiry-archived')?.addEventListener('change',()=>void filterEnquiries());
 void load();
