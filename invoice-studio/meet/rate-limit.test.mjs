@@ -21,3 +21,13 @@ test('bounded rate limiter refreshes an expired key and enforces its window',()=
   at=1100;
   assert.equal(rate.hit('visitor',{limit:2,windowMs:100}),true);
 });
+
+test('bounded rate limiter sweeper removes only expired keys',()=>{
+  let at=1000;
+  const rate=createRateLimiter({maxKeys:2,clock:()=>at});
+  assert.equal(rate.hit('short',{limit:1,windowMs:100}),true);
+  assert.equal(rate.hit('long',{limit:1,windowMs:200}),true);
+  at=1100;
+  assert.equal(rate.purgeExpired(),1);
+  assert.equal(rate.hit('long',{limit:1,windowMs:200}),false);
+});

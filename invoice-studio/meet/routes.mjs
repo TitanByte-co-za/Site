@@ -480,7 +480,7 @@ export function installMeet(app,db,account,env=process.env){
     sweeping=true;
     const at=now();
     try{
-      for(const [key,entry] of limits) if(entry.until<at) limits.delete(key);
+      limits.purgeExpired(at);
       run("UPDATE meet_members SET status='left' WHERE status='waiting' AND activity<?",at-120000);
       run('DELETE FROM meet_host_time WHERE expires<?',at-2*DAY);
       run('DELETE FROM meet_webhooks WHERE created<?',at-DAY);
