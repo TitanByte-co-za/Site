@@ -135,13 +135,13 @@ async function load(){
     const [data,overview]=await Promise.all([request(includeArchived?'?includeArchived=true':''),request('/summary')]);drawOverview(overview,data.stats);
     if(data.restricted){
       drawEnquiries([] ,[], 'Enquiry details are restricted for this role. The overview above contains aggregate counts.');
-      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;
+      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;document.querySelector('#enquiry-archived').closest('label').hidden=true;
       document.querySelector('#customer-list').closest('.section').hidden=true;document.querySelector('#quote-list').closest('.section').hidden=true;
       status.textContent='Read-only management summary. Personal customer and enquiry details are restricted.';return;
     }
     drawEnquiries(data.enquiries,data.assignees||[],data.role==='technical'?'No enquiries are assigned to this account.':data.stats.total===0?'No enquiries have been received.':'No matching enquiries.');
     if(data.role==='technical'){
-      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;
+      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;document.querySelector('#enquiry-archived').closest('label').hidden=true;
       document.querySelector('#customer-list').closest('.section').hidden=true;document.querySelector('#quote-list').closest('.section').hidden=true;
       status.textContent='Technical staff view is limited to enquiries assigned to this account.';return;
     }
