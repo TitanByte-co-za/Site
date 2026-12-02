@@ -26,7 +26,7 @@
 - Record the November 2026 official POPIA notice with its narrow scope and leave TitanByte applicability undecided.
 - Check syntax across all first-party `.js` and `.mjs` files in the app and public site, rather than maintaining a partial file list.
 - Verify visitor-supplied enquiry markup stays inert when rendered in the staff queue.
-- Refresh local security evidence: 63-commit redacted Gitleaks run and a partial Standard source review with no reportable findings across five high-impact surfaces.
+- Refresh the redacted Gitleaks history scan for the current branch: 70 commits scanned with no leaks reported.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included
