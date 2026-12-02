@@ -51,7 +51,7 @@ app.use((req,res,next)=>{
   res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
   if(req.path.startsWith('/api/')){
     res.set('Cache-Control','no-store');
-    if(['POST','PUT'].includes(req.method)&&!req.path.startsWith('/api/meet/')){
+    if(['POST','PUT','PATCH','DELETE'].includes(req.method)&&!req.path.startsWith('/api/meet/')){
       const origin=req.get('Origin');
       if(req.get('Sec-Fetch-Site')==='cross-site') return res.status(403).json({error:'This action requires the TitanByte site origin.'});
       const scheme=process.env.NODE_ENV==='production'?'https':'http';

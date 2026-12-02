@@ -62,6 +62,15 @@ test('privacy request workflow is authenticated, account-scoped and deduplicates
   assert.equal(otherList.data.requests.length,0);
 });
 
+test('company API rejects cross-site PATCH mutations before route handling',async t=>{
+  const ctx=await start(t);
+  const admin=await ctx.user('patch-origin-admin');
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,new Date().toISOString());
+  const response=await ctx.call('/api/company/admin/projects/1',{cookie:admin.cookie,method:'PATCH',body:{status:'active'},headers:{Origin:'https://attacker.example','Sec-Fetch-Site':'cross-site'}});
+  assert.equal(response.status,403);
+  assert.match(response.data.error,/site origin/i);
+});
+
 test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
   const ctx=await start(t);
   const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff'),customer=await ctx.user('suspension-customer');
