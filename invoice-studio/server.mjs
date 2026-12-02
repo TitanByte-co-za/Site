@@ -14,6 +14,7 @@ import { installProfiles } from './profile.mjs';
 import { installLegal, registrationLegal, recordAcceptance } from './legal.mjs';
 import { renderDocument, watermark, normalize, esc } from './public/document.mjs';
 import { installCompanyOperations } from './company-operations.mjs';
+import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 import { smtpSettings, createSmtpTransport, deliverCompanyOutbox } from './company-mail.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
@@ -80,7 +81,7 @@ app.get('/healthz',(_req,res)=>{
 });
 installProfiles(app,db,account);
 installLegal(app,db,account);
-installCompanyOperations(app,db,account);
+installCompanyOperations(app,db,account,{renderQuoteDraftPdf});
 if(process.env.COMPANY_OUTBOX_ENABLED==='true'){
   const mail=smtpSettings(),origin=process.env.COMPANY_PUBLIC_ORIGIN;
   if(!mail||!origin)throw new Error('Company email delivery requires complete SMTP, sender, recipient and public-origin settings.');
@@ -196,6 +197,19 @@ async function exportPdf(uid,doc,res,purpose='editor export',feature=null,html=n
     if(error instanceof WorkspaceError) throw error;
     console.error('Invoice Studio PDF render failed.');
     res.status(500).json({error:'The PDF could not be generated. No credit was charged.'});
+  }finally{
+    active--;
+    await page?.close().catch(()=>{});
+  }
+}
+async function renderQuoteDraftPdf(quote){
+  if(active>=3)throw Object.assign(Error('PDF queue is busy.'),{status:503});
+  active++;let page;
+  try{
+    page=await (await browser()).newPage({javaScriptEnabled:false,viewport:{width:794,height:1123}});
+    await page.route('**/*',route=>route.abort());
+    await page.setContent(renderCompanyQuoteDraftHtml(quote),{timeout:15000});
+    return await page.pdf({format:'A4',printBackground:true,preferCSSPageSize:true,tagged:true,timeout:20000});
   }finally{
     active--;
     await page?.close().catch(()=>{});

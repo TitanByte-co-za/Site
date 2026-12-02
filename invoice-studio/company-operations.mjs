@@ -39,7 +39,7 @@ function quoteSnapshot(db,id){
   return {...quote,lines};
 }
 
-export function installCompanyOperations(app, db, account) {
+export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}={}) {
   const enabled = process.env.ENQUIRY_INTAKE_ENABLED === 'true';
   const notice = process.env.ENQUIRY_PRIVACY_NOTICE_VERSION || '';
   const retentionDays = Number(process.env.ENQUIRY_RETENTION_DAYS || 0);
@@ -213,6 +213,25 @@ export function installCompanyOperations(app, db, account) {
     const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
     const quote=quoteSnapshot(db,Number(req.params.id));if(!quote)return res.status(404).json({error:'Quote draft not found.'});
     res.json({...quote,approved:false,versions:db.prepare('SELECT id,author_uid authorUid,created_at createdAt FROM company_quote_versions WHERE quote_id=? ORDER BY id').all(quote.id)});
+  });
+  app.get('/api/company/admin/quotes/:id/draft.pdf',async(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:'Quote draft not found.'});
+    const quote=db.prepare(`SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps,q.subtotal_cents,q.vat_cents,q.total_cents,q.expires_on,q.created_at,c.name customer_name,c.business customer_business
+      FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id WHERE q.id=?`).get(id);
+    if(!quote||quote.status!=='draft')return res.status(404).json({error:'Quote draft not found.'});
+    if(typeof renderQuoteDraftPdf!=='function')return res.status(503).json({error:'Internal draft PDF generation is unavailable.'});
+    const lines=db.prepare('SELECT description,quantity_milli,unit_price_cents FROM company_quote_lines WHERE quote_id=? ORDER BY position').all(id);
+    try{
+      const pdf=await renderQuoteDraftPdf({...quote,lines});
+      transact(db,()=>db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'quote.draft_pdf_generated','quote',id,new Date().toISOString()));
+      res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':`attachment; filename="${quote.reference}.pdf"`}).type('application/pdf').send(pdf);
+    }catch(error){
+      if(error?.status===503)return res.status(503).json({error:'The PDF queue is busy. Try again shortly.'});
+      console.error('Company quote draft PDF render failed.');
+      res.status(500).json({error:'The internal draft PDF could not be generated.'});
+    }
   });
   app.patch('/api/company/admin/quotes/:id',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

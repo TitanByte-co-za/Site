@@ -18,7 +18,7 @@ Public intake is disabled unless the approved notice version and bounded retenti
 
 ## Quote drafts and notifications
 
-Quotes are unapproved drafts. Currency, VAT rate, expiry and prices require deliberate entry; legal terms and commercial approval are not supplied by the application. There are no quote approval, PDF, offer-delivery or acceptance actions.
+Quotes are unapproved drafts. Currency, VAT rate, expiry and prices require deliberate entry; legal terms and commercial approval are not supplied by the application. Staff with company-record read access may download an internal review PDF. It is watermarked and states it is not an offer. There are no approval, customer-delivery or acceptance actions.
 
 The outbox stores internal enquiry alerts. SMTP delivery remains off by default. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md) before configuring an approved provider, sender and recipient. Review failed/uncertain deliveries before any out-of-band replay; the application does not provide automatic retry or a replay action.
 

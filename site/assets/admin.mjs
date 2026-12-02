@@ -59,8 +59,16 @@ async function drawQuotes(){
   host.replaceChildren(...quotes.map(quote=>{
     const card=document.createElement('article');card.className='feature';
     const amount=quote.subtotalCents===null?'Unpriced':quote.currency?new Intl.NumberFormat('en-ZA',{style:'currency',currency:quote.currency}).format((quote.totalCents??quote.subtotalCents)/100):'Calculated amount · currency unset';
-    card.innerHTML=`<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button">Edit draft</button><div></div>`;
-    card.querySelector('button').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const full=await request('/quotes/'+quote.id);card.querySelector('div').replaceChildren(draftForm(null,full));}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
+    card.innerHTML=`<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button><p role="status"></p><div></div>`;
+    card.querySelector('[data-edit]').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const full=await request('/quotes/'+quote.id);card.querySelector('div').replaceChildren(draftForm(null,full));}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
+    card.querySelector('[data-pdf]').addEventListener('click',async event=>{
+      const button=event.currentTarget,message=card.querySelector('[role="status"]');button.disabled=true;
+      try{
+        const response=await fetch('/api/company/admin/quotes/'+quote.id+'/draft.pdf');
+        if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'PDF download failed.');}
+        const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download=quote.reference+'.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showMessage(message,'Internal draft PDF downloaded. It is not an offer.');
+      }catch(error){showMessage(message,error.message);}finally{button.disabled=false;}
+    });
     return card;
   }));
 }

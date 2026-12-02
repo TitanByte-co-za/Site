@@ -7,6 +7,7 @@
 - Add configurable, disabled-by-default server enquiry intake, SQLite records and retention, notification outbox, staff roles, searchable/assignable enquiry queue, enquiry-to-CRM conversion, searchable prospect profiles, versioned quote drafts with checked calculations, admin staff role/session controls, page CSP, offline role bootstrap, and API documentation.
 - Add a no-store SQLite health endpoint and documented environment/deployment gates.
 - Add explicitly gated Nodemailer SMTP delivery for staff enquiry alerts, a durable outbox state machine and network-free stream-transport tests.
+- Add an audited, network-isolated internal quote draft PDF, marked unapproved and not an offer, with no credit cost or customer-delivery route.
 - Document the existing authenticated privacy request workflow, add account-isolation/deduplication tests, and create the staff administrator guide.
 - Add audited staff account suspension/reactivation with session revocation and last-super-admin protection.
 - Restrict staff suspension to role-bearing accounts and serialize the offline last-super-admin guard.
@@ -14,4 +15,4 @@
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included
-- Customer-facing CRM workflows, approved quotations, production SMTP activation, DNS/email changes or production deployment; management requirements remain open.
+- Customer-facing CRM workflows, approved/customer-deliverable quotations, production SMTP activation, DNS/email changes or production deployment; management requirements remain open.

@@ -28,6 +28,6 @@
 
 **Context:** Company currency, VAT status/rate, price list, terms, numbering and approval authority are not verified.
 
-**Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. There is no quote approval, send or PDF export route.
+**Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. An audited internal review PDF is allowed only with a clear not-an-offer watermark. There is no quote approval or customer-delivery route.
 
-**Consequences:** Staff can prepare internal quote data without presenting it as an authorised offer. Management must approve commercial configuration before quote delivery is built.
+**Consequences:** Staff can prepare internal quote data and review a draft PDF without presenting it as an authorised offer. Management must approve commercial configuration before quote approval or customer delivery is built.

@@ -16,6 +16,17 @@ import { csv, xlsx } from './reports.mjs';
 import { totals, normalize } from './public/document.mjs';
 import { assignCompanyRole } from './company-operations.mjs';
 import { smtpSettings, createSmtpTransport, createMockMailTransport, renderEnquiryNotification, deliverCompanyOutbox } from './company-mail.mjs';
+import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
+
+test('internal quote PDF template escapes content and clearly labels an unapproved draft',()=>{
+  const html=renderCompanyQuoteDraftHtml({reference:'DRAFT-TB-20261202-ABCD1234',title:'<script>offer()</script>',customer_name:'<img src=x onerror=alert(1)>',customer_business:'Example Co',currency:null,vat_rate_bps:null,subtotal_cents:null,vat_cents:null,total_cents:null,expires_on:null,created_at:'2026-12-02T00:00:00.000Z',lines:[{description:'<svg onload=alert(1)>',quantity_milli:1500,unit_price_cents:250000}]});
+  assert.match(html,/INTERNAL DRAFT · NOT AN OFFER/);
+  assert.match(html,/must not be sent to a customer/);
+  assert.match(html,/&lt;script&gt;offer\(\)&lt;\/script&gt;/);
+  assert.match(html,/&lt;svg onload=alert\(1\)&gt;/);
+  assert.doesNotMatch(html,/<script>|<img|<svg/);
+  assert.match(html,/currency unset/);
+});
 
 test('company mail outbox migration preserves queued rows and enables delivery state tracking',()=>{
   const db=new DatabaseSync(':memory:');
@@ -151,6 +162,7 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
 
 test('company enquiries require configured privacy acceptance and are visible only to authorised staff',async t=>{
   const ctx=await start(t,{enquiryEnabled:true});
+  assert.equal((await ctx.call('/api/company/admin/quotes/1/draft.pdf')).status,401);
   const config=await ctx.call('/api/company/enquiries/config');
   assert.deepEqual(config.data,{enabled:true,privacyNoticeVersion:'test-notice-1'});
   const adminPage=await ctx.call('/admin/');
@@ -251,6 +263,7 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(Object.hasOwn(readonlySummary.data,'pendingNotificationRows'),false);
   assert.equal((await ctx.call('/api/company/admin/customers',{cookie:readonly.cookie})).status,403);
   assert.equal((await ctx.call('/api/company/admin/quotes',{cookie:readonly.cookie})).status,403);
+  assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id+'/draft.pdf',{cookie:readonly.cookie})).status,403);
   assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:readonly.cookie,method:'PATCH',body:{title:'Blocked edit'}})).status,403);
   const technician=await ctx.user('company-technician');
   ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)").run(technician.id,new Date().toISOString());
@@ -356,6 +369,14 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await edit.getByLabel('Unit price in minor units (optional)').nth(1).fill('50000');
     await edit.getByRole('button',{name:'Save draft'}).click();
     await page.locator('#quote-list').getByText('Internal website estimate').waitFor();
+    const pdfCard=page.locator('#quote-list article').first(),creditsBefore=ctx.db.prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?').get(staff.id).n;
+    const pdfDownload=page.waitForEvent('download');
+    await pdfCard.getByRole('button',{name:'Download internal draft PDF'}).click();
+    const downloaded=await pdfDownload;
+    assert.match(downloaded.suggestedFilename(),/^DRAFT-TB-[A-F0-9-]+\.pdf$/);
+    assert.equal(readFileSync(await downloaded.path()).subarray(0,5).toString(),'%PDF-');
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?').get(staff.id).n,creditsBefore);
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE action='quote.draft_pdf_generated'").get().n,1);
     let techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
     await techCard.getByRole('button',{name:'Suspend account'}).click();
     await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/suspended/).waitFor();
