@@ -107,6 +107,16 @@ const day=today();
 const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
 const login={username:'legacy-user',password:'stable-password-1'};
 
+test('public legal pages disclose draft status and unverified supplier particulars',async t=>{
+  const ctx=await start(t);
+  for(const path of ['/legal/','/legal/privacy/','/legal/terms/','/legal/cookies/','/legal/accessibility/']){
+    const response=await fetch(ctx.origin+path);
+    assert.equal(response.status,200,path);
+    assert.match(await response.text(),/Draft for review\./,path);
+  }
+  const terms=await fetch(ctx.origin+'/legal/terms/').then(response=>response.text());
+  assert.match(terms,/Verified supplier particulars are not included in this draft/);
+});
 
 async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false}={}){
   const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
