@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -110,6 +110,7 @@ const login={username:'legacy-user',password:'stable-password-1'};
 
 async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false}={}){
   const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
+  if(process.platform!=='win32') chmodSync(data,0o755);
   let db;
   const placeholder=createServer().listen(0,'127.0.0.1');
   await once(placeholder,'listening');
@@ -124,6 +125,7 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
     before.prepare('INSERT INTO profiles VALUES (1,?,?,?,?)').run('Before Migration','legacy@example.test','','{}');
     before.prepare('INSERT INTO credits VALUES (1,?,1)').run(day);
     before.close();
+    if(process.platform!=='win32') chmodSync(dbPath,0o644);
   }
   const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,NODE_ENV:'test',
     PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||'',
