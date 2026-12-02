@@ -32,7 +32,9 @@ jobs:
         run: npm exec --prefix invoice-studio -- playwright install --with-deps chromium
       - name: Build Meet client
         run: npm run --prefix invoice-studio build:meet
+      - name: Check JavaScript syntax
+        run: npm run --prefix invoice-studio check
       - name: Run test suite
         run: npm test --prefix invoice-studio
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --prefix invoice-studio
+      - name: Audit dependencies
+        run: npm audit --prefix invoice-studio

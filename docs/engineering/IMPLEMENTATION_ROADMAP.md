@@ -6,7 +6,7 @@ This plan is ordered by dependency and risk; dates require founder approval.
 2. **Management and deployment facts:** verify legal/company particulars, deployed source/host, data location, owner roles, DNS/mail configuration without changes, support and recovery targets.
 3. **Foundation for company operations:** agree data controller/processor roles, retention/deletion, admin bootstrap/MFA, notification provider and internal-vs-tenant data boundary.
 4. **Enquiries vertical slice:** validated server intake, abuse controls, durable storage, staff queue, status/assignment/audit, notification outbox and retention only after approved data/consent policy.
-5. **Quotes/customers/admin:** configurable quote numbering/VAT/terms, customer records, quote delivery/acceptance history and role-based admin. No pricing/tax/contract facts until management confirms.
+5. **Quotes/customers/admin:** enquiry conversion and prospect CRM implemented locally; versioned quote drafts and calculations implemented locally. Next: approve currency/numbering/VAT/terms, add controlled approval, PDF/delivery/acceptance history and complete CRM relationships. No pricing/tax/contract facts until management confirms.
 6. **Production architecture:** select host and database from availability, cost, region, operational capacity and scale; staging, CI/CD, secrets, monitoring, backups and restore drill.
 7. **Product platform:** confirm each tool's deployed/commercial lifecycle; stabilize and support before product expansion.
 

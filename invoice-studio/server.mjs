@@ -60,6 +60,15 @@ app.use((req,res,next)=>{
   }
   next();
 });
+app.use(['/admin','/contact'],(req,res,next)=>{
+  if(req.method==='GET'||req.method==='HEAD'){
+    const policy=req.baseUrl==='/admin'
+      ?"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      :"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    res.set({'Content-Security-Policy':policy,'X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()'});
+  }
+  next();
+});
 installMeet(app,db,account);
 installSignatureStudio(app,db,account);
 app.use(express.json({limit:'12mb'}));

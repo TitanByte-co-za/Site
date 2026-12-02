@@ -4,11 +4,40 @@ import { transact } from './plans.mjs';
 const services = new Set(['Web Development','Software Development','SaaS Development','App Development','AI & Automation','Hosting & Maintenance','SEO & Analytics','Other']);
 const goals = new Set(['Build something new','Improve an existing system','Connect existing systems','Get help defining the project']);
 const roles = new Set(['super_admin','admin','project_manager','sales','technical','management_readonly']);
-const canRead = new Set(['super_admin','admin','project_manager','sales','technical','management_readonly']);
+const canReadCompanyRecords = new Set(['super_admin','admin','project_manager','sales']);
+const canReadQueue = new Set([...canReadCompanyRecords,'technical']);
+const canReadSummary = new Set([...canReadQueue,'management_readonly']);
 const canManage = new Set(['super_admin','admin','project_manager','sales']);
+const canManageStaff = new Set(['super_admin','admin']);
 const roleOf = (db, uid) => db.prepare('SELECT role FROM company_roles WHERE uid=?').get(uid)?.role;
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0,max) : '';
 const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+function quoteLines(value){
+  if(!Array.isArray(value)||value.length<1||value.length>100)throw Object.assign(Error('Add between one and 100 quote line items.'),{status:400});
+  return value.map((line,index)=>{
+    const description=clean(line?.description,300), quantityMilli=line?.quantityMilli, unitPriceCents=line?.unitPriceCents;
+    if(!description||!Number.isSafeInteger(quantityMilli)||quantityMilli<1||quantityMilli>1_000_000||
+      !(unitPriceCents===null||unitPriceCents===undefined||(Number.isSafeInteger(unitPriceCents)&&unitPriceCents>=0&&unitPriceCents<=9_000_000_000_000_000)))
+      throw Object.assign(Error('Check each quote description, quantity and optional unit price.'),{status:400});
+    return {position:index+1,description,quantityMilli,unitPriceCents:unitPriceCents??null};
+  });
+}
+function quoteAmounts(lines,vatRateBps){
+  if(lines.some(line=>line.unitPriceCents===null))return {subtotalCents:null,vatCents:null,totalCents:null};
+  let subtotal=0n;
+  for(const line of lines)subtotal+=(BigInt(line.quantityMilli)*BigInt(line.unitPriceCents)+500n)/1000n;
+  if(subtotal>BigInt(Number.MAX_SAFE_INTEGER))throw Object.assign(Error('Quote total exceeds the supported calculation range.'),{status:400});
+  const subtotalCents=Number(subtotal);
+  if(vatRateBps===null)return {subtotalCents,vatCents:null,totalCents:null};
+  const tax=(subtotal*BigInt(vatRateBps)+5000n)/10000n;
+  if(subtotal+tax>BigInt(Number.MAX_SAFE_INTEGER))throw Object.assign(Error('Quote total exceeds the supported calculation range.'),{status:400});
+  return {subtotalCents,vatCents:Number(tax),totalCents:Number(subtotal+tax)};
+}
+function quoteSnapshot(db,id){
+  const quote=db.prepare('SELECT * FROM company_quotes WHERE id=?').get(id);
+  const lines=db.prepare('SELECT position,description,quantity_milli quantityMilli,unit_price_cents unitPriceCents FROM company_quote_lines WHERE quote_id=? ORDER BY position').all(id);
+  return {...quote,lines};
+}
 
 export function installCompanyOperations(app, db, account) {
   const enabled = process.env.ENQUIRY_INTAKE_ENABLED === 'true';
@@ -47,11 +76,21 @@ export function installCompanyOperations(app, db, account) {
   const retentionTimer=setInterval(purge,60*60*1000); retentionTimer.unref();
   app.get('/api/company/admin', (req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
-    const role=roleOf(db,user.id); if(!role||!canRead.has(role)) return res.status(403).json({error:'Company staff access required.'});
-    const stats=db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(status='new'),0) new, COALESCE(SUM(status='in_progress'),0) inProgress, COALESCE(SUM(status='waiting'),0) waiting, COALESCE(SUM(status='converted'),0) converted, COALESCE(SUM(status='closed'),0) closed FROM company_enquiries`).get();
-    const enquiries=db.prepare(`SELECT e.id,e.reference,e.name,e.email,e.phone,e.service,e.goal,e.status,e.created_at createdAt,e.updated_at updatedAt,e.assigned_to assignedTo,u.username assignee
-      FROM company_enquiries e LEFT JOIN users u ON u.id=e.assigned_to ORDER BY e.created_at DESC LIMIT 100`).all();
-    res.json({role,stats,enquiries});
+    const role=roleOf(db,user.id); if(!role||!canReadSummary.has(role)) return res.status(403).json({error:'Company staff access required.'});
+    const assignedOnly=role==='technical';
+    const stats=assignedOnly?db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(status='new'),0) new, COALESCE(SUM(status='in_progress'),0) inProgress, COALESCE(SUM(status='waiting'),0) waiting, COALESCE(SUM(status='converted'),0) converted, COALESCE(SUM(status='closed'),0) closed FROM company_enquiries WHERE assigned_to=?`).get(user.id):db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(status='new'),0) new, COALESCE(SUM(status='in_progress'),0) inProgress, COALESCE(SUM(status='waiting'),0) waiting, COALESCE(SUM(status='converted'),0) converted, COALESCE(SUM(status='closed'),0) closed FROM company_enquiries`).get();
+    const query=clean(req.query.q,100), status=req.query.status||'';
+    if(status&&!['new','in_progress','waiting','converted','closed'].includes(status))return res.status(400).json({error:'Invalid enquiry status filter.'});
+    const restricted=role==='management_readonly';
+    const where=[],params=[];
+    if(assignedOnly){where.push('e.assigned_to=?');params.push(user.id);}
+    if(status){where.push('e.status=?');params.push(status);}
+    if(query){where.push("(e.name LIKE ? ESCAPE '\\' OR e.email LIKE ? ESCAPE '\\' OR e.reference LIKE ? ESCAPE '\\' OR e.service LIKE ? ESCAPE '\\')");const pattern='%'+query.replace(/[\\%_]/g,char=>'\\'+char)+'%';params.push(pattern,pattern,pattern,pattern);}
+    const sql=`SELECT e.id,e.reference,e.name,e.email,e.phone,e.service,e.goal,e.status,e.created_at createdAt,e.updated_at updatedAt,e.assigned_to assignedTo,u.username assignee
+      FROM company_enquiries e LEFT JOIN users u ON u.id=e.assigned_to ${where.length?'WHERE '+where.join(' AND ')+' ':''}ORDER BY e.created_at DESC LIMIT 100`;
+    const enquiries=restricted?[]:db.prepare(sql).all(...params);
+    const assignees=canManage.has(role)?db.prepare("SELECT u.id,u.username FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role IN ('super_admin','admin','project_manager','sales','technical') ORDER BY u.username COLLATE NOCASE").all():[];
+    res.json({role,stats,enquiries,assignees,restricted});
   });
   app.patch('/api/company/admin/enquiries/:id', (req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
@@ -62,10 +101,11 @@ export function installCompanyOperations(app, db, account) {
     if(!current) return res.status(404).json({error:'Enquiry not found.'});
     const status=body.status===undefined?current.status:body.status;
     if(!['new','in_progress','waiting','converted','closed'].includes(status)) return res.status(400).json({error:'Invalid enquiry status.'});
+    if(current.status==='converted'&&status!=='converted')return res.status(409).json({error:'A converted enquiry cannot be reopened; update the linked customer record instead.'});
     let assigned=current.assigned_to;
     if(body.assignedTo!==undefined){
       assigned=body.assignedTo===null?null:Number(body.assignedTo);
-      if(assigned!==null&&(!Number.isSafeInteger(assigned)||!db.prepare('SELECT 1 FROM users WHERE id=?').get(assigned))) return res.status(400).json({error:'Assignee account not found.'});
+      if(assigned!==null&&(!Number.isSafeInteger(assigned)||!db.prepare('SELECT 1 FROM company_roles WHERE uid=?').get(assigned))) return res.status(400).json({error:'Assignee must be an existing TitanByte staff account.'});
     }
     const now=new Date().toISOString();
     transact(db,()=>{
@@ -84,7 +124,7 @@ export function installCompanyOperations(app, db, account) {
   });
   app.get('/api/company/admin/customers',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
-    const role=roleOf(db,user.id);if(!role||!canRead.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
     const query=clean(req.query.q,100);
     const rows=query?db.prepare(`SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
       FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.name LIKE ? OR c.email LIKE ? OR c.business LIKE ? ORDER BY c.created_at DESC LIMIT 100`).all('%'+query+'%','%'+query+'%','%'+query+'%'):
@@ -94,7 +134,7 @@ export function installCompanyOperations(app, db, account) {
   });
   app.get('/api/company/admin/customers/:id',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
-    const role=roleOf(db,user.id);if(!role||!canRead.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
     const id=Number(req.params.id), customer=db.prepare(`SELECT c.*,e.reference enquiryReference,e.service,e.goal,e.requirements FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.id=?`).get(id);
     if(!customer)return res.status(404).json({error:'Customer not found.'});
     const notes=db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id').all(id);
@@ -117,19 +157,139 @@ export function installCompanyOperations(app, db, account) {
   });
   app.get('/api/company/admin/enquiries/:id/notes',(req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
-    const role=roleOf(db,user.id); if(!role||!canRead.has(role)) return res.status(403).json({error:'Company staff access required.'});
-    const id=Number(req.params.id); if(!db.prepare('SELECT 1 FROM company_enquiries WHERE id=?').get(id)) return res.status(404).json({error:'Enquiry not found.'});
+    const role=roleOf(db,user.id); if(!role||!canReadQueue.has(role)) return res.status(403).json({error:'Company staff access required.'});
+    const id=Number(req.params.id),visible=role==='technical'?db.prepare('SELECT 1 FROM company_enquiries WHERE id=? AND assigned_to=?').get(id,user.id):db.prepare('SELECT 1 FROM company_enquiries WHERE id=?').get(id);
+    if(!visible) return res.status(404).json({error:'Enquiry not found.'});
     res.json({notes:db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_enquiry_notes n JOIN users u ON u.id=n.author_uid WHERE n.enquiry_id=? ORDER BY n.id').all(id)});
   });
   app.get('/api/company/admin/summary', (req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
-    const role=roleOf(db,user.id); if(!role||!canRead.has(role)) return res.status(403).json({error:'Company staff access required.'});
-    res.json({role, customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n, quotes:null, recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
+    const role=roleOf(db,user.id); if(!role||!canReadSummary.has(role)) return res.status(403).json({error:'Company staff access required.'});
+    const quotes=db.prepare(`SELECT status,COUNT(*) count FROM company_quotes GROUP BY status`).all();
+    const pendingNotifications=db.prepare("SELECT COUNT(*) n FROM company_notification_outbox WHERE status='pending'").get().n;
+    const openEnquiries=db.prepare("SELECT COUNT(*) n FROM company_enquiries WHERE status IN ('new','waiting')").get().n;
+    if(role==='technical'){
+      const assignedEnquiries=db.prepare("SELECT COUNT(*) n FROM company_enquiries WHERE assigned_to=? AND status IN ('new','in_progress','waiting')").get(user.id).n;
+      return res.json({role,assignedEnquiries,outstandingActions:assignedEnquiries});
+    }
+    const quoteDrafts=db.prepare("SELECT COUNT(*) n FROM company_quotes WHERE status='draft'").get().n;
+    const pendingNotificationRows=db.prepare("SELECT o.id,o.status,o.created_at createdAt,e.reference FROM company_notification_outbox o JOIN company_enquiries e ON e.id=o.enquiry_id WHERE o.status='pending' ORDER BY o.id DESC LIMIT 20").all();
+    if(role==='management_readonly')return res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,outstandingActions:openEnquiries+quoteDrafts});
+    res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,pendingNotificationRows,outstandingActions:openEnquiries+quoteDrafts,recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
+  });
+  app.get('/api/company/admin/quotes',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const quotes=db.prepare(`SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps vatRateBps,q.subtotal_cents subtotalCents,q.vat_cents vatCents,q.total_cents totalCents,q.expires_on expiresOn,q.created_at createdAt,c.id customerId,c.name customerName
+      FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id ORDER BY q.created_at DESC LIMIT 100`).all();
+    res.json({quotes});
+  });
+  app.post('/api/company/admin/customers/:id/quotes',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canManage.has(role))return res.status(403).json({error:'This role cannot create quote drafts.'});
+    const customerId=Number(req.params.id), customer=db.prepare('SELECT id,expires_at FROM company_customers WHERE id=?').get(customerId);
+    if(!customer)return res.status(404).json({error:'Customer not found.'});
+    const title=clean(req.body?.title,160), lines=quoteLines(req.body?.lineItems);
+    if(title.length<2)return res.status(400).json({error:'Enter a quote title.'});
+    const amounts=quoteAmounts(lines,null), now=new Date().toISOString();
+    const reference='DRAFT-TB-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+randomBytes(4).toString('hex').toUpperCase();
+    const id=transact(db,()=>{
+      const inserted=db.prepare(`INSERT INTO company_quotes(reference,customer_id,title,status,currency,vat_rate_bps,subtotal_cents,vat_cents,total_cents,created_by,created_at,updated_at,expires_at)
+        VALUES(?,?,?,'draft',NULL,NULL,?,NULL,NULL,?,?,?,?)`).run(reference,customerId,title,amounts.subtotalCents,user.id,now,now,customer.expires_at);
+      const quoteId=Number(inserted.lastInsertRowid);
+      const insertLine=db.prepare('INSERT INTO company_quote_lines(quote_id,position,description,quantity_milli,unit_price_cents) VALUES(?,?,?,?,?)');
+      for(const line of lines)insertLine.run(quoteId,line.position,line.description,line.quantityMilli,line.unitPriceCents);
+      const snapshot=quoteSnapshot(db,quoteId);
+      db.prepare('INSERT INTO company_quote_versions(quote_id,author_uid,snapshot,created_at) VALUES(?,?,?,?)').run(quoteId,user.id,JSON.stringify(snapshot),now);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'quote.draft_created','quote',quoteId,now);
+      return quoteId;
+    });
+    const quote=quoteSnapshot(db,id);
+    res.status(201).json({id,reference,status:quote.status,title,lines:quote.lines,...amounts,currency:null,termsVersion:null,approved:false});
+  });
+  app.get('/api/company/admin/quotes/:id',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const quote=quoteSnapshot(db,Number(req.params.id));if(!quote)return res.status(404).json({error:'Quote draft not found.'});
+    res.json({...quote,approved:false,versions:db.prepare('SELECT id,author_uid authorUid,created_at createdAt FROM company_quote_versions WHERE quote_id=? ORDER BY id').all(quote.id)});
+  });
+  app.patch('/api/company/admin/quotes/:id',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canManage.has(role))return res.status(403).json({error:'This role cannot update quote drafts.'});
+    const id=Number(req.params.id), current=quoteSnapshot(db,id);
+    if(!current)return res.status(404).json({error:'Quote draft not found.'});
+    if(current.status!=='draft')return res.status(409).json({error:'Only draft quotes can be edited.'});
+    const title=req.body?.title===undefined?current.title:clean(req.body.title,160);
+    const lines=req.body?.lineItems===undefined?current.lines:quoteLines(req.body.lineItems);
+    const currency=req.body?.currency===undefined?current.currency:req.body.currency;
+    const vatRateBps=req.body?.vatRateBps===undefined?current.vat_rate_bps:req.body.vatRateBps;
+    const expiresOn=req.body?.expiresOn===undefined?current.expires_on:req.body.expiresOn;
+    if(title.length<2||!(currency===null||(typeof currency==='string'&&/^[A-Z]{3}$/.test(currency)))||
+      !(vatRateBps===null||(Number.isSafeInteger(vatRateBps)&&vatRateBps>=0&&vatRateBps<=10000))||
+      !(expiresOn===null||(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expiresOn)&&!Number.isNaN(Date.parse(expiresOn))&&new Date(expiresOn).toISOString().slice(0,10)===expiresOn)))
+      return res.status(400).json({error:'Check the draft title, ISO currency code, explicit VAT rate and expiry date.'});
+    const amounts=quoteAmounts(lines,vatRateBps), now=new Date().toISOString();
+    transact(db,()=>{
+      db.prepare('UPDATE company_quotes SET title=?,currency=?,vat_rate_bps=?,subtotal_cents=?,vat_cents=?,total_cents=?,expires_on=?,updated_at=? WHERE id=?').run(title,currency,vatRateBps,amounts.subtotalCents,amounts.vatCents,amounts.totalCents,expiresOn,now,id);
+      db.prepare('DELETE FROM company_quote_lines WHERE quote_id=?').run(id);
+      const insertLine=db.prepare('INSERT INTO company_quote_lines(quote_id,position,description,quantity_milli,unit_price_cents) VALUES(?,?,?,?,?)');
+      for(const line of lines)insertLine.run(id,line.position,line.description,line.quantityMilli,line.unitPriceCents);
+      db.prepare('INSERT INTO company_quote_versions(quote_id,author_uid,snapshot,created_at) VALUES(?,?,?,?)').run(id,user.id,JSON.stringify(quoteSnapshot(db,id)),now);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'quote.draft_updated','quote',id,now);
+    });
+    res.json({id,reference:current.reference,status:'draft',title,lines,...amounts,currency,vatRateBps,expiresOn,termsVersion:null,approved:false});
+  });
+  app.put('/api/company/admin/staff/:id/role',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    if(roleOf(db,user.id)!=='super_admin')return res.status(403).json({error:'Only a super administrator can change staff roles.'});
+    const id=Number(req.params.id), nextRole=req.body?.role, target=db.prepare('SELECT id FROM users WHERE id=?').get(id);
+    if(!target||!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:'Account not found.'});
+    if(!roles.has(nextRole))return res.status(400).json({error:'Select a supported company role.'});
+    const now=new Date().toISOString();
+    const result=transact(db,()=>{
+      const current=roleOf(db,id)||null;
+      if(id===user.id&&current!==nextRole)return {error:'Use another super administrator to change your own role.'};
+      if(current==='super_admin'&&nextRole!=='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'").get().n<=1)
+        return {error:'The last super administrator cannot be removed.'};
+      if(current===nextRole)return {changed:false};
+      db.prepare('INSERT INTO company_roles(uid,role,created_at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET role=excluded.role').run(id,nextRole,now);
+      db.prepare('INSERT INTO company_role_history(target_uid,actor_uid,old_role,new_role,source,created_at) VALUES(?,?,?,?,?,?)').run(id,user.id,current,nextRole,'admin_api',now);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'staff.role_changed','staff',id,now);
+      return {changed:true};
+    });
+    if(result.error)return res.status(409).json({error:result.error});
+    res.json({id,role:nextRole,changed:result.changed});
+  });
+  app.get('/api/company/admin/staff',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!canManageStaff.has(role))return res.status(403).json({error:'Administrator access required.'});
+    const staff=db.prepare('SELECT u.id,u.username,r.role FROM company_roles r JOIN users u ON u.id=r.uid ORDER BY u.username COLLATE NOCASE').all();
+    res.json({staff,canChangeRoles:role==='super_admin',actorId:user.id});
+  });
+  app.post('/api/company/admin/staff/:id/sessions/revoke',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    if(!canManageStaff.has(roleOf(db,user.id)))return res.status(403).json({error:'Administrator access required.'});
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1||!db.prepare('SELECT id FROM users WHERE id=?').get(id))return res.status(404).json({error:'Account not found.'});
+    if(id===user.id)return res.status(409).json({error:'Use a separate administrator account to revoke your sessions.'});
+    const now=new Date().toISOString();
+    const count=transact(db,()=>{
+      const result=db.prepare('DELETE FROM sessions WHERE uid=?').run(id);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'staff.sessions_revoked','staff',id,now);
+      return Number(result.changes);
+    });
+    res.json({id,revokedSessions:count});
   });
 }
 
 export function assignCompanyRole(db, uid, role) {
   if (!Number.isSafeInteger(uid)||uid<1||!roles.has(role)) throw new Error('A valid existing user id and company role are required.');
   if (!db.prepare('SELECT 1 FROM users WHERE id=?').get(uid)) throw new Error('User does not exist.');
-  db.prepare('INSERT INTO company_roles(uid,role,created_at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET role=excluded.role').run(uid,role,new Date().toISOString());
+  const current=roleOf(db,uid);if(current===role)return;
+  if(current==='super_admin'&&role!=='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'").get().n<=1)throw new Error('The last super administrator cannot be removed.');
+  const now=new Date().toISOString();
+  transact(db,()=>{
+    db.prepare('INSERT INTO company_roles(uid,role,created_at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET role=excluded.role').run(uid,role,now);
+    db.prepare('INSERT INTO company_role_history(target_uid,actor_uid,old_role,new_role,source,created_at) VALUES(?,NULL,?,?,?,?)').run(uid,current||null,role,'offline_bootstrap',now);
+  });
 }

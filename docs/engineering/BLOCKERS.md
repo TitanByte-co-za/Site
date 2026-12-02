@@ -5,7 +5,7 @@ These questions affect lawful data handling, access, commercial terms or irrever
 1. **Company/legal:** verified entity/status, registration/address, Information Officer/privacy contact, approved public particulars and legal reviewer.
 2. **Enquiry data:** approve the notice version and wording, retention period, lawful basis, legal-hold approach and internal notification recipients before setting `ENQUIRY_INTAKE_ENABLED=true`. Technical controls now require explicit configuration and expire stored rows, but do not constitute legal approval.
 3. **Staff/admin:** identities to bootstrap, role assignment authority, MFA requirement, password reset channel, session revocation and audit retention.
-4. **Quotes:** approved number format, price list, VAT registration/tax settings, discount authority, validity, expiry, service/acceptance/payment/cancellation terms and authorized signatory.
+4. **Quotes:** approve quote numbering, currency, price list, VAT registration/tax settings, discount authority, validity/expiry, service/acceptance/payment/cancellation terms and authorized signatory. Drafts currently remain unapproved and cannot be sent or exported.
 5. **Email:** approved provider/SMTP host/port/TLS, sender and recipients, credential storage/rotation, delivery/retry/bounce handling. Never send credentials in chat or commit them.
 6. **Hosting/data:** target provider/region, data residency, availability/RPO/RTO, budget, backup retention and operational owner. Afrihost DNS/email must remain unchanged.
 7. **Products:** live vs concept status and customer/support evidence for each tool/product.

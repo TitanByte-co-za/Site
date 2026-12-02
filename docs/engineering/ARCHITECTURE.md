@@ -6,7 +6,7 @@
 Browser → Express 5 / Node 24 gateway
           ├─ static corporate HTML/CSS/JS
           ├─ account + profile + legal APIs
-          ├─ company enquiries + role-gated internal queue (new, opt-in)
+          ├─ company enquiries + role-gated CRM and quote-draft tools (new, opt-in)
           ├─ Invoice Studio workspace/reports/automation
           ├─ Email Signature Studio
           ├─ TitanByte Meet API/UI → external LiveKit SFU (optional)

@@ -13,3 +13,21 @@
 
 ## ADR-002 — Pin CI actions and grant read-only permissions
 **Status:** Implemented in local feature branch, unverified on GitHub. Uses release commit SHAs for checkout v7.0.1 and setup-node v7.1.0. Workflow permission is `contents: read`.
+
+## ADR-003 — Keep company intake disabled until policy is configured
+**Status:** Implemented · **Date:** 2026-12-02.
+
+**Context:** The company contact form previously launched a visitor's mail app. Durable server intake requires a reviewed privacy notice and a bounded retention period.
+
+**Decision:** Use a same-origin SQLite intake path, but enable it only when an operator explicitly supplies `ENQUIRY_INTAKE_ENABLED=true`, a notice version, and retention days from 1 to 3650. Require notice acknowledgement and keep a mailto fallback when the feature is off.
+
+**Consequences:** The site can accept and route data to staff only after management configures the policy. Local code does not claim that the generic notice checkbox is legal approval. The expiry job assumes one process and backups have their own retention requirements.
+
+## ADR-004 — Quotes remain drafts until commercial policy is approved
+**Status:** Implemented · **Date:** 2026-12-02.
+
+**Context:** Company currency, VAT status/rate, price list, terms, numbering and approval authority are not verified.
+
+**Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. There is no quote approval, send or PDF export route.
+
+**Consequences:** Staff can prepare internal quote data without presenting it as an authorised offer. Management must approve commercial configuration before quote delivery is built.

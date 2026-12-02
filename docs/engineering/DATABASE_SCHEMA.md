@@ -1,0 +1,23 @@
+# Company Operations Database
+
+The existing SQLite database remains the application's single-writer store. Migrations are applied transactionally in filename order by `invoice-studio/migrate.mjs`; foreign keys are enabled there.
+
+## Company tables
+
+- `company_roles`: one staff role per existing account; roles are assigned offline only.
+- `company_enquiries`: public enquiry, unique reference, status, assignee, notice version, creation/update times and configured expiry. Indexed for status/activity and assignee queues.
+- `company_enquiry_notes`: staff-only notes; cascades with enquiry deletion.
+- `company_notification_outbox`: one pending staff-alert row per enquiry. Contains no mail address or body; no sender is currently implemented.
+- `company_customers`: CRM prospect created from a converted enquiry; unique source relation, status and matching expiry.
+- `company_customer_notes`: staff-only profile notes; cascades with prospect deletion.
+- `company_quotes`: draft-only quote metadata. Defaults leave currency, VAT rate, terms version, VAT/total calculations and approval unset. Each quote inherits prospect expiry.
+- `company_quote_lines`: ordered line description, quantity in thousandths, and optional integer minor-unit unit price.
+- `company_quote_versions`: immutable API-created JSON snapshots for each draft creation/update.
+- `company_audit_log`: actor, action, entity and timestamp for staff changes.
+- `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
+
+Migrations added on this branch: `008-company-operations.sql`, `009-company-crm.sql`, `010-company-quotes.sql`, and `011-company-access-audit.sql`. Tests create isolated temporary databases; no real customer details are used.
+
+## Retention and backups
+
+Enquiry, prospect and quote records expire using `ENQUIRY_RETENTION_DAYS`; an in-process purge runs at startup and hourly. It assumes one app process. A production backup may retain expired records longer, so define backup retention and privacy deletion before enabling intake. Use the existing [OPERATIONS.md](../../invoice-studio/OPERATIONS.md) instructions for SQLite online backup and restore checks. No migration to PostgreSQL is warranted without measured concurrency, availability, recovery and hosting requirements.
