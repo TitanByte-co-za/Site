@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -152,6 +152,10 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
   }
   db=new DatabaseSync(dbPath);
   db.exec('PRAGMA busy_timeout=5000');
+  if(process.platform!=='win32'){
+    assert.equal(statSync(data).mode&0o777,0o700,'database directory should be private to its owner');
+    assert.equal(statSync(dbPath).mode&0o777,0o600,'SQLite database should be private to its owner');
+  }
 
   async function call(path,{cookie,body,method='POST',headers={}}={}){
     const response=await fetch(origin+path,{method:body===undefined?'GET':method,
@@ -169,7 +173,7 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
     if(key==='free') return db.prepare('DELETE FROM subscriptions WHERE uid=?').run(user.id);
     db.prepare('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?,?)').run(user.id,key,interval,starts,addMonths(starts,interval==='year'?12:1));
   }
-  return {origin,call,db,user,plan};
+  return {origin,call,db,user,plan,data};
 }
 
 test('company enquiries require configured privacy acceptance and are visible only to authorised staff',async t=>{

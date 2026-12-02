@@ -19,6 +19,7 @@ import { smtpSettings, createSmtpTransport, deliverCompanyOutbox } from './compa
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const site=fileURLToPath(new URL('../site/',import.meta.url));
+if(process.platform!=='win32') process.umask(0o077);
 const dir=process.env.DATA_DIR || root+'data';
 mkdirSync(dir,{recursive:true});
 const db=new DatabaseSync(dir+'/studio.sqlite');
