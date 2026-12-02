@@ -15,6 +15,9 @@ if(menu && nav){
 }
 const enquiryForm = document.querySelector('#enquiry-form');
 if (enquiryForm) {
+  if (new URLSearchParams(location.search).get('product') === 'studio-bundle') {
+    import('/assets/bundle-options.mjs').then(({prefillBundleEnquiry})=>prefillBundleEnquiry(enquiryForm,new URLSearchParams(location.search))).catch(()=>{});
+  }
   const name = enquiryForm.elements.namedItem('Name');
   const email = enquiryForm.elements.namedItem('Email');
   const phone = enquiryForm.elements.namedItem('Phone');

@@ -13,9 +13,9 @@
 <meta property="og:description" content="Log in to TitanByte, manage your profile and customize your character.">
 <meta property="og:url" content="https://titanbyte.co.za/account/">
 <meta name="theme-color" content="#164DFF">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script>try { document.documentElement.dataset.theme = localStorage.getItem('titanbyte-theme') === 'dark' ? 'dark' : 'light'; } catch {}</script><link rel="stylesheet" href="/assets/style.css?v=tools-preview-6">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script>try { document.documentElement.dataset.theme = localStorage.getItem('titanbyte-theme') === 'dark' ? 'dark' : 'light'; } catch {}</script><link rel="stylesheet" href="/assets/style.css?v=legal-1">
 <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') document.documentElement.classList.add('has-site-entry');</script><script src="/assets/app.js?v=tools-preview-6" defer></script>
-<script type="module" src="/assets/account.mjs?v=tools-preview-6"></script>
+<script type="module" src="/assets/account.mjs?v=legal-1"></script>
 </head>
 <body><div class="site-entry" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <a href="#main" class="skip">Skip to content</a>
@@ -38,6 +38,12 @@
     <p id="signin-description">Use your username and password.</p>
     <label>Username <input name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}" required></label>
     <label>Password <input type="password" name="password" minlength="10" maxlength="128" autocomplete="current-password" required></label>
+    <fieldset id="registration-legal" disabled hidden>
+      <legend>Before creating your account</legend>
+      <p>Read the <a href="/legal/terms/">Terms of Use and Service</a> and the <a href="/legal/privacy/">Privacy Notice</a>.</p>
+      <label><input type="checkbox" name="acceptTerms" value="yes" required> I accept the Terms of Use and Service.</label>
+      <input type="hidden" name="termsChecksum">
+    </fieldset>
     <div class="account-actions">
       <button id="auth-action" class="btn" type="submit">Log in</button>
       <button id="auth-switch" class="btn secondary" type="button" aria-pressed="false">Create an account</button>
@@ -50,6 +56,7 @@
     <div class="eyebrow">My profile</div>
     <h1 id="profile-title">Your profile</h1>
     <p id="account-username"></p>
+    <p><a href="/account/legal.html">Legal and privacy records</a></p>
     <div class="account-actions">
       <a class="btn secondary" href="/meet/dashboard">TitanByte Meet dashboard <span aria-hidden="true">↗</span></a>
       <a class="btn" href="/tools/invoice-studio/">Open Invoice Studio <span aria-hidden="true">↗</span></a>

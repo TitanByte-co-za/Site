@@ -15,6 +15,8 @@ const meetTarget=next==='meet'&&/^\/meet\/(?:new|dashboard|join|room\/[\w-]{24})
 const studioTarget = '/tools/invoice-studio/' + (next === 'subscription' ? 'workspace.html?page=subscription' : '');
 let mode = 'login';
 let active = false;
+let registration = null;
+const termsFields = document.querySelector('#registration-legal');
 
 async function request(path, method = 'GET', data) {
   const response = await fetch('/api/' + path, {
@@ -34,6 +36,9 @@ function showMode(value) {
   document.querySelector('#auth-action').textContent = create ? 'Create account' : 'Log in';
   document.querySelector('#auth-switch').textContent = create ? 'Already registered? Log in' : 'Create an account';
   document.querySelector('#auth-switch').setAttribute('aria-pressed', String(create));
+  termsFields.hidden = termsFields.disabled = !create || !registration?.required || !registration?.available;
+  authForm.elements.acceptTerms.checked = false;
+  authForm.elements.termsChecksum.value = registration?.checksum || '';
   authForm.elements.password.autocomplete = create ? 'new-password' : 'current-password';
   authStatus.textContent = '';
 }
@@ -68,7 +73,18 @@ for (const [key, choices] of Object.entries(characterOptions)) {
   field.addEventListener('change', showCharacter);
 }
 
-document.querySelector('#auth-switch').addEventListener('click', () => showMode(mode === 'login' ? 'register' : 'login'));
+document.querySelector('#auth-switch').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (mode === 'register') return showMode('login');
+  button.disabled = true;
+  try {
+    registration = await request('legal/registration');
+    if (!registration.available) throw new Error('Account registration is currently unavailable.');
+    showMode('register');
+  } catch (error) {
+    authStatus.textContent = error.message;
+  } finally { button.disabled = false; }
+});
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   const button = document.querySelector('#auth-action');

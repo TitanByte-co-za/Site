@@ -1,0 +1,14 @@
+.bundle-options{margin-top:auto;border:1px solid var(--plan-edge,var(--line,#8295b4));border-radius:.85rem;background:rgba(34,71,155,.08);font-size:.93rem}
+.bundle-options summary{cursor:pointer;padding:.75rem .9rem;font-weight:750;color:var(--plan-action,var(--ink));min-height:44px}
+.bundle-options summary:focus-visible,.bundle-options select:focus-visible{outline:2px solid #527dff;outline-offset:2px}
+.bundle-options > div{display:grid;gap:.75rem;padding:0 .9rem .9rem}
+.bundle-options ul{margin:0;padding-left:1.2rem;color:var(--muted)}
+.bundle-options label{display:grid;gap:.35rem;font-weight:700}
+.bundle-options select{min-width:0;width:100%;min-height:44px;border:1px solid var(--plan-edge,var(--line,#8295b4));border-radius:.55rem;background:var(--surface,var(--paper,#fff));color:var(--ink);font:inherit;padding:.4rem .5rem}
+.bundle-options select option{background:var(--surface,var(--paper,#fff));color:var(--ink)}
+.bundle-options .bundle-total{font-weight:700;color:var(--ink);margin:0}
+.bundle-enquiry{justify-self:start;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
+.subscription-plan .subscription-inclusion{font-size:.87rem}
+.subscription-plan .subscription-action{margin-top:0}
+.studio-plan{align-content:stretch;grid-template-rows:auto auto auto auto 1fr auto auto auto}
+[data-theme="dark"] .bundle-options{background:rgba(118,154,245,.08)}

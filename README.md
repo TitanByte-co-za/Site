@@ -25,7 +25,7 @@ Open [TitanByte](http://127.0.0.1:8080/) or [Tools](http://127.0.0.1:8080/tools/
 | `/tools/invoice-studio/` | [Editor and workspace](invoice-studio/public/) and [Invoice Studio operations](invoice-studio/OPERATIONS.md) |
 | `/tools/email-signature-studio/` | [Signature editor and official export](invoice-studio/signature/) |
 | `/meet/` | [Meet client, backend and infrastructure](invoice-studio/meet/) |
-| `/legal/` | [Legal and Trust hub](site/legal/index.html) and [publication review](LEGAL-REVIEW.md) |
+| `/legal/` | [Legal and Trust hub](site/legal/index.html) and [Version 1.0 legal register](compliance/LEGAL-REGISTER.md) |
 | Account, workspace, meeting and signature export storage | [SQLite migrations](invoice-studio/migrations/) |
 
 ## Test and deploy

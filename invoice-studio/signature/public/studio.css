@@ -27,3 +27,5 @@ dialog.collection-dialog{width:min(1120px,calc(100vw - 32px));padding:24px}
 .gallery-filters button[aria-pressed=true]{border-color:var(--blue,#164dff);background:var(--soft);font-weight:700}
 
 .signature-legal{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;padding:.75rem 1rem;border-top:1px solid var(--line);font-size:.875rem}.signature-legal a{color:inherit;text-underline-offset:.2em}
+
+.signature-brand-dark,[data-theme="dark"] .signature-brand-light{display:none!important}[data-theme="dark"] .signature-brand-dark{display:block!important}

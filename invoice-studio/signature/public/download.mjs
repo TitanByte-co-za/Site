@@ -1,3 +1,4 @@
+import { markHeight } from './branding.mjs';
 import {svg} from './render.mjs';
 const bytes=new TextEncoder();
 export function saveFile(name,value,type='text/plain'){
@@ -6,11 +7,11 @@ export function saveFile(name,value,type='text/plain'){
  const a=document.createElement('a');a.href=url;a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export async function raster(doc,scale=1,type='image/png',quality=.92){
- const image=new Image(),url=URL.createObjectURL(new Blob([svg(doc)],{type:'image/svg+xml'}));
+export async function raster(doc,scale=1,type='image/png',quality=.92,branded=true){
+ const image=new Image(),url=URL.createObjectURL(new Blob([svg(doc,{mark:branded})],{type:'image/svg+xml'}));
  try{
   image.src=url;await image.decode();
-  const c=document.createElement('canvas');c.width=doc.width*scale;c.height=(doc.height+26)*scale;
+  const c=document.createElement('canvas');c.width=doc.width*scale;c.height=(doc.height+(branded?markHeight:0))*scale;
   const ctx=c.getContext('2d');
   if(type==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);}
   ctx.drawImage(image,0,0,c.width,c.height);

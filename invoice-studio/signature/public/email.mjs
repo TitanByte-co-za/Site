@@ -1,6 +1,7 @@
+import { markHtml, markPlain } from './branding.mjs';
 import {assetURL,esc,linkOf,textOf} from './model.mjs';
 import {themedTable} from './email-theme.mjs';
-export function compile(d,{hybrid='',mobile=false,layout=d.theme?'themed':'universal'}={}){
+export function compile(d,{hybrid='',mobile=false,layout=d.theme?'themed':'universal',branded=true}={}){
  const width=Math.min(d.width,mobile?360:650);
  const rows=[],plain=[],warnings=[];
  const banner=assetURL(hybrid);
@@ -29,13 +30,13 @@ export function compile(d,{hybrid='',mobile=false,layout=d.theme?'themed':'unive
   rows.push(`<tr><td style="padding:2px 0;${style}">${href?`<a href="${esc(href)}" style="color:#1640b2;text-decoration:underline">${content}</a>`:content}</td></tr>`);
   plain.push(fallback+(href&&href!==fallback?' · '+href:''));
  }
- const attribution='Designed in TitanByte';
- rows.push('<tr><td style="padding:9px 0 0;border-top:1px solid #cdd5e2;font:11px Arial,sans-serif"><a href="https://titanbyte.co.za/" style="color:#465571">'+attribution+'</a></td></tr>');
+ const footer=branded?'<tr><td style="background:#fff;padding:9px 0 0">'+markHtml+'</td></tr>':'';
+ rows.push(footer);
  const useTheme=Boolean(d.theme&&!banner&&layout==='themed');
- const body=useTheme?themedTable(d,width):`<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:100%;max-width:${width}px;background-color:#ffffff">${rows.join('')}</table>`;
+ const body=useTheme?themedTable(d,width,footer):`<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="border-collapse:collapse;width:100%;max-width:${width}px;background-color:#ffffff">${rows.join('')}</table>`;
  if(body.length>10000)warnings.push('This HTML exceeds 10,000 characters. Gmail applies its own counting rules after paste.');
  if(d.width>650)warnings.push('The original canvas is wider than 650 px.');
  if(useTheme)warnings.push('Themed HTML keeps live text placement, typography and links. Decorative vectors, highlights and images are available in visual exports. Email clients may adjust spacing or fonts.');
  else if(d.gradient||items.some(o=>o.gradient||o.rotation||o.shadow||o.type==='shape'))warnings.push('Email-safe layout converts custom geometry and decorative effects. Use a hosted artwork banner for a closer visual match.');
- return {body,html:'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Email signature</title><body>'+body+'</body></html>',plain:[...plain,attribution+' · https://titanbyte.co.za/'].join('\n'),warnings:[...new Set(warnings)]};
+ return {body,html:'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Email signature</title><body>'+body+'</body></html>',plain:[...plain,...(branded?[markPlain]:[])].join('\n'),warnings:[...new Set(warnings)]};
 }

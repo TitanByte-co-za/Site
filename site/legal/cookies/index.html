@@ -23,7 +23,70 @@
 <nav id="navigation" class="navlinks" aria-label="Main navigation"><a href="/">Home</a><a href="/products/">Products</a><a href="/solutions/">Solutions</a><a href="/services/">Services</a><a href="/tools/">Tools</a><a href="/work/">Our Work</a><a href="/pricing/">Pricing</a><a href="/about/">About Us</a><a href="/contact/">Contact Us</a></nav>
 <a href="/contact/#quotation" class="btn">Get a quote</a>
 </div></header>
-<main id="main" class="wrap legal-page"><div class="breadcrumb"><a href="/">Home</a> / <a href="/legal/">Legal and Trust</a> / Cookie and Storage Notice</div><section class="pagehero"><h1>Cookie and Storage Notice</h1><p>What TitanByte stores in your browser and how to manage it.</p></section><nav class="legal-nav" aria-label="Legal and Trust"><a href="/legal/">Overview</a><a href="/legal/privacy/">Privacy</a><a href="/legal/terms/">Terms</a><a href="/legal/cookies/" aria-current="page">Cookies</a><a href="/security/">Security</a><a href="/legal/accessibility/">Accessibility</a></nav><p class="notice legal-review">Draft for TitanByte review. Any effective date and publication require approval.</p><article class="prose legal-document"><nav class="legal-contents" aria-label="On this page"><h2>On this page</h2><ol><li><a href="#scope">Scope and purpose</a></li><li><a href="#inventory">First-party cookie and storage inventory</a></li><li><a href="#control">Manage your device</a></li><li><a href="#optional">External content and optional technologies</a></li></ol></nav><section id="scope"><h2>1. Scope and purpose</h2><p>This notice applies to TitanByte’s website, sign-in and products. Cookies can accompany a request to TitanByte. Local browser storage persists on the browser profile and is not automatically attached to each request. A feature can separately send information when you direct it to perform a server action.</p></section><section id="inventory"><h2>2. First-party cookie and storage inventory</h2><dl><dt><strong><code>tb_session</code></strong></dt><dd>Sign-in token for TitanByte account features, including account-linked Studio actions and Meet hosting. It is issued for up to 30 days, uses HttpOnly and SameSite Strict, and is marked Secure when served in production. Signing out invalidates the corresponding server session.</dd><dt><strong><code>tb_meet</code></strong></dt><dd>Meeting session identifier scoped to the Meet API, issued for up to seven days. It supports guest continuity and admission controls. It uses HttpOnly and SameSite Lax, and is marked Secure in production.</dd><dt><strong>Preferences and workspace context</strong></dt><dd>The chosen light or dark theme and active Invoice Studio business are stored in local browser storage. They persist until overwritten or cleared.</dd><dt><strong>Local projects and assets</strong></dt><dd>Invoice Studio can retain account-keyed working drafts. Signature Studio can retain designs, reusable assets, project versions and related preferences. They persist on that browser until removed, overwritten or cleared. People who share a browser profile may have access to those local files or drafts.</dd></dl></section><section id="control"><h2>3. Manage your device</h2><p>Block cookies or clear TitanByte site data in your browser. Blocking session cookies can prevent account actions and guest re-entry. Clearing site data can remove unsaved work and locally stored projects. Export a copy first if you need it. Clearing browser storage does not delete server records or a previously downloaded file. Use the <a href="/legal/privacy/#rights">privacy request procedure</a> for server records.</p></section><section id="optional"><h2>4. External content and optional technologies</h2><p>The first-party implementation described here does not install optional advertising or analytics trackers. External websites you open and hosts of publicly referenced signature artwork may apply their own storage and privacy policies. Any optional tracking introduced by TitanByte requires a documented purpose, technology inventory, legal ground and any notice or choice required by law.</p></section></article></main>
+<main id="main" class="wrap legal-page">
+<div class="breadcrumb"><a href="/">Home</a> / <a href="/legal/">Legal and Trust</a> / Cookie and Storage Notice</div>
+<section class="pagehero"><h1>Cookie and Storage Notice</h1><p>TB-LEG-004 · Version 1.0</p></section>
+<nav class="legal-nav" aria-label="Legal and Trust"><a href="/legal/">Overview</a><a href="/legal/privacy/">Privacy</a><a href="/legal/terms/">Terms</a><a href="/legal/cookies/" aria-current="page">Cookies</a><a href="/security/">Security</a><a href="/legal/accessibility/">Accessibility</a></nav>
+<article class="feature legal-document">
+<nav class="legal-contents" aria-label="In this policy"><h2>Contents</h2><ol><li><a href="#introduction">1. Introduction</a></li><li><a href="#technology-categories">2. Technology categories</a></li><li><a href="#account-session-cookie">3. Account session cookie</a></li><li><a href="#meeting-session-cookie">4. Meeting session cookie</a></li><li><a href="#preferences-and-workspace-storage">5. Preferences and workspace storage</a></li><li><a href="#local-project-storage">6. Local project storage</a></li><li><a href="#optional-technologies">7. Optional technologies</a></li><li><a href="#third-party-technologies">8. Third-party technologies</a></li><li><a href="#managing-cookies-and-local-storage">9. Managing cookies and local storage</a></li><li><a href="#policy-administration">10. Policy administration</a></li></ol></nav>
+<section id="introduction" aria-labelledby="introduction-title"><h2 id="introduction-title">1. Introduction</h2>
+<p>TitanByte uses cookies and browser-based storage technologies to maintain essential website functionality, authentication, application security, session continuity and user preferences.</p>
+<p>Where these technologies involve the processing of personal information, such processing is governed by applicable data protection legislation.</p>
+</section>
+<section id="technology-categories" aria-labelledby="technology-categories-title"><h2 id="technology-categories-title">2. Technology categories</h2>
+<p>TitanByte's services may use:</p>
+<ul><li>Session cookies.</li><li>Authentication cookies.</li><li>Browser-local storage.</li><li>Application preference storage.</li><li>Locally retained project information.</li><li>Other storage mechanisms necessary for authorised functionality.</li></ul>
+<p>Browser-local storage differs from cookies in that locally retained information is not automatically transmitted with each network request.</p>
+<p>Information may be transmitted separately when a user initiates an applicable server-based operation.</p>
+</section>
+<section id="account-session-cookie" aria-labelledby="account-session-cookie-title"><h2 id="account-session-cookie-title">3. Account session cookie</h2>
+<p>Identifier: tb_session</p>
+<p>Purpose: Account authentication, session continuity and authorised access to account-linked functionality.</p>
+<p>Configured duration: Up to 30 days.</p>
+<p>The cookie uses applicable session protection mechanisms, including HttpOnly and SameSite Strict, and is marked Secure in the production configuration.</p>
+<p>Signing out invalidates the corresponding server session.</p>
+</section>
+<section id="meeting-session-cookie" aria-labelledby="meeting-session-cookie-title"><h2 id="meeting-session-cookie-title">4. Meeting session cookie</h2>
+<p>Identifier: tb_meet</p>
+<p>Purpose: Meeting session continuity, guest access and admission management.</p>
+<p>Configured duration: Up to seven days.</p>
+<p>The cookie is scoped to the relevant meeting API and uses HttpOnly and SameSite Lax, with Secure enabled in the production configuration.</p>
+</section>
+<section id="preferences-and-workspace-storage" aria-labelledby="preferences-and-workspace-storage-title"><h2 id="preferences-and-workspace-storage-title">5. Preferences and workspace storage</h2>
+<p>TitanByte may retain selected interface preferences and workspace context within browser-local storage.</p>
+<p>Such information may include the selected visual theme and active Invoice Studio business context.</p>
+<p>Information remains locally stored until removed, overwritten or cleared.</p>
+</section>
+<section id="local-project-storage" aria-labelledby="local-project-storage-title"><h2 id="local-project-storage-title">6. Local project storage</h2>
+<p>Invoice Studio may retain account-linked working drafts within browser-local storage.</p>
+<p>Email Signature Studio may retain project designs, reusable assets, preferences and project versions.</p>
+<p>Locally retained information remains subject to the security and access controls of the device and browser profile.</p>
+<p>Persons sharing a browser profile may have access to information retained within that profile.</p>
+</section>
+<section id="optional-technologies" aria-labelledby="optional-technologies-title"><h2 id="optional-technologies-title">7. Optional technologies</h2>
+<p>Optional analytics, advertising and behavioural tracking technologies are administered according to their documented processing purposes and applicable lawful grounds.</p>
+<p>Where consent is required, optional processing does not commence before that consent has been obtained.</p>
+<p>Users retain applicable rights concerning objections, consent withdrawal and technology preferences.</p>
+<p>The current first-party website and Studio code do not set optional advertising or analytics trackers. The rules above apply if optional technologies are introduced.</p>
+</section>
+<section id="third-party-technologies" aria-labelledby="third-party-technologies-title"><h2 id="third-party-technologies-title">8. Third-party technologies</h2>
+<p>Externally operated services, embedded functionality and remotely hosted assets may involve processing by independent providers.</p>
+<p>Such processing remains subject to the applicable provider arrangements, privacy practices and relevant statutory requirements.</p>
+</section>
+<section id="managing-cookies-and-local-storage" aria-labelledby="managing-cookies-and-local-storage-title"><h2 id="managing-cookies-and-local-storage-title">9. Managing cookies and local storage</h2>
+<p>Users may restrict, disable or remove browser-based storage technologies through their browser or device controls.</p>
+<p>Disabling essential technologies may prevent authentication, account functionality or meeting session continuity.</p>
+<p>Removing local storage may permanently delete drafts, project information and locally retained preferences.</p>
+<p>Users should preserve necessary independently stored copies before clearing application data.</p>
+<p>Clearing browser storage does not automatically remove information retained independently on TitanByte's servers.</p>
+<p>Requests concerning server-held personal information are administered through the applicable privacy procedures.</p>
+</section>
+<section id="policy-administration" aria-labelledby="policy-administration-title"><h2 id="policy-administration-title">10. Policy administration</h2>
+<p>This notice is maintained in accordance with changes to TitanByte's storage technologies, application functionality and statutory obligations.</p>
+<p>Use the Legal and Trust Centre to find information about privacy rights and the route for privacy enquiries.</p>
+</section>
+</article>
+</main>
 
 <footer class="footer"><div class="wrap">
 <a class="footer-brand" href="/"><img class="brand-mark--light" src="/assets/logo-primary-light.svg" loading="lazy" decoding="async" alt="TitanByte"><img class="brand-mark--dark" src="/assets/logo-primary-dark.svg" loading="lazy" decoding="async" alt="TitanByte"></a>

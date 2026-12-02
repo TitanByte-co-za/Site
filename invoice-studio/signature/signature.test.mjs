@@ -12,7 +12,7 @@ test('2,400 generated documents are valid, have distinct non-colour signatures, 
   layouts.add(JSON.stringify(d.objects.map(o=>[o.type,o.field,o.shape,o.mask,o.x,o.y,o.w,o.h,o.font,o.size,o.weight,o.spacing])));
   for(const o of d.objects)assert.ok(o.x>=0&&o.y>=0&&o.x+o.w<=d.width&&o.y+o.h<=d.height,m.id+' '+o.name);
   assert.equal(clean(d).objects.length,d.objects.length);
-  assert.match(compile(d).html,/Designed in TitanByte/);
+  assert.match(compile(d).html,/Email signature designed using/);
   assert.match(svg(d,{edit:true}),/<svg/);
  }
  assert.equal(ids.size,2400);
@@ -63,11 +63,11 @@ test('Styles use distinct editable text geometry and export image-free live text
   assert.ok(d.objects.every(o=>o.type!=='image'),m.style);
   for(const o of d.objects)assert.ok(o.x>=0&&o.y>=0&&o.x+o.w<=d.width&&o.y+o.h<=d.height,m.style+' '+o.name);
   signatures.add(JSON.stringify(d.objects.filter(o=>o.field).map(o=>[o.field,o.x,o.y,o.w,o.size,o.align])));
-  const artwork=svg(d,{sample:true});
+  const artwork=svg(d,{sample:true,mark:false});
   assert.match(artwork,/Alex(?: Rivera|<\/tspan>)/);
   assert.doesNotMatch(artwork,/<image/);
   Object.assign(d.info,{name:'Riley Taylor',role:'Design Director',email:'riley@example.com',phone:'+27105550140',website:'example.com'});
-  const {body}=compile(d);
+  const {body}=compile(d,{branded:false});
   assert.match(body,/table-layout:fixed/);
   assert.match(body,/Riley Taylor/);
   assert.match(body,/mailto:riley@example.com/);

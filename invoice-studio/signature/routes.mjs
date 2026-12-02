@@ -3,8 +3,11 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { clean, assetURL } from './public/model.mjs';
 import { compile } from './public/email.mjs';
-import { allowance, spendCredit, today, transact, WorkspaceError } from '../plans.mjs';
+import { today, transact, WorkspaceError } from '../plans.mjs';
 
+import { signatureAllowance, spendSignatureCredit } from '../bundles.mjs';
+
+const balanceView=({daily,monthly,extra,remaining,plan})=>({daily,monthly,extra,remaining,tier:plan.key,branded:!plan.features.includes('watermarkRemoval')});
 const base='/tools/email-signature-studio';
 const directory=fileURLToPath(new URL('./public/',import.meta.url));
 const policy="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; frame-src 'self' about:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
@@ -22,8 +25,8 @@ export function installSignatureStudio(app,db,account){
   });
   router.get('/api/account',(req,res)=>{
     const user=account(req);
-    const credits=user&&allowance(db,user.id);
-    res.json({enabled:true,username:user?.username??null,remaining:credits?.daily??null,limit:1});
+    const balances=user?balanceView(signatureAllowance(db,user.id)):{daily:1,monthly:0,extra:0,remaining:null,tier:'free',branded:true};
+    res.json({enabled:true,username:user?.username??null,...balances});
   });
   router.post('/api/official-html',(req,res,next)=>{
     const user=account(req);
@@ -49,22 +52,23 @@ export function installSignatureStudio(app,db,account){
       return res.status(400).json({error:'Use a public HTTPS artwork URL with the hosted artwork layout.'});
     const assets=Object.fromEntries(Object.entries(document?.assets??{}).slice(0,40).filter(([key])=>!Object.hasOwn(Object.prototype,key))
       .map(([key,asset])=>[key,{url:assetURL(asset?.url)}]));
-    let result;
-    try {result=compile(clean({...document,assets}),{hybrid:assetURL(hybrid),layout});}
+    let design;
+    try {design=clean({...document,assets});}
     catch {return res.status(400).json({error:'Send a valid TitanByte signature project.'});}
     const day=today(), uid=req.signatureUser.id;
     const fingerprint=digest({document,hybrid,layout});
-    const remaining=transact(db,()=>{
+    const result=transact(db,()=>{
       const prior=findClaim.get(uid,day,id);
       if(prior&&prior.digest!==fingerprint) throw new WorkspaceError(409,'This request ID already belongs to a different export.');
-      const available=allowance(db,uid,day).daily;
-      if(prior) return available;
-      if(!available) throw new WorkspaceError(429,'Your shared daily export credit has been used. It resets at midnight South African time.');
-      spendCredit(db,uid,'Email Signature Studio official HTML',day);
-      saveClaim.run(uid,day,id,fingerprint);
-      return available-1;
+      const {branded}=balanceView(signatureAllowance(db,uid,day));
+      const output=compile(design,{hybrid:assetURL(hybrid),layout,branded});
+      if(!prior){
+        spendSignatureCredit(db,uid,day);
+        saveClaim.run(uid,day,id,fingerprint);
+      }
+      return {...output,...balanceView(signatureAllowance(db,uid,day))};
     });
-    res.json({...result,remaining});
+    res.json(result);
   });
   router.use('/api',(_req,res)=>res.status(404).json({error:'Signature Studio endpoint not found.'}));
   router.use(express.static(directory,{dotfiles:'deny'}));

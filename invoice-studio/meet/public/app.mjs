@@ -62,7 +62,7 @@ function join(){
 }
 async function dashboard(){
   if(!signed.username) return signIn();
-  const {meetings,minutes,limits}=await api('/meetings');
+  const {meetings,minutes,limits,hosting}=await api('/meetings');
   const history=locationPath==='/meet/history';
   const existing=history?meetings.filter(room=>room.ended||room.expires<Date.now()):meetings.filter(room=>!room.ended&&room.expires>Date.now());
   const rows=existing.map(room=>{
@@ -80,6 +80,7 @@ async function dashboard(){
   });
   app.replaceChildren(heading(history?'Meeting history':'Your meetings',history?'Ended and expired meetings you hosted.':
     minutes+' participant minutes this month · Up to '+limits.participants+' people per meeting'),
+    el('p',{},Math.ceil(hosting.remainingMs/60000)+' of '+hosting.minutes+' hosting minutes available today. Resets at midnight SAST.'),
     el('div',{class:'meet-actions'},link('Start a meeting','/meet/new','meet-primary'),link('Join a meeting','/meet/join'),
       link(history?'Upcoming meetings':'Meeting history',history?'/meet/dashboard':'/meet/history'),signed.admin&&link('Administration','/meet/admin'),link('Privacy','/meet/privacy')),
     el('section',{class:'meet-list'},rows.length?rows:el('p',{},history?'No previous meetings.':'No upcoming or active meetings.')));

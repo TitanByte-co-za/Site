@@ -11,6 +11,7 @@ import { installSignatureStudio } from './signature/routes.mjs';
 import { installMeet } from './meet/routes.mjs';
 import { installWorkspace } from './workspace.mjs';
 import { installProfiles } from './profile.mjs';
+import { installLegal, registrationLegal, recordAcceptance } from './legal.mjs';
 import { renderDocument, watermark, normalize, esc } from './public/document.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
@@ -62,6 +63,7 @@ installMeet(app,db,account);
 installSignatureStudio(app,db,account);
 app.use(express.json({limit:'12mb'}));
 installProfiles(app,db,account);
+installLegal(app,db,account);
 app.use(studioPath,(req,res,next)=>{
   res.set({'Cache-Control':'no-store','Content-Security-Policy':studioPolicy});
   if(!account(req)) return res.redirect(req.path==='/workspace.html'&&req.query.page==='subscription'?'/account/?next=subscription':'/account/?next=invoice');
@@ -88,10 +90,17 @@ app.post('/api/auth/:mode', async(req,res)=>{
     return res.status(400).json({error:'Use a 3–40 character username and a 10–128 character password.'});
   let user=db.prepare('SELECT * FROM users WHERE username=?').get(username);
   if(mode==='register'){
+    if(!registrationLegal.available) return res.status(503).json({error:'Account registration is currently unavailable.'});
+    if(registrationLegal.required && (req.body?.acceptTerms !== 'yes' || req.body?.termsChecksum !== registrationLegal.checksum))
+      return res.status(400).json({error:'Review and accept the current Terms of Use and Service.'});
     if(user) return res.status(409).json({error:'That username is already in use.'});
     const salt=randomBytes(16).toString('hex');
     const key=await hash(password,salt,32);
-    const result=db.prepare('INSERT OR IGNORE INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,key.toString('hex'));
+    const result=transact(db,()=>{
+      const inserted=db.prepare('INSERT OR IGNORE INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,key.toString('hex'));
+      if(inserted.changes && registrationLegal.required) recordAcceptance(db,inserted.lastInsertRowid,'registration-checkbox');
+      return inserted;
+    });
     if(!result.changes) return res.status(409).json({error:'That username is already in use.'});
     user={id:result.lastInsertRowid};
   }else{

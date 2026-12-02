@@ -89,3 +89,28 @@ Live payment, live email delivery, production hosting capacity, legal review and
 - A separate browser check exercised the existing login flow, live PDF watermark and link, editable profile and character settings, sign-out, and mobile site navigation.
 - A test delivery adapter returned acceptance and rejection responses and checked an expiring invoice URL. Live email delivery requires an actual provider.
 - `npm audit --omit=dev` reported zero known vulnerabilities at verification. The local Node app served the Tools page and shared plan data on port 8080. The Docker CLI was installed, and the local engine connection was unavailable during verification.
+
+## Studio bundles
+
+Invoice Studio and Email Signature Studio official exports share the tier’s daily and monthly credit balances. Free and Starter retain the watermark. Pro and Elite remove it from both products. Browser-local signature exports do not spend a credit. The optional Signature export pack is consumed after shared credits and can only be spent on official signatures.
+
+| Tier | Meet add-on per month | Daily hosting with add-on | Signature pack per month | Extra official signatures monthly |
+| --- | --- | --- | --- | --- |
+| Elite | R16 | 6 hours | R12 | 100 |
+| Pro | R12 | 4 hours | R10 | 50 |
+| Starter | R9 | 2 hours | R7 | 25 |
+| Free | R6 | 1 hour | R5 | 10 |
+
+Each base tier includes 30 minutes of Meet hosting per South African calendar day. A Meet add-on raises that daily limit. Hosted time counts while a room is running and is shared across the host’s rooms. End a meeting to stop its usage. Joining another host’s meeting uses that host’s allowance.
+
+The enquiry selector quotes the monthly price and does not collect payment. An operator who has verified payment may activate or remove add-ons from the Invoice Studio directory. Set the private DATA_DIR if it differs from the default. These commands assign an add-on to the current tier and the stated activation period.
+
+    node bundle-admin.mjs USERNAME meet activate YYYY-MM-DD
+    node bundle-admin.mjs USERNAME signature activate YYYY-MM-DD
+    node bundle-admin.mjs USERNAME signature remove
+
+The optional date is the exclusive end date. Activation defaults to one month and never extends past an active paid base plan. If the base tier changes, review the add-on and activate it for the new tier at the correct price. Only the operator can grant an entitlement. No payment gateway or recurring charge is invoked by these commands.
+
+# Legal governance
+
+See the [legal register](../compliance/LEGAL-REGISTER.md) for policy versions and publication controls. The account Legal and privacy records page uses the existing workspace privacy request queue. On the trusted host, use legal-admin.mjs privacy-list and legal-admin.mjs privacy-event REQUEST_ID STAGE RESTRICTED_CASE_REFERENCE DUE_DATE [OUTCOME_CODE]. Store identity and correspondence evidence in a restricted case system. Record receipt, verification, due date, assessment, any retention restrictions and completion. Privacy events never delete data. Use a separate secure delivery route for authorised information copies.

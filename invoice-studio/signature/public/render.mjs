@@ -1,3 +1,4 @@
+import { logoData, markHeight, markBefore, markAfter } from './branding.mjs';
 import {esc,textOf,linkOf} from './model.mjs';
 let ctx;
 function textMeasure(o){
@@ -135,7 +136,7 @@ export function svg(d,{edit=false,mark=true,prefix='scene',links=!edit,sample=fa
   const handles=selected?`<rect width="${w}" height="${h}" fill="none" stroke="#164dff" stroke-width="${1.4/zoom}" pointer-events="none"/>${!o.locked?`<line x1="${w/2}" x2="${w/2}" y1="0" y2="${-18/zoom}" stroke="#164dff"/><circle data-handle="rotate" cx="${w/2}" cy="${-18/zoom}" r="${size/2}" fill="white" stroke="#164dff"/><rect data-handle="resize" x="${w-size/2}" y="${h-size/2}" width="${size}" height="${size}" fill="white" stroke="#164dff"/>`:''}`:'';
   nodes.push(`<g ${edit?`data-object="${o.id}" role="button" tabindex="0" aria-label="${esc(o.name)}"`:''} transform="translate(${o.x} ${o.y}) rotate(${o.rotation} ${w/2} ${h/2})"><g opacity="${o.opacity}">${content}</g>${edit?`<rect data-hit width="${w}" height="${h}" fill="transparent"/>`:''}${handles}</g>`);
  });
- if(mark)nodes.push(`<a href="https://titanbyte.co.za/"><text x="8" y="${d.height+18}" fill="#4b576c" font-family="Arial" font-size="10" text-decoration="underline">Designed in TitanByte</text></a>`);
- const total=d.height+(mark?26:0);
+ if(mark)nodes.push(`<a href="https://titanbyte.co.za/"><rect y="${d.height}" width="${d.width}" height="${markHeight}" fill="white"/><g transform="translate(6 ${d.height}) scale(${Math.min(1,(d.width-12)/343)} 1)"><text x="0" y="17" fill="#35383f" font-family="Arial" font-size="10">${markBefore}</text><image x="145" y="2" width="90" height="22" preserveAspectRatio="xMidYMid meet" href="${logoData}"/><text x="239" y="17" fill="#35383f" font-family="Arial" font-size="10">${markAfter}</text></g></a>`);
+ const total=d.height+(mark?markHeight:0);
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${d.width}" height="${total}" viewBox="0 0 ${d.width} ${total}"><defs>${defs.join('')}<clipPath id="${prefix}bounds"><rect width="${d.width}" height="${d.height}"/></clipPath></defs><g clip-path="url(#${prefix}bounds)">${nodes.slice(0,mark?-1:undefined).join('')}</g>${mark?nodes.at(-1):''}</svg>`;
 }

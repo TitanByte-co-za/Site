@@ -360,24 +360,27 @@ function renderSubscription(){
     const title=esc(name)+(tier.bestValue?' <span class="subscription-dot" aria-hidden="true">·</span> <span class="subscription-value">Best Value</span>':'');
     const button=tier.key===plan.key?'<span class="subscription-current">Current plan</span>':
       tier.key==='free'?href('./','Open document editor','subscription-link'):href(contact,'Ask about '+name,'subscription-link');
-    return '<article class="subscription-plan'+(tier.bestValue?' subscription-plan--recommended':'')+'" data-optical-glass>'+
+    return '<article class="subscription-plan'+(tier.bestValue?' subscription-plan--recommended':'')+'" data-bundle-tier="'+tier.key+'" data-optical-glass>'+
       '<h2>'+title+'</h2><div class="subscription-cost"><strong>'+(tier.monthly?'R'+tier.monthly+'/month':'R0 forever')+'</strong>'+
       '<p>'+(tier.yearly?'R'+tier.yearly+'/year billed annually':'No subscription required.')+'</p></div>'+
       '<p>One daily export credit'+(tier.credits?' plus '+tier.credits+' per month.':'.')+'</p>'+
-      '<p>'+esc(planHighlights[tier.key])+'</p><footer class="subscription-action">'+button+'</footer></article>';
+      '<p>'+esc(planHighlights[tier.key])+'</p><p class="subscription-inclusion">Invoice Studio + Email Signature Studio · '+(tier.features.includes('watermarkRemoval')?'watermark-free':'TitanByte watermark')+'</p><footer class="subscription-action">'+button+'</footer></article>';
   });
   const tiers=account.plans.map(tier=>'<div><h3>'+esc(tierName(tier.key))+'</h3><ul>'+
     planFeatures(tier).map(feature=>'<li>'+esc(feature)+'</li>').join('')+'</ul></div>');
-  body('Subscription','<p class="subscription-lead">Start with the free invoice editor or add customer, payment and reporting tools for your business.</p>'+
+  body('Subscription','<p class="subscription-lead">Invoice Studio and Email Signature Studio share your plan credits. Every tier includes 30 minutes of Meet hosting per day. Expand a bundle to add more.</p>'+actions(href('/tools/email-signature-studio/','Open Email Signature Studio'))+
     '<div class="subscription-plans" aria-label="Invoice Studio plans">'+tiles.join('')+'</div>'+
     '<details class="subscription-details"><summary>Compare all plan features</summary><div>'+tiers.join('')+'</div></details>'+
     '<section class="subscription-usage" aria-labelledby="subscription-usage"><h2 id="subscription-usage">Your plan and credits</h2>'+
     '<p>Your current plan is '+esc(tierName(plan.key))+'. Paid plan activation is handled by TitanByte. '+
     (plan.renewal?'Current access ends '+esc(dateLabel(plan.renewal))+'.':'')+'</p>'+
     cards([['Daily credits',credit.daily,'Next refresh: '+dateLabel(credit.nextDaily)+' at midnight SAST.'],
-      ['Monthly credits',credit.monthly,credit.nextMonthly?'Next allowance boundary: '+dateLabel(credit.nextMonthly):'Available on paid plans.']])+
+      ['Shared monthly credits',credit.monthly,credit.nextMonthly?'Next allowance boundary: '+dateLabel(credit.nextMonthly):'Available on paid plans.'],
+      ['Signature pack credits',account.signatureExtra,account.addons.signature?'Additional official signature exports.':'Signature export pack available.'],
+      ['Meet hosting today',Math.ceil(account.meet.remainingMs/60000)+' / '+account.meet.minutes+' minutes','Resets at midnight SAST.']])+
     '<h2>Credit history</h2>'+table(['Date','Credit used','Purpose'],
       account.history.map(row=>plain(dateLabel(row.day),row.bucket,row.purpose)))+'</section>');
+  import('/assets/bundle-options.mjs').then(({installBundleOptions})=>installBundleOptions(main,account.plans,plan.key,account.addons)).catch(()=>{});
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   import('/assets/atmosphere.js').then(({setupAtmosphere})=>setupAtmosphere(motion)).catch(()=>{});
   import('/assets/glass-optics.js').then(({setupGlass})=>setupGlass()).catch(()=>{});

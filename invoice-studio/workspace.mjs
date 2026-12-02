@@ -1,3 +1,4 @@
+import { activeAddons, bundleOptions, includedMeetMinutes, meetAllowance, signatureAllowance } from './bundles.mjs';
 import express from 'express';
 import { plans, subscription, allowance, today, transact, requireFeature } from './plans.mjs';
 import { decode, json, clean, integer, checkLimit, business, entity, audit, businessDetails, customerDetails, catalogueDetails,
@@ -5,7 +6,7 @@ import { decode, json, clean, integer, checkLimit, business, entity, audit, busi
 import { installReports } from './reports.mjs';
 import { installAutomation } from './automation.mjs';
 
-const publicPlans=Object.entries(plans).map(([key,plan])=>({key,...plan,bestValue:key==='pro'}));
+const publicPlans=Object.entries(plans).map(([key,plan])=>({key,...plan,bestValue:key==='pro',addons:bundleOptions[key],includedMeetMinutes}));
 const pageSize=30;
 const idOf=value=>integer(value,1,Number.MAX_SAFE_INTEGER,0);
 export function installWorkspace(app,db,account,exportPdf){
@@ -22,7 +23,10 @@ export function installWorkspace(app,db,account,exportPdf){
     const businesses=db.prepare('SELECT id,name FROM businesses WHERE uid=? ORDER BY id LIMIT 5').all(req.user.id);
     const history=db.prepare('SELECT day,bucket,purpose FROM credit_exports WHERE uid=? ORDER BY id DESC LIMIT 30').all(req.user.id);
     const failures=db.prepare("SELECT COUNT(*) AS count FROM recurring s JOIN businesses b ON b.id=s.bid WHERE b.uid=? AND s.status='failed'").get(req.user.id).count;
-    res.json({credit,businesses,history,plans:publicPlans,failures});
+    const addons=activeAddons(db,req.user.id,credit.plan.key);
+    const meet=meetAllowance(db,req.user.id);
+    const signatureExtra=signatureAllowance(db,req.user.id).extra;
+    res.json({credit,businesses,history,plans:publicPlans,failures,addons,meet,signatureExtra});
   });
   routes.get('/history/:kind',(req,res)=>{
     const tables={businesses:'businesses',customers:'customers',catalogue:'catalogue',documents:'documents',payments:'payments',

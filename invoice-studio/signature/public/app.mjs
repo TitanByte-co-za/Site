@@ -4,6 +4,9 @@ import {themeCatalogue,themeGroups,themeStyles,latestThemes} from './themes.mjs'
 import {svg} from './render.mjs';
 import {compile} from './email.mjs';
 import {saveFile,raster,zip} from './download.mjs';
+import { markHeight } from './branding.mjs';
+let account=null;
+const branded=()=>account?.branded!==false;
 const $=id=>document.getElementById(id);
 const store={read(k,f){try{return JSON.parse(localStorage.getItem('tb-signature-'+k))??f;}catch{return f;}},write(k,v){localStorage.setItem('tb-signature-'+k,JSON.stringify(v));}};
 const art=$('artboard'),stage=$('stage'),lib=$('library-content'),right=$('inspector-content'),dialog=$('dialog');
@@ -42,8 +45,8 @@ const select=(id,extend=false)=>{
 const draw=()=>{
  const available=Math.max(100,stage.clientWidth-40);
  scale=$('zoom').value==='fit'?Math.min(1.35,available/d.width):Number($('zoom').value);
- art.style.width=d.width*scale+'px';art.style.height=(d.height+26)*scale+'px';
- art.innerHTML=svg(d,{edit:true,selection:selected,zoom:scale});
+ art.style.width=d.width*scale+'px';art.style.height=(d.height+(branded()?markHeight:0))*scale+'px';
+ art.innerHTML=svg(d,{mark:branded(),edit:true,selection:selected,zoom:scale});
  $('selection-label').textContent=selected.size?selected.size+' selected':'';
 };
 const opt=(list,value)=>list.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(l)}</option>`;}).join('');
@@ -401,19 +404,28 @@ function showProjects(){
  modal('Projects on this device',`<div class="fields"><div class="row"><button id="openImport">Import project</button><button data-format="project">Download editable project</button></div>${projects.map(p=>`<div class="row"><strong>${esc(p.title)}</strong><button data-open="${p.id}">Open</button><button data-history="${p.id}">Versions (${p.versions.length})</button><button class="danger" data-remove-project="${p.id}">Delete</button></div>`).join('')||'<p class="muted">Use Save to add the current signature.</p>'}</div>`);
 }
 $('projects').onclick=showProjects;
-$('preview').onclick=()=>modal('Signature preview',`<div class="fields"><div class="row"><button data-preview-width="620">Desktop</button><button data-preview-width="340">Mobile</button><button id="togglePreviewDark">Dark background</button></div><div class="preview-box" id="preview-box">${svg(d,{prefix:'modal'})}</div><small>Browser preview. Email applications may render the HTML differently.</small></div>`);
+$('preview').onclick=()=>modal('Signature preview',`<div class="fields"><div class="row"><button data-preview-width="620">Desktop</button><button data-preview-width="340">Mobile</button><button id="togglePreviewDark">Dark background</button></div><div class="preview-box" id="preview-box">${svg(d,{prefix:'modal',mark:branded()})}</div><small>Browser preview. Email applications may render the HTML differently.</small></div>`);
 const providers=`Gmail: Settings → See all settings → General → Signature → Create new. Paste into the signature box and save changes. <a href="https://support.google.com/mail/answer/8395" target="_blank" rel="noopener">Google instructions</a><br><br>Outlook on the web and new Outlook: Settings → Accounts → Signatures. Add a signature, paste and save. Classic Outlook: open a new message and choose Signature → Signatures. <a href="https://support.microsoft.com/en-gb/outlook/mail/how-to-add-and-change-an-email-signature-in-outlook" target="_blank" rel="noopener">Microsoft instructions</a>`;
-let printing=false,account=null,exportRequest=null;
+let printing=false,exportRequest=null;
 function accountUI(){
  if(!account?.enabled)return;
  const link=$('account');
  link.hidden=false;
  link.href=account.username?'/account/':'/account/?next=signature';
- link.textContent=account.username?account.username+' · '+account.remaining+' daily export credit'+(account.remaining===1?'':'s'):'Sign in to TitanByte';
+ link.textContent=account.username?account.username+' · '+account.remaining+' export credits':'Sign in to TitanByte';
+ link.title=account.username?account.daily+' daily, '+account.monthly+' shared monthly, '+account.extra+' signature pack credits':'';
 }
-fetch('./api/account').then(r=>r.json()).then(data=>{account=data;accountUI();}).catch(()=>{});
+async function syncAccount(){
+ try{
+  const response=await fetch('./api/account');
+  account=response.ok?await response.json():null;
+ }catch{account=null;}
+ accountUI();
+ draw();
+}
+void syncAccount();
 function showExport(){
- const report=compile(d);
+ const report=compile(d,{branded:branded()});
  modal('Export signature',`<div class="fields"><p>HTML keeps contact details and individual links clickable. Image exports preserve the canvas appearance.</p><label>Email layout<select id="emailMode">${d.theme?'<option value="themed">Themed HTML · editable text and layout</option>':''}<option value="universal">Universal HTML</option><option value="hybrid">Hosted artwork + live links</option></select></label><label id="hybridInput" hidden>Public HTTPS artwork URL<input type="url" id="banner" placeholder="https://…"></label><span id="hybridHelp" class="muted" hidden>Upload a PNG to your own public HTTPS image host. Use the artwork URL here. The live contact links will appear below the artwork.</span>
  <div class="row"><button class="primary" data-format="copy">Copy rich signature</button><button data-format="html">HTML</button><button data-format="txt">Plain text</button><button data-format="zip">Installation ZIP</button>${account?.enabled?'<button data-format="official">Official HTML (shared credit)</button>':''}</div>
  <div class="pair"><label>Image resolution<select id="resolution"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label><label>JPEG quality<select id="quality"><option value=".92">High</option><option value=".74">Medium</option><option value=".52">Small</option></select></label></div>
@@ -426,18 +438,20 @@ dialog.addEventListener('change',e=>{
  if(e.target.id==='emailMode'){
   const layout=e.target.value;
   $('hybridInput').hidden=$('hybridHelp').hidden=layout!=='hybrid';
-  const report=compile(d,{layout,hybrid:layout==='hybrid'?$('banner').value:''});
+  const report=compile(d,{layout,hybrid:layout==='hybrid'?$('banner').value:'',branded:branded()});
   $('warnings').innerHTML=report.warnings.map(w=>`<li>${esc(w)}</li>`).join('')||'<li>No issues found by the current rules.</li>';
  }
 });
 async function performFormat(format){
  const doc=clean(d),base=doc.title.replace(/[^a-z0-9.-]+/gi,'-').slice(0,65)||'signature';
  if(format==='project'){saveFile(base+'.tbsignature',JSON.stringify(doc,null,2),'application/json');return;}
+ await syncAccount();
+ const mark=branded();
  const usesEmailHTML=['official','html','zip','copy'].includes(format);
  const hybrid=usesEmailHTML&&$('emailMode')?.value==='hybrid'?$('banner')?.value:'';
  if(usesEmailHTML&&$('emailMode')?.value==='hybrid'&&!assetURL(hybrid))throw Error('Add a public HTTPS artwork URL first.');
  const layout=$('emailMode')?.value;
- const report=compile(doc,{hybrid,layout}),resolution=Number($('resolution')?.value||1),quality=Number($('quality')?.value||.92);
+ const report=compile(doc,{hybrid,layout,branded:mark}),resolution=Number($('resolution')?.value||1),quality=Number($('quality')?.value||.92);
  if(format==='official'){
   if(!account?.username)throw Error('Sign in using the TitanByte account link before exporting official HTML.');
   // Official HTML uses hosted image references. Never upload a private raster to the entitlement service.
@@ -447,15 +461,15 @@ async function performFormat(format){
   const response=await fetch('./api/official-html',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document,hybrid,layout,id:exportRequest.id})});
   const result=await response.json();
   if(!response.ok)throw Error(result.error);
-  account.remaining=result.remaining;accountUI();
+  Object.assign(account,result);accountUI();
   saveFile(base+'.html',result.html,'text/html');return;
  }
- if(format==='svg')saveFile(base+'.svg',svg(doc),'image/svg+xml');
+ if(format==='svg')saveFile(base+'.svg',svg(doc,{mark}),'image/svg+xml');
  if(format==='html')saveFile(base+'.html',report.html,'text/html');
  if(format==='txt')saveFile(base+'.txt',report.plain);
- if(format==='png'||format==='jpeg')saveFile(base+'.'+format,await raster(doc,resolution,'image/'+format,quality));
+ if(format==='png'||format==='jpeg')saveFile(base+'.'+format,await raster(doc,resolution,'image/'+format,quality,mark));
  if(format==='zip'){
-  const blob=await zip({'signature.html':report.html,'signature.txt':report.plain,'signature.png':await raster(doc,resolution),'assets/README.txt':'Use persistent public HTTPS URLs for images referenced by signature.html. No private uploads are published by this app.','installation.txt':'Open signature.html in a browser, copy the displayed signature and paste in your email client settings. Gmail: Settings > See all settings > Signature. New Outlook and Outlook on the web: Settings > Accounts > Signatures. Classic Outlook: Signature > Signatures. Confirm the appearance by sending a test email to yourself.','compatibility.txt':report.warnings.join('\n')||'No issues found by the current rules. Live client compatibility is unverified.'});
+  const blob=await zip({'signature.html':report.html,'signature.txt':report.plain,'signature.png':await raster(doc,resolution,'image/png',quality,mark),'assets/README.txt':'Use persistent public HTTPS URLs for images referenced by signature.html. No private uploads are published by this app.','installation.txt':'Open signature.html in a browser, copy the displayed signature and paste in your email client settings. Gmail: Settings > See all settings > Signature. New Outlook and Outlook on the web: Settings > Accounts > Signatures. Classic Outlook: Signature > Signatures. Confirm the appearance by sending a test email to yourself.','compatibility.txt':report.warnings.join('\n')||'No issues found by the current rules. Live client compatibility is unverified.'});
   saveFile(base+'.zip',blob);
  }
  if(format==='copy'){
@@ -472,7 +486,7 @@ async function performFormat(format){
   const frame=document.createElement('iframe');frame.title='Print signature';frame.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
   document.body.append(frame);
   frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}finally{setTimeout(()=>{frame.remove();printing=false;},1000);}};
-  frame.srcdoc='<!doctype html><title>'+esc(doc.title)+'</title><style>@page{size:A4;margin:14mm}body{margin:0}svg{max-width:100%;height:auto}</style>'+svg(doc);
+  frame.srcdoc='<!doctype html><title>'+esc(doc.title)+'</title><style>@page{size:A4;margin:14mm}body{margin:0}svg{max-width:100%;height:auto}</style>'+svg(doc,{mark});
  }
  if(report.warnings.length&&['html','txt','zip'].includes(format))toast('Export prepared. Review the email compatibility notes.');
 }

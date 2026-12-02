@@ -1,3 +1,4 @@
+import { meetAllowance } from '../bundles.mjs';
 import express from 'express';
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -114,6 +115,10 @@ export function installMeet(app,db,account,env=process.env){
     return get('SELECT CAST(COALESCE(SUM(p.seconds+CASE WHEN p.sid IS NOT NULL THEN MAX(0,(?-p.joined)/1000) ELSE 0 END),0)/60 AS INTEGER) AS minutes FROM meet_rooms r JOIN meet_members p ON p.room=r.id WHERE r.host=? AND r.created>=?',now(),uid,Number(month)).minutes;
   }
   const quota=r=>cfg.monthlyMinutes&&usage(r.host)>=cfg.monthlyMinutes;
+  const hostTimeUsed=r=>meetAllowance(db,r.host).remainingMs===0;
+  function requireHostTime(r){
+    if(hostTimeUsed(r)) fail(403,'host_time','The host has used today’s meeting time. The allowance refreshes at midnight South African time.');
+  }
   const missing=error=>error.status===404||error.code==='not_found';
   async function absentOk(promise){try{await promise;}catch(error){if(!missing(error)) throw error;}}
   function close(r,p){
@@ -176,7 +181,7 @@ export function installMeet(app,db,account,env=process.env){
     if(!req.user) fail(401,'login','Sign in to view your meetings.');
     const uid=req.user.id;
     res.json({meetings:all('SELECT * FROM meet_rooms WHERE host=? ORDER BY created DESC LIMIT 100',uid).map(r=>({...safeRoom(r),invite:invite(req,r.id)})),
-      minutes:usage(uid),limits:{participants:cfg.maxPeople,hours:cfg.maxHours,activeMeetings:cfg.maxActive,monthlyMinutes:cfg.monthlyMinutes}});
+      hosting:meetAllowance(db,uid),minutes:usage(uid),limits:{participants:cfg.maxPeople,hours:cfg.maxHours,activeMeetings:cfg.maxActive,monthlyMinutes:cfg.monthlyMinutes}});
   });
   api.get('/meetings/:id',(req,res)=>{
     const r=lookup(req.params.id), p=own(req,r), detail=safeRoom(r), owner=req.user?.id===r.host;
@@ -190,6 +195,7 @@ export function installMeet(app,db,account,env=process.env){
       const r=lookup(id), policy=JSON.parse(r.config), user=req.user, host=user?.id===r.host;
       const input=req.body||{};
       live(r);
+      requireHostTime(r);
       if(quota(r)) fail(403,'quota','The host has reached the monthly meeting allowance.');
       if(!user&&!policy.guest) fail(401,'login','Sign in to request entry to this meeting.');
       const old=own(req,r);
@@ -247,6 +253,7 @@ export function installMeet(app,db,account,env=process.env){
   api.post('/meetings/:id/token',(req,res)=>sequential(lookup(req.params.id).id,async()=>{
     const r=lookup(req.params.id), p=member(req,r);
     if(!media) fail(503,'media','The self-hosted media service is not configured.');
+    requireHostTime(r);
     if(quota(r)) fail(403,'quota','The host has reached the monthly meeting allowance.');
     rate('token:'+r.id+p.id,10);
     const policy=JSON.parse(r.config);
@@ -254,6 +261,7 @@ export function installMeet(app,db,account,env=process.env){
       fail(409,'full','This meeting is full.');
     await media.prepare(r);
     live(lookup(r.id));
+    requireHostTime(r);
     if(!r.started) run('UPDATE meet_rooms SET started=? WHERE id=? AND started IS NULL',now(),r.id);
     run('UPDATE meet_members SET activity=? WHERE room=? AND id=?',now(),r.id,p.id);
     res.json({serverUrl:cfg.media,token:await media.token(r,p),expiresIn:TOKEN_SECONDS});
@@ -363,6 +371,7 @@ export function installMeet(app,db,account,env=process.env){
         if(media) await absentOk(media.permissions(lookup(r.id),updated));
       }else if(action==='transfer'){
         if(!target.uid||target.status!=='admitted') fail(400,'target','Transfer hosting to a signed-in participant.');
+        if(!meetAllowance(db,target.uid).remainingMs) fail(409,'host_time','This participant has used today’s hosting time.');
         db.exec('BEGIN IMMEDIATE');
         try{
           run("UPDATE meet_members SET role='moderator' WHERE room=? AND id=?",r.id,actor.id);
@@ -432,7 +441,7 @@ export function installMeet(app,db,account,env=process.env){
     }catch{return res.sendStatus(401);}
     const id=grants.video?.room?.match(/^tb-meet-([\w-]{24})$/)?.[1];
     const r=id&&room(id), p=r&&typeof grants.sub==='string'&&person(id,grants.sub);
-    if(!active(r)||!p||p.status!=='admitted'||blocked(p.uid)||blocked(r.host)||grants.video?.roomJoin!==true) return res.sendStatus(403);
+    if(!active(r)||!p||p.status!=='admitted'||blocked(p.uid)||blocked(r.host)||hostTimeUsed(r)||grants.video?.roomJoin!==true) return res.sendStatus(403);
     const available=publication(r,p).canPublishSources;
     const byName={camera:1,microphone:2,screen_share:3,screen_share_audio:4};
     if(grants.video.canPublish&&(!grants.video.canPublishSources?.length||grants.video.canPublishSources.some(value=>!available.includes(byName[value]??value)))) return res.sendStatus(403);
@@ -476,6 +485,7 @@ export function installMeet(app,db,account,env=process.env){
     try{
       for(const [key,entry] of limits) if(entry.until<at) limits.delete(key);
       run("UPDATE meet_members SET status='left' WHERE status='waiting' AND activity<?",at-120000);
+      run('DELETE FROM meet_host_time WHERE expires<?',at-2*DAY);
       run('DELETE FROM meet_webhooks WHERE created<?',at-DAY);
       run('DELETE FROM meet_rooms WHERE expires<?',at-cfg.retention*DAY);
       for(const item of all('SELECT id FROM meet_rooms WHERE ended IS NULL AND expires<=? LIMIT 20',at)){
@@ -489,7 +499,7 @@ export function installMeet(app,db,account,env=process.env){
         await sequential(id,async()=>{
           const r=room(id);
           if(!active(r)){if(r) await end(r,null);else await absentOk(media.end(id));return;}
-          if(blocked(r.host)||quota(r)){await end(r,null);return;}
+          if(blocked(r.host)||quota(r)||hostTimeUsed(r)){await end(r,null);return;}
           let actual;
           try{actual=await media.list(id);}catch(error){if(missing(error)) return;throw error;}
           const present=new Set();
@@ -516,6 +526,14 @@ export function installMeet(app,db,account,env=process.env){
         }).catch(()=>{});
       }
       const present=new Set(rooms.map(item=>item.name));
+      for(const item of all('SELECT id FROM meet_rooms WHERE ended IS NULL AND started<? LIMIT 2000',at-120000)){
+        if(!present.has(media.name(item.id))){
+          await sequential(item.id,async()=>{
+            const r=room(item.id);
+            if(r&&!r.ended&&!await media.exists(item.id)) await end(r,null);
+          }).catch(()=>{});
+        }
+      }
       for(const r of all('SELECT * FROM meet_rooms WHERE ended IS NULL AND presenter IS NOT NULL LIMIT 2000')){
         if(present.has(media.name(r.id))) continue;
         const p=person(r.id,r.presenter);

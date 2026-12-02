@@ -99,7 +99,7 @@ function splitColumn(items){
  return best?.cut;
 }
 
-export function themedTable(d,width){
+export function themedTable(d,width,footer){
  const scale=width/d.width,bg=color(d.bg,'#ffffff');
  const items=d.objects.filter(o=>o.visible&&o.opacity>0&&['text','social'].includes(o.type)&&o.x>=0&&o.x<d.width&&o.y>=0&&o.y<d.height)
   .map(o=>({o,text:textOf(d,o,false),href:linkOf(d,o)})).filter(x=>x.text).sort((a,b)=>a.o.y-b.o.y);
@@ -117,7 +117,6 @@ export function themedTable(d,width){
   content='<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="'+width+'" style="table-layout:fixed;width:100%"><tr>'
     +part(items.filter(({o})=>o.x<split),leftWidth,0)+part(right,width-leftWidth,split)+'</tr></table></td></tr>';
  }else content=rowsFor(items,width,scale,bg,d.height,y=>solidAt(d,d.width/2,y,d.width*.72,bg));
- content+='<tr><td style="padding:9px 12px;border-top:1px solid #cdd5e2;background:#fff;font:11px Arial,sans-serif">'
-  +'<a href="https://titanbyte.co.za/" style="color:#465571">Designed in TitanByte</a></td></tr>';
+ content+=footer;
  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="'+width+'" bgcolor="'+bg+'" style="border-collapse:collapse;width:100%;max-width:'+width+'px;background-color:'+bg+'">'+content+'</table>';
 }
