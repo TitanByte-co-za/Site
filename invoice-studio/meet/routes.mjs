@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism, totalmem } from 'node:os';
 import { configFrom, mediaService, allowedToShare, publication, TOKEN_SECONDS } from './config.mjs';
+import { createRateLimiter } from './rate-limit.mjs';
 
 const path=fileURLToPath(new URL('./public/',import.meta.url));
 const nonce=()=>randomBytes(18).toString('base64url');
@@ -22,7 +23,7 @@ const security="default-src 'self'; object-src 'none'; frame-ancestors 'none'; b
 
 export function installMeet(app,db,account,env=process.env){
   const cfg=configFrom(env), media=mediaService(cfg), api=express.Router();
-  const queues=new Map(), streams=new Map(), chat=new Map(), limits=new Map();
+  const queues=new Map(), streams=new Map(), chat=new Map(), limits=createRateLimiter();
   let healthy=null, errors=0, sweeping=false;
   const get=(sql,...args)=>db.prepare(sql).get(...args);
   const all=(sql,...args)=>db.prepare(sql).all(...args);
@@ -36,11 +37,7 @@ export function installMeet(app,db,account,env=process.env){
   const invite=(req,id)=>(cfg.origin||'http://'+req.get('Host'))+'/meet/room/'+id;
   const safeRoom=r=>({id:r.id,title:r.title,description:r.description,scheduled:r.scheduled,expires:r.expires,started:r.started,ended:r.ended,locked:!!r.locked,password:!!r.password,config:JSON.parse(r.config)});
   function rate(key,max,window=60000){
-    const at=now(), entry=limits.get(key)||{count:0,until:0};
-    if(entry.until<=at){entry.count=0;entry.until=at+window;}
-    if(entry.count>=max||limits.size>=20000&&!limits.has(key)) fail(429,'rate','Too many requests. Try again shortly.');
-    entry.count++;
-    limits.set(key,entry);
+    if(!limits.hit(key,{limit:max,windowMs:window})) fail(429,'rate','Too many requests. Try again shortly.');
   }
   function sequential(id,fn){
     const next=(queues.get(id)||Promise.resolve()).catch(()=>{}).then(fn);
