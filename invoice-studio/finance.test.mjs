@@ -354,6 +354,9 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     let techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
     await techCard.getByRole('button',{name:'Suspend account'}).click();
     await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/suspended/).waitFor();
+    const enquiryId=ctx.db.prepare('SELECT id FROM company_enquiries LIMIT 1').get().id;
+    assert.equal((await ctx.call('/api/company/admin/enquiries/'+enquiryId,{cookie:staff.cookie,method:'PATCH',body:{assignedTo:tech.id}})).status,400);
+    assert.equal((await ctx.call('/api/company/admin/enquiries/'+enquiryId,{cookie:staff.cookie,method:'PATCH',body:{note:'Synthetic follow-up while assignee is suspended'}})).status,200);
     techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
     await techCard.getByRole('button',{name:'Reactivate account'}).click();
     await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/active/).waitFor();
