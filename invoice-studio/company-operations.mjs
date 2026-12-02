@@ -145,7 +145,12 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     const notes=db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id').all(id);
     const projects=db.prepare('SELECT id,reference,title,description,status,created_at createdAt,updated_at updatedAt FROM company_projects WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').all(id);
     const quotes=db.prepare('SELECT id,reference,title,status,currency,subtotal_cents subtotalCents,total_cents totalCents,created_at createdAt FROM company_quotes WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').all(id);
-    res.json({customer,notes,projects,quotes});
+    const activity=db.prepare(`SELECT a.action,a.entity_type entityType,a.entity_id entityId,a.created_at createdAt,u.username actor FROM company_audit_log a LEFT JOIN users u ON u.id=a.actor_uid
+      WHERE (a.entity_type='enquiry' AND a.entity_id=?) OR (a.entity_type='customer' AND a.entity_id=?)
+        OR (a.entity_type='project' AND a.entity_id IN (SELECT id FROM company_projects WHERE customer_id=?))
+        OR (a.entity_type='quote' AND a.entity_id IN (SELECT id FROM company_quotes WHERE customer_id=?))
+      ORDER BY a.id DESC LIMIT 100`).all(customer.source_enquiry_id,id,id,id);
+    res.json({customer,notes,projects,quotes,activity});
   });
   app.post('/api/company/admin/customers/:id/projects',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
