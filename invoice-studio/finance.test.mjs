@@ -278,6 +278,7 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.deepEqual(changedRole.data,{id:revocable.id,role:'technical',changed:true});
   assert.equal(ctx.db.prepare('SELECT new_role FROM company_role_history WHERE target_uid=?').get(revocable.id).new_role,'technical');
   assert.equal((await ctx.call('/api/company/admin/staff/'+activeRoot.id+'/role',{cookie:activeRoot.cookie,method:'PUT',body:{role:'admin'}})).status,409);
+  assert.throws(()=>assignCompanyRole(ctx.db,activeRoot.id,'admin'),/last super administrator cannot be removed/);
   assert.equal((await ctx.call('/api/company/admin/staff/'+activeRoot.id+'/sessions/revoke',{cookie:activeRoot.cookie,body:{}})).status,409);
   assert.equal((await ctx.call('/api/company/admin/staff/'+revocable.id+'/sessions/revoke',{cookie:staff.cookie,body:{}})).status,403);
   const revoked=await ctx.call('/api/company/admin/staff/'+revocable.id+'/sessions/revoke',{cookie:activeRoot.cookie,body:{}});

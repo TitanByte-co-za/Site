@@ -312,10 +312,10 @@ export function installCompanyOperations(app, db, account) {
 export function assignCompanyRole(db, uid, role) {
   if (!Number.isSafeInteger(uid)||uid<1||!roles.has(role)) throw new Error('A valid existing user id and company role are required.');
   if (!db.prepare('SELECT 1 FROM users WHERE id=?').get(uid)) throw new Error('User does not exist.');
-  const current=roleOf(db,uid);if(current===role)return;
-  if(current==='super_admin'&&role!=='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'").get().n<=1)throw new Error('The last super administrator cannot be removed.');
-  const now=new Date().toISOString();
   transact(db,()=>{
+    const current=roleOf(db,uid);if(current===role)return;
+    if(current==='super_admin'&&role!=='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'").get().n<=1)throw new Error('The last super administrator cannot be removed.');
+    const now=new Date().toISOString();
     db.prepare('INSERT INTO company_roles(uid,role,created_at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET role=excluded.role').run(uid,role,now);
     db.prepare('INSERT INTO company_role_history(target_uid,actor_uid,old_role,new_role,source,created_at) VALUES(?,NULL,?,?,?,?)').run(uid,current||null,role,'offline_bootstrap',now);
   });
