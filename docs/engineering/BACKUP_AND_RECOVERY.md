@@ -1,0 +1,37 @@
+# Backup and Recovery
+
+This procedure describes the current single-host SQLite source configuration. It is not evidence that production backups exist or that a restore has been tested. Agree backup retention, encryption, access roles, data region, recovery-point objective and recovery-time objective before production use.
+
+## Database and files
+
+The gateway opens `<DATA_DIR>/studio.sqlite` and enables SQLite WAL mode. `DATA_DIR` defaults to `invoice-studio/data`; deployments should set it to a private persistent directory outside the static web root. The database contains account/session data and, when intake is enabled, enquiry, prospect, project, quote, audit and outbox records. Treat backups as sensitive personal and business data.
+
+Do not copy only `studio.sqlite` while the gateway is running. WAL transactions may still be in the adjacent `studio.sqlite-wal` file. Prefer SQLite's online backup API; otherwise stop every writer before taking a consistent volume-level copy that includes the database and its WAL/SHM sidecars.
+
+## Create and verify a backup
+
+From a trusted host with the SQLite CLI installed, adapt these paths to the configured private directories. Keep the backup destination outside `DATA_DIR` and outside the public site tree.
+
+```sh
+sqlite3 "$DATA_DIR/studio.sqlite" ".backup '/private-backups/titanbyte-YYYY-MM-DD.sqlite'"
+sqlite3 /private-backups/titanbyte-YYYY-MM-DD.sqlite "PRAGMA integrity_check; PRAGMA foreign_key_check;"
+```
+
+Require `integrity_check` to return `ok` and `foreign_key_check` to return no rows. Encrypt the backup before it leaves its protected host, restrict access to named operators, record its source revision and creation time in a separate protected inventory, and verify that the backup can be read after transfer. Do not put backup credentials or customer information in shell history or logs.
+
+Backups need their own expiry and deletion policy. The application's hourly retention purge does not delete records from older backups. Do not retain backups indefinitely or claim a privacy deletion is complete while recoverable copies remain outside the approved retention process.
+
+## Restore
+
+1. Schedule a maintenance window and stop the gateway, scheduler and every other writer.
+2. Preserve an access-restricted incident copy of the current data directory before replacing anything.
+3. Restore the selected backup into an empty private `DATA_DIR`; do not overlay it onto older WAL/SHM sidecars.
+4. Run `PRAGMA integrity_check` and `PRAGMA foreign_key_check` against the restored file. Confirm the expected migration records and match the application source version to the backup's schema level; migrations are forward-only.
+5. Start the matching source version in an isolated recovery environment first. Check `/healthz`, account sign-in, role enforcement, and representative records using synthetic or otherwise authorised data.
+6. Record the recovery point, checks performed, source revision, operator and any data loss. Reopen traffic only under the approved incident/recovery procedure.
+
+## Current verification and limitations
+
+Automated tests use disposable SQLite databases and exercise ordered migrations, foreign keys, expiry inheritance, role checks and application flows. No production database, backup archive, restore drill, encryption-at-rest configuration, off-host copy or recovery timing has been verified in this engineering session. The current in-process scheduler and rate limits assume one application process; do not add replicas against the SQLite file without an approved architecture change.
+
+See [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) for the existing detailed SQLite backup and restore notes, [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) for migrations and retention, and [BLOCKERS.md](BLOCKERS.md) for the outstanding policy and hosting decisions.
