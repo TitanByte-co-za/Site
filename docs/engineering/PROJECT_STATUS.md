@@ -1,6 +1,6 @@
 # Project Status
 
-**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `227aebf` (audited staff account suspension).
+**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `bef970b` (restrict suspension to staff accounts).
 
 ## Current state
 
