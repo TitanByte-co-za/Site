@@ -3,6 +3,7 @@
 All paths use the same origin and JSON request bodies. API responses are `application/json`; `/api` responses are `no-store`. Mutations require same-origin JSON requests under the server's existing origin guard.
 
 - `GET /healthz` performs a minimal SQLite readiness query and returns `{ status: "ok" }`; on database failure it returns 503 with `{ status: "unavailable" }`. It exposes no database path or operational secrets and uses `Cache-Control: no-store`.
+- `GET /api/legal/privacy-requests` requires a signed-in account and returns that account's request categories/status plus the public contact route. `POST /api/legal/privacy-requests` accepts one supported `category` (`access`, `correction`, `deletion`, `objection`, `withdraw-consent`, `direct-marketing`, `export`, `retention-restriction`, `complaint`). A duplicate pending request for the same account/category returns the existing request. This records a request; it does not perform an export, correction or deletion.
 
 ## Public enquiry intake
 

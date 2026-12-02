@@ -32,6 +32,25 @@ test('company mail outbox migration preserves queued rows and enables delivery s
   }finally{db.close();}
 });
 
+test('privacy request workflow is authenticated, account-scoped and deduplicates pending categories',async t=>{
+  const ctx=await start(t);
+  assert.equal((await ctx.call('/api/legal/privacy-requests')).status,401);
+  const first=await ctx.user('privacy-request-owner');
+  const other=await ctx.user('privacy-request-other');
+  assert.equal((await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'invented'}})).status,400);
+  const submitted=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'access'}});
+  assert.equal(submitted.status,201);
+  const duplicate=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'access'}});
+  assert.equal(duplicate.status,200);
+  assert.equal(duplicate.data.id,submitted.data.id);
+  const ownerList=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie});
+  assert.equal(ownerList.data.requests.length,1);
+  assert.equal(ownerList.data.requests[0].category,'access');
+  assert.equal(ownerList.data.requests[0].stage,'pending');
+  const otherList=await ctx.call('/api/legal/privacy-requests',{cookie:other.cookie});
+  assert.equal(otherList.data.requests.length,0);
+});
+
 const day=today();
 const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
 const login={username:'legacy-user',password:'stable-password-1'};

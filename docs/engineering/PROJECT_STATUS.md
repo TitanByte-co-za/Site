@@ -1,6 +1,6 @@
 # Project Status
 
-**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`).
+**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `2ed22b0` (company enquiry SMTP delivery; privacy workflow docs/tests are the next uncommitted increment).
 
 ## Current state
 
@@ -17,6 +17,8 @@ Added a read-only GitHub Actions workflow for pull requests and pushes to main: 
 Added migrations `008-company-operations.sql` through `012-company-mail-outbox.sql`, opt-in enquiry intake with notice acknowledgement, per-IP abuse throttle, honeypot, expiry purge and transactional notification outbox; role-gated/searchable enquiry queue, staff assignment, notes and audit; conversion to CRM prospects; versioned draft quotes with integer calculations; role-scoped `/admin/` UI with counts, filters and outbox/activity views; super-admin role changes, admin session revocation and role history; restrictive CSP; and offline role bootstrap. A browser test now follows contact form → enquiry → assignment/conversion → CRM → editable quote draft. Intake remains disabled without notice/retention configuration. Quotes cannot be approved, exported or sent. Gated staff-only SMTP delivery is implemented, but provider settings and activation remain open. See [API_REFERENCE.md](API_REFERENCE.md), [AUTHENTICATION.md](AUTHENTICATION.md), and [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
 
 Added `/healthz` for a non-sensitive SQLite readiness check and documented runtime configuration/deployment gates in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). Added gated Nodemailer SMTP delivery for staff-only enquiry alerts, a transactional claim/result state machine and stream-transport tests; delivery defaults off and requires approved recipient/sender/provider settings. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md).
+
+Verified the existing authenticated privacy-request register is account-scoped and deduplicates pending categories; added integration coverage and documented its manual fulfillment limits in [PRIVACY_AND_COMPLIANCE.md](PRIVACY_AND_COMPLIANCE.md). Added staff usage instructions in [ADMIN_GUIDE.md](ADMIN_GUIDE.md). Current local verification: 25 tests, 24 passed, 0 failed, 1 skipped; syntax check, Meet build, `npm audit` and `git diff --check` pass. The managed security scan was launched but Daybreak access is not granted; its protected report may not be available.
 
 ## In progress / blocked
 

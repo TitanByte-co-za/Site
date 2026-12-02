@@ -7,6 +7,7 @@
 - Add configurable, disabled-by-default server enquiry intake, SQLite records and retention, notification outbox, staff roles, searchable/assignable enquiry queue, enquiry-to-CRM conversion, searchable prospect profiles, versioned quote drafts with checked calculations, admin staff role/session controls, page CSP, offline role bootstrap, and API documentation.
 - Add a no-store SQLite health endpoint and documented environment/deployment gates.
 - Add explicitly gated Nodemailer SMTP delivery for staff enquiry alerts, a durable outbox state machine and network-free stream-transport tests.
+- Document the existing authenticated privacy request workflow, add account-isolation/deduplication tests, and create the staff administrator guide.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included

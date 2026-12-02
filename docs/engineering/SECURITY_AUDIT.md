@@ -6,7 +6,7 @@
 
 Scrypt password hashing; random session IDs with stored SHA-256 digest; HttpOnly/SameSite Strict cookie; account/business-scoped workspace access; parameterized SQL and foreign-key constraints; JSON/origin checks; no-store API responses; PDF Chromium JavaScript disabled and network requests blocked; ignored `.env`, database, PEM/key files; Meet signed webhooks and documented private SFU ingress.
 
-Company enquiry intake is disabled by default. When enabled, configuration requires a privacy notice version and bounded retention; requests require same-origin JSON, validation, acknowledgement, honeypot and process-local throttling. Records expire with cascaded notes/outbox and prospect/quote expiry follows the enquiry. Staff APIs require session plus role; writes create audit events. Role changes are super-admin only and audited; session revocation is admin-only and audited. Technical staff see assigned enquiry data only, and management read-only sees aggregates only. Contact and staff pages have CSPs. Quote drafts leave currency/VAT/terms/approval unconfigured by default, use checked integer arithmetic and version snapshots, and have no send/export routes. The outbox has no sender.
+Company enquiry intake is disabled by default. When enabled, configuration requires a privacy notice version and bounded retention; requests require same-origin JSON, validation, acknowledgement, honeypot and process-local throttling. Records expire with cascaded notes/outbox and prospect/quote expiry follows the enquiry. Staff APIs require session plus role; writes create audit events. Role changes are super-admin only and audited; session revocation is admin-only and audited. Technical staff see assigned enquiry data only, and management read-only sees aggregates only. Contact and staff pages have CSPs. Quote drafts leave currency/VAT/terms/approval unconfigured by default, use checked integer arithmetic and version snapshots, and have no send/export routes. Staff-only SMTP delivery uses complete server-side configuration, a transactional stateful outbox and a stream mock in tests; it remains off unless explicitly enabled.
 
 ## Priority risks and unknowns
 
@@ -14,10 +14,12 @@ Company enquiry intake is disabled by default. When enabled, configuration requi
 - The company role set, offline bootstrap, role-change audit, staff role screen and session revocation now exist. No MFA, general password reset/recovery or production bootstrap authorization exists. Meet admin remains separately scoped.
 - Enquiry retention runs in-process and depends on scheduled startup/hourly purge; multiple application replicas, backup expiration and legal holds are not addressed. Production retention/privacy approval is still required.
 - Cookie security and origin behavior depend on correct `NODE_ENV` and trusted proxy config.
-- Auth/export rate limits are process-local and do not coordinate across instances.
+- Auth, export and enquiry rate limits are process-local and do not coordinate across instances.
 - No general password reset endpoint was identified.
+- Staff SMTP delivery has no provider credentials or approved sender/recipient configured, and has not been verified against Afrihost. Ambiguous outcomes are held as `uncertain`; there is not yet a staff replay/reconciliation workflow.
+- Secret scanning, external penetration testing and deployed-header verification have not been completed; the source/package review cannot establish production controls.
 - Public website fetch returned HTTP 520 here; public response headers and live legal pages were not verified.
 
 ## Baseline evidence
 
-`npm audit --prefix invoice-studio` returned zero vulnerabilities at review time. This is a point-in-time package audit, not a guarantee. Tests: 22 pass, 1 media test skipped. Keep enquiry intake disabled in production until management/legal review and operational controls are complete.
+`npm audit --prefix invoice-studio` returned zero vulnerabilities at review time. This is a point-in-time package audit, not a guarantee. Tests: 23 pass, 1 media test skipped. Keep enquiry intake and SMTP delivery disabled until management/legal review and operational controls are complete.

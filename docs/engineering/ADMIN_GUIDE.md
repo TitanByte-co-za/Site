@@ -1,0 +1,33 @@
+# TitanByte Staff Workspace Guide
+
+This describes the current local feature-branch implementation. It is not evidence that the workspace is deployed, that a staff account has been approved, or that the company has authorised live enquiry intake.
+
+## Access and roles
+
+1. Create an account through the normal account registration flow.
+2. A trusted operator with access to the private application database assigns the account's role using `npm run admin:role --prefix invoice-studio -- <existing-user-id> <role>`.
+3. Sign in and open `/admin/`. Role access is checked by the API as well as the page. Do not make a public admin account or put credentials in source control.
+
+Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`, and `management_readonly`. Technical staff can access only assigned enquiries. Management read-only can view summary counts, not customer records, notes, notification references, staff identities or quotes. Role updates are restricted to super-admins and audited. Session revocation applies to another account; an administrator cannot revoke their own session through this action.
+
+## Enquiries and CRM prospects
+
+The queue supports search/status filtering, assignment, status changes and internal notes. Converting an enquiry creates or returns its linked prospect. Customer records, notes and quote drafts inherit the enquiry's expiry. Avoid putting unnecessary sensitive information into internal notes.
+
+Public intake is disabled unless the approved notice version and bounded retention settings are supplied with `ENQUIRY_INTAKE_ENABLED=true`. Enabling those settings is a business/privacy decision, not part of staff onboarding.
+
+## Quote drafts and notifications
+
+Quotes are unapproved drafts. Currency, VAT rate, expiry and prices require deliberate entry; legal terms and commercial approval are not supplied by the application. There are no quote approval, PDF, offer-delivery or acceptance actions.
+
+The outbox stores internal enquiry alerts. SMTP delivery remains off by default. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md) before configuring an approved provider, sender and recipient. Review failed/uncertain deliveries before any out-of-band replay; the application does not provide automatic retry or a replay action.
+
+## Privacy requests
+
+Signed-in users can submit and view their own request categories through the legal/privacy records page and API. This creates a workflow entry only. Use the controlled procedure in [PRIVACY_AND_COMPLIANCE.md](PRIVACY_AND_COMPLIANCE.md) and the private operator CLI described in [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md). The request ledger does not itself disclose, correct or delete personal data.
+
+## Operational limits
+
+- The SQLite application currently assumes a single writer/process for in-process queues and rate limits.
+- Before a production rollout, approve hosting, secrets, staff identity/roles, HTTPS proxy configuration, privacy notice/retention, mail settings, backups/restore, monitoring and recovery procedures.
+- Use [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [AUTHENTICATION.md](AUTHENTICATION.md), [SECURITY_AUDIT.md](SECURITY_AUDIT.md) and [TEST_REPORT.md](TEST_REPORT.md) as companion references.
