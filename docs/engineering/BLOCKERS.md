@@ -12,5 +12,6 @@ These questions affect lawful data handling, access, commercial terms or irrever
 8. **Release authority:** who approves merge, staging and production; access to production, CI secrets and incident notifications.
 9. **CRM documents:** no private file storage or upload path exists. Before adding one, choose an approved private storage location and define allowed types/size, malware scanning, access/audit, expiry, backup and deletion handling. Do not use public web roots for customer files.
 10. **Customer communications:** the current CRM timeline shows audited staff actions only. Actual email/call/message history, customer confirmations and quote delivery need approved channels, consent/retention rules, templates, delivery-state handling and access policy. Staff enquiry-alert SMTP is not a customer messaging system.
+11. **Meet ingress acceptance:** verify the real host/provider firewall denies direct TCP 7880 and restricts application/administration ports before staging; repository configuration cannot prove deployed rules.
 
 Until answered, keep production intake disabled and implement only reversible engineering that does not change external services.
