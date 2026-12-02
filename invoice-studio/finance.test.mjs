@@ -118,6 +118,32 @@ test('public legal pages disclose draft status and unverified supplier particula
   assert.match(terms,/Verified supplier particulars are not included in this draft/);
 });
 
+test('staff enquiry queue renders visitor markup as text without executing it',async t=>{
+  const ctx=await start(t,{enquiryEnabled:true});
+  const staff=await ctx.user('xss-review-admin');
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(staff.id,new Date().toISOString());
+  const hostileName='<svg onload=alert(1)> Synthetic Visitor';
+  const submitted=await ctx.call('/api/company/enquiries',{body:{name:hostileName,email:'xss@example.test',service:'Web Development',goal:'Build something new',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'}});
+  assert.equal(submitted.status,201);
+  const {chromium}=await import('playwright');
+  const {existsSync}=await import('node:fs');
+  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
+  try{
+    const context=await browser.newContext();
+    await context.addCookies([{name:'tb_session',value:staff.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
+    const page=await context.newPage();
+    const dialogs=[];
+    page.on('dialog',async dialog=>{dialogs.push(dialog.type());await dialog.dismiss();});
+    await page.goto(ctx.origin+'/admin/');
+    await page.locator('#enquiry-list h3').waitFor();
+    const heading=page.locator('#enquiry-list h3').filter({hasText:'Synthetic Visitor'});
+    assert.equal(await heading.innerText(),submitted.data.reference+' · '+hostileName);
+    assert.equal(await page.locator('#enquiry-list svg').count(),0);
+    assert.deepEqual(dialogs,[]);
+  }finally{await browser.close();}
+});
+
 async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false}={}){
   const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
   if(process.platform!=='win32') chmodSync(data,0o755);
