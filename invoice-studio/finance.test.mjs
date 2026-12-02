@@ -125,6 +125,8 @@ test('staff enquiry queue renders visitor markup as text without executing it',a
   const hostileName='<svg onload=alert(1)> Synthetic Visitor';
   const submitted=await ctx.call('/api/company/enquiries',{body:{name:hostileName,email:'xss@example.test',service:'Web Development',goal:'Build something new',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'}});
   assert.equal(submitted.status,201);
+  const converted=await ctx.call('/api/company/admin/enquiries/'+submitted.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'converted'}});
+  assert.equal(converted.status,200);
   const {chromium}=await import('playwright');
   const {existsSync}=await import('node:fs');
   const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -140,6 +142,10 @@ test('staff enquiry queue renders visitor markup as text without executing it',a
     const heading=page.locator('#enquiry-list h3').filter({hasText:'Synthetic Visitor'});
     assert.equal(await heading.innerText(),submitted.data.reference+' · '+hostileName);
     assert.equal(await page.locator('#enquiry-list svg').count(),0);
+    const customerHeading=page.locator('#customer-list h3').filter({hasText:'Synthetic Visitor'});
+    await customerHeading.waitFor();
+    assert.equal(await customerHeading.innerText(),hostileName);
+    assert.equal(await page.locator('#customer-list svg').count(),0);
     assert.deepEqual(dialogs,[]);
   }finally{await browser.close();}
 });

@@ -25,7 +25,7 @@
 - Mark public legal and accessibility pages as unapproved drafts; remove unsupported claims that supplier particulars are already disclosed.
 - Record the November 2026 official POPIA notice with its narrow scope and leave TitanByte applicability undecided.
 - Check syntax across all first-party `.js` and `.mjs` files in the app and public site, rather than maintaining a partial file list.
-- Verify visitor-supplied enquiry markup stays inert when rendered in the staff queue.
+- Verify visitor-supplied enquiry markup stays inert in the staff queue and converted CRM customer list.
 - Refresh the redacted Gitleaks history scan for the current branch: 70 commits scanned with no leaks reported.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
