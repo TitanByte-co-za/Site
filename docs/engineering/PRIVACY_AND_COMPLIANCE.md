@@ -2,6 +2,8 @@
 
 This is an engineering inventory, not legal advice or a determination of TitanByte's legal status, obligations, policy wording or response deadlines. Founder and qualified South African legal review remain required before public reliance or production intake.
 
+For source currency, the repository tracks the 2025 amendment to the POPIA Regulations and the 2026 regulation concerning health-information processing by specified parties in [LEGISLATIVE-REFERENCES.md](../../compliance/LEGISLATIVE-REFERENCES.md). Their applicability to TitanByte's real business and employment practices has not been determined.
+
 ## Implemented technical support
 
 - Enquiry intake is off unless `ENQUIRY_INTAKE_ENABLED=true`, a reviewed notice version and a bounded retention value are configured. Submissions record notice version, acknowledgement, timestamp, unique reference and expiry.
