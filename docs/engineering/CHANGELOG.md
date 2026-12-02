@@ -28,6 +28,7 @@
 - Verify visitor-supplied enquiry markup stays inert in the staff queue and converted CRM customer list.
 - Refresh the redacted Gitleaks history scan for the current branch: 70 commits scanned with no leaks reported.
 - Complete the latest partial Standard security review with zero reportable source findings across six selected code/configuration surfaces; preserve production verification and broader repository review as follow-up.
+- Document the public legal registration status, account-scoped acceptance records, accepted-document access, and privacy request endpoints in the API reference.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included

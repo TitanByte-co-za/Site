@@ -3,6 +3,11 @@
 All paths use the same origin and JSON request bodies. API responses are `application/json`; `/api` responses are `no-store`. Mutations require same-origin JSON requests under the server's existing origin guard.
 
 - `GET /healthz` performs a minimal SQLite readiness query and returns `{ status: "ok" }`; on database failure it returns 503 with `{ status: "unavailable" }`. It exposes no database path or operational secrets and uses `Cache-Control: no-store`.
+## Legal records and privacy requests
+
+- `GET /api/legal/registration` is public and returns the registration gate state, current Terms document ID/version/checksum, effective date when approved, and legal page paths. In production, account registration remains unavailable unless the configured legal approval matches the current Terms checksum and required verified particulars.
+- `GET /api/legal/acceptances` requires a signed-in account and returns only that account's acceptance records plus the current Terms metadata.
+- `GET /api/legal/accepted-document/:id` requires a signed-in account and serves the exact accepted document only when its acceptance record belongs to that account. Unowned or missing records return 404; the response has a restrictive CSP.
 - `GET /api/legal/privacy-requests` requires a signed-in account and returns that account's request categories/status plus the public contact route. `POST /api/legal/privacy-requests` accepts one supported `category` (`access`, `correction`, `deletion`, `objection`, `withdraw-consent`, `direct-marketing`, `export`, `retention-restriction`, `complaint`). A duplicate pending request for the same account/category returns the existing request. This records a request; it does not perform an export, correction or deletion.
 
 ## Public enquiry intake
