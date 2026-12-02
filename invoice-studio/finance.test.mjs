@@ -65,12 +65,16 @@ test('staff account suspension revokes sessions, is audited and protects the las
   const suspended=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}});
   assert.equal(suspended.status,200);
   assert.equal(suspended.data.revokedSessions,1);
+  const suspensionMetadata=ctx.db.prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?').get(staff.id);
+  assert.ok(suspensionMetadata.disabled_at);
+  assert.equal(suspensionMetadata.disabled_by,admin.id);
   assert.equal((await ctx.call('/api/session',{cookie:staff.cookie})).data.username,null);
   assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,401);
   assert.equal((await ctx.call('/api/company/admin/staff',{cookie:admin.cookie})).data.staff.find(member=>member.id===staff.id).status,'suspended');
   assert.equal((await ctx.call('/api/company/admin/staff/'+superUser.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}})).status,409);
   const reactivated=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}});
   assert.equal(reactivated.status,200);
+  assert.deepEqual({...ctx.db.prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?').get(staff.id)},{disabled_at:null,disabled_by:null});
   assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,200);
   assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}})).data.changed,false);
   assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE entity_id=? AND action IN ('staff.suspended','staff.reactivated')").get(staff.id).n,2);
