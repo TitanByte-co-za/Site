@@ -1,6 +1,6 @@
 # Project Status
 
-**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `fb35695` (privacy workflow documentation and tests); account-suspension code is in progress.
+**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `227aebf` (audited staff account suspension).
 
 ## Current state
 
