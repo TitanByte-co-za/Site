@@ -30,6 +30,7 @@ Requires a valid TitanByte account session and an entry in `company_roles`.
 - `GET /api/company/admin/summary` returns customer count, quote-status counts, pending outbox counts, outstanding action counts and recent activity for operational roles. Technical accounts get assigned action counts; management read-only gets aggregates only.
 - `GET /api/company/admin/staff` lists staff usernames and assigned roles for administrators.
 - `PUT /api/company/admin/staff/:id/role` accepts a supported `role`; super-admin only, existing accounts only, audited, prevents self-demotion and removing the final super-admin.
+- `GET /api/company/admin/staff` reports active/suspended account status for administrators. `PUT /api/company/admin/staff/:id/status` accepts `active` or `suspended`; admin/super-admin only, audited, blocks self-suspension and suspension of the last active super-admin. Suspension revokes all account sessions and prevents further authenticated access until reactivation.
 - `POST /api/company/admin/staff/:id/sessions/revoke` revokes all sessions for another account; admin/super-admin only, audited; self-revocation is blocked.
 - The staff interface is `/admin/`; anonymous users are sent to `/account/?next=admin`, while role denial is shown in the page.
 

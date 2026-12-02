@@ -15,8 +15,9 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_quote_versions`: immutable API-created JSON snapshots for each draft creation/update.
 - `company_audit_log`: actor, action, entity and timestamp for staff changes.
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
+- User accounts gain nullable `disabled_at` and `disabled_by` suspension metadata in migration `013-account-suspension.sql`; suspending a staff account revokes active sessions.
 
-Migrations added on this branch: `008-company-operations.sql` through `012-company-mail-outbox.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking. Tests create isolated temporary databases; no real customer details are used.
+Migrations added on this branch: `008-company-operations.sql` through `013-account-suspension.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts. Tests create isolated temporary databases; no real customer details are used.
 
 ## Retention and backups
 

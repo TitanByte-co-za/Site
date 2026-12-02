@@ -89,7 +89,7 @@ export function installCompanyOperations(app, db, account) {
     const sql=`SELECT e.id,e.reference,e.name,e.email,e.phone,e.service,e.goal,e.status,e.created_at createdAt,e.updated_at updatedAt,e.assigned_to assignedTo,u.username assignee
       FROM company_enquiries e LEFT JOIN users u ON u.id=e.assigned_to ${where.length?'WHERE '+where.join(' AND ')+' ':''}ORDER BY e.created_at DESC LIMIT 100`;
     const enquiries=restricted?[]:db.prepare(sql).all(...params);
-    const assignees=canManage.has(role)?db.prepare("SELECT u.id,u.username FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role IN ('super_admin','admin','project_manager','sales','technical') ORDER BY u.username COLLATE NOCASE").all():[];
+    const assignees=canManage.has(role)?db.prepare("SELECT u.id,u.username FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role IN ('super_admin','admin','project_manager','sales','technical') AND u.disabled_at IS NULL ORDER BY u.username COLLATE NOCASE").all():[];
     res.json({role,stats,enquiries,assignees,restricted});
   });
   app.patch('/api/company/admin/enquiries/:id', (req,res)=>{
@@ -105,7 +105,7 @@ export function installCompanyOperations(app, db, account) {
     let assigned=current.assigned_to;
     if(body.assignedTo!==undefined){
       assigned=body.assignedTo===null?null:Number(body.assignedTo);
-      if(assigned!==null&&(!Number.isSafeInteger(assigned)||!db.prepare('SELECT 1 FROM company_roles WHERE uid=?').get(assigned))) return res.status(400).json({error:'Assignee must be an existing TitanByte staff account.'});
+      if(assigned!==null&&(!Number.isSafeInteger(assigned)||!db.prepare('SELECT 1 FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.uid=? AND u.disabled_at IS NULL').get(assigned))) return res.status(400).json({error:'Assignee must be an active TitanByte staff account.'});
     }
     const now=new Date().toISOString();
     transact(db,()=>{
@@ -264,8 +264,34 @@ export function installCompanyOperations(app, db, account) {
   app.get('/api/company/admin/staff',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
     const role=roleOf(db,user.id);if(!canManageStaff.has(role))return res.status(403).json({error:'Administrator access required.'});
-    const staff=db.prepare('SELECT u.id,u.username,r.role FROM company_roles r JOIN users u ON u.id=r.uid ORDER BY u.username COLLATE NOCASE').all();
+    const staff=db.prepare("SELECT u.id,u.username,r.role,CASE WHEN u.disabled_at IS NULL THEN 'active' ELSE 'suspended' END status FROM company_roles r JOIN users u ON u.id=r.uid ORDER BY u.username COLLATE NOCASE").all();
     res.json({staff,canChangeRoles:role==='super_admin',actorId:user.id});
+  });
+  app.put('/api/company/admin/staff/:id/status',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    if(!canManageStaff.has(roleOf(db,user.id)))return res.status(403).json({error:'Administrator access required.'});
+    const id=Number(req.params.id),status=req.body?.status;
+    if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:'Account not found.'});
+    if(!['active','suspended'].includes(status))return res.status(400).json({error:'Select active or suspended status.'});
+    if(id===user.id&&status==='suspended')return res.status(409).json({error:'Use a separate administrator account to suspend your own account.'});
+    const now=new Date().toISOString();
+    const result=transact(db,()=>{
+      const target=db.prepare('SELECT id,disabled_at FROM users WHERE id=?').get(id);
+      if(!target)return {missing:true};
+      const current=target.disabled_at?'suspended':'active';
+      if(current===status)return {changed:false,revokedSessions:0};
+      if(status==='suspended'&&roleOf(db,id)==='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role='super_admin' AND u.disabled_at IS NULL").get().n<=1)
+        return {error:'The last active super administrator cannot be suspended.'};
+      if(roleOf(db,id)==='super_admin'&&roleOf(db,user.id)!=='super_admin')return {error:'Only a super administrator can change another super administrator account status.'};
+      const disabledAt=status==='suspended'?now:null,disabledBy=status==='suspended'?user.id:null;
+      db.prepare('UPDATE users SET disabled_at=?,disabled_by=? WHERE id=?').run(disabledAt,disabledBy,id);
+      const revokedSessions=status==='suspended'?Number(db.prepare('DELETE FROM sessions WHERE uid=?').run(id).changes):0;
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,status==='suspended'?'staff.suspended':'staff.reactivated','staff',id,now);
+      return {changed:true,revokedSessions};
+    });
+    if(result.missing)return res.status(404).json({error:'Account not found.'});
+    if(result.error)return res.status(409).json({error:result.error});
+    res.json({id,status,changed:result.changed,revokedSessions:result.revokedSessions});
   });
   app.post('/api/company/admin/staff/:id/sessions/revoke',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

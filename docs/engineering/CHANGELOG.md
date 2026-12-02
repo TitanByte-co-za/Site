@@ -8,6 +8,7 @@
 - Add a no-store SQLite health endpoint and documented environment/deployment gates.
 - Add explicitly gated Nodemailer SMTP delivery for staff enquiry alerts, a durable outbox state machine and network-free stream-transport tests.
 - Document the existing authenticated privacy request workflow, add account-isolation/deduplication tests, and create the staff administrator guide.
+- Add audited staff account suspension/reactivation with session revocation and last-super-admin protection.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included

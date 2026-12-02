@@ -51,6 +51,29 @@ test('privacy request workflow is authenticated, account-scoped and deduplicates
   assert.equal(otherList.data.requests.length,0);
 });
 
+test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
+  const ctx=await start(t);
+  const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff');
+  const now=new Date().toISOString();
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,now);
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(superUser.id,now);
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(staff.id,now);
+  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:staff.cookie,method:'PUT',body:{status:'suspended'}})).status,403);
+  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'paused'}})).status,400);
+  const suspended=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}});
+  assert.equal(suspended.status,200);
+  assert.equal(suspended.data.revokedSessions,1);
+  assert.equal((await ctx.call('/api/session',{cookie:staff.cookie})).data.username,null);
+  assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,401);
+  assert.equal((await ctx.call('/api/company/admin/staff',{cookie:admin.cookie})).data.staff.find(member=>member.id===staff.id).status,'suspended');
+  assert.equal((await ctx.call('/api/company/admin/staff/'+superUser.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}})).status,409);
+  const reactivated=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}});
+  assert.equal(reactivated.status,200);
+  assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,200);
+  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}})).data.changed,false);
+  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE entity_id=? AND action IN ('staff.suspended','staff.reactivated')").get(staff.id).n,2);
+});
+
 const day=today();
 const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
 const login={username:'legacy-user',password:'stable-password-1'};

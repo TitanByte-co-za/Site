@@ -8,7 +8,7 @@ This describes the current local feature-branch implementation. It is not eviden
 2. A trusted operator with access to the private application database assigns the account's role using `npm run admin:role --prefix invoice-studio -- <existing-user-id> <role>`.
 3. Sign in and open `/admin/`. Role access is checked by the API as well as the page. Do not make a public admin account or put credentials in source control.
 
-Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`, and `management_readonly`. Technical staff can access only assigned enquiries. Management read-only can view summary counts, not customer records, notes, notification references, staff identities or quotes. Role updates are restricted to super-admins and audited. Session revocation applies to another account; an administrator cannot revoke their own session through this action.
+Role labels are `super_admin`, `admin`, `project_manager`, `sales`, `technical`, and `management_readonly`. Technical staff can access only assigned enquiries. Management read-only can view summary counts, not customer records, notes, notification references, staff identities or quotes. Role updates are restricted to super-admins and audited. Administrators can suspend or reactivate staff accounts; suspension revokes sessions and prevents sign-in, and the last active super-admin cannot be suspended. Session revocation applies to another account; an administrator cannot revoke their own session through this action.
 
 ## Enquiries and CRM prospects
 

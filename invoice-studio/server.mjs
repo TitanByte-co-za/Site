@@ -36,7 +36,7 @@ const session=req=>{
   const token=/(?:^|;\s*)tb_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
   return token?digest(token):'';
 };
-const account=req=>db.prepare('SELECT users.id,username FROM sessions JOIN users ON users.id=sessions.uid WHERE token=? AND expires>?').get(session(req),Date.now());
+const account=req=>db.prepare('SELECT users.id,username FROM sessions JOIN users ON users.id=sessions.uid WHERE token=? AND expires>? AND users.disabled_at IS NULL').get(session(req),Date.now());
 const cookie={httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/'};
 const app=express();
 app.disable('x-powered-by');
@@ -136,7 +136,7 @@ app.post('/api/auth/:mode', async(req,res)=>{
     user={id:result.lastInsertRowid};
   }else{
     const key=await hash(password,user?.salt||'invalid-user',32);
-    if(!user||!timingSafeEqual(key,Buffer.from(user.hash,'hex'))) return res.status(401).json({error:'Check your username and password.'});
+    if(!user||user.disabled_at||!timingSafeEqual(key,Buffer.from(user.hash,'hex'))) return res.status(401).json({error:'Check your username and password.'});
   }
   const token=randomBytes(32).toString('hex');
   const maxAge=30*86400000;
