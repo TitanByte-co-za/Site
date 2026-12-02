@@ -53,13 +53,15 @@ test('privacy request workflow is authenticated, account-scoped and deduplicates
 
 test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
   const ctx=await start(t);
-  const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff');
+  const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff'),customer=await ctx.user('suspension-customer');
   const now=new Date().toISOString();
   ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,now);
   ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(superUser.id,now);
   ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(staff.id,now);
   assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:staff.cookie,method:'PUT',body:{status:'suspended'}})).status,403);
   assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'paused'}})).status,400);
+  assert.equal((await ctx.call('/api/company/admin/staff/'+customer.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}})).status,404);
+  assert.equal((await ctx.call('/api/session',{cookie:customer.cookie})).data.username,customer.username);
   const suspended=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}});
   assert.equal(suspended.status,200);
   assert.equal(suspended.data.revokedSessions,1);

@@ -277,7 +277,7 @@ export function installCompanyOperations(app, db, account) {
     const now=new Date().toISOString();
     const result=transact(db,()=>{
       const target=db.prepare('SELECT id,disabled_at FROM users WHERE id=?').get(id);
-      if(!target)return {missing:true};
+      if(!target||!roleOf(db,id))return {missing:true};
       const current=target.disabled_at?'suspended':'active';
       if(current===status)return {changed:false,revokedSessions:0};
       if(status==='suspended'&&roleOf(db,id)==='super_admin'&&db.prepare("SELECT COUNT(*) n FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role='super_admin' AND u.disabled_at IS NULL").get().n<=1)
