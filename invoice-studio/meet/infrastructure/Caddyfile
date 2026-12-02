@@ -1,0 +1,21 @@
+{
+  servers {
+    protocols h1 h2
+  }
+}
+{$MEET_DOMAIN} {
+  header Strict-Transport-Security "max-age=31536000"
+  @webhook path /meet/hooks/*
+  respond @webhook 404
+  reverse_proxy 127.0.0.1:8080
+}
+{$MEET_RTC_DOMAIN} {
+  @signal path /rtc /rtc/*
+  handle @signal {
+    forward_auth 127.0.0.1:8080 {
+      uri /meet/hooks/signal
+    }
+    reverse_proxy 127.0.0.1:7880
+  }
+  respond 404
+}

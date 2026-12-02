@@ -1,0 +1,31 @@
+services:
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--dev","--bind","0.0.0.0","--node-ip","127.0.0.1"]
+    ports:
+      - "127.0.0.1:7880:7880/tcp"
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:7882:7882/udp"
+  titanbyte:
+    build:
+      context: ../../..
+      dockerfile: invoice-studio/Dockerfile
+    environment:
+      NODE_ENV: development
+      MEET_PUBLIC_ORIGIN: http://127.0.0.1:8080
+      MEET_LIVEKIT_URL: ws://127.0.0.1:7880
+      MEET_LIVEKIT_INTERNAL: http://livekit:7880
+      MEET_LIVEKIT_KEY: devkey
+      MEET_LIVEKIT_SECRET: secret
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - meet-dev:/data
+    depends_on: [livekit]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/api/meet/health').then(async r=>{if(!r.ok||!(await r.json()).media)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+volumes:
+  meet-dev:

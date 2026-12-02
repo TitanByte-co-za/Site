@@ -1,0 +1,10 @@
+node_modules/
+data/
+output/
+.env
+.playwright-cli/
+
+meet/public/room.bundle.mjs
+meet/infrastructure/livekit.yaml
+meet/infrastructure/turn-tls/
+meet/infrastructure/egress.yaml

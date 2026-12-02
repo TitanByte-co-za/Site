@@ -48,7 +48,7 @@ def main():
     with ThreadingHTTPServer((HOST, PORT), handler) as httpd:
         print("TitanByte preview at " + URL + "/", flush=True)
         if "--open" in sys.argv[1:]:
-            Timer(0.15, webbrowser.open, args=(URL + "/?preview=glass-preview-5",)).start()
+            Timer(0.15, webbrowser.open, args=(URL + "/?preview=tools-preview-6",)).start()
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

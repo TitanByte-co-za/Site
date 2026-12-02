@@ -1,0 +1,28 @@
+port: 7880
+bind_addresses: ["0.0.0.0"]
+prometheus_port: 6789
+logging:
+  level: warn
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: "REPLACE_WITH_ADVERTISED_IPV4"
+  # Optional operator-controlled STUN endpoint for candidate discovery.
+  # stun_servers: ["turn.titanbyte.co.za:3478"]
+room:
+  auto_create: false
+  enable_remote_unmute: false
+keys:
+  REPLACE_KEY_HEX: REPLACE_SECRET_HEX
+webhook:
+  api_key: REPLACE_KEY_HEX
+  urls:
+    - http://127.0.0.1:8080/meet/hooks/livekit
+turn:
+  enabled: true
+  domain: turn.titanbyte.co.za
+  udp_port: 3478
+  tls_port: 5349
+  cert_file: /turn-tls/fullchain.pem
+  key_file: /turn-tls/privkey.pem

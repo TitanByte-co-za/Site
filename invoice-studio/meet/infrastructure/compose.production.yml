@@ -1,0 +1,42 @@
+services:
+  titanbyte:
+    image: titanbyte-meet:${MEET_APP_TAG}
+    build:
+      context: ../../..
+      dockerfile: invoice-studio/Dockerfile
+    network_mode: host
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 127.0.0.1
+      DATA_DIR: /data
+      TRUST_SINGLE_PROXY: "1"
+    volumes:
+      - studio:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/api/meet/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    network_mode: host
+    command: ["--config","/config/livekit.yaml"]
+    volumes:
+      - ./livekit.yaml:/config/livekit.yaml:ro
+      - ./turn-tls:/turn-tls:ro
+    restart: unless-stopped
+  ingress:
+    image: caddy:2.11.2
+    network_mode: host
+    environment:
+      MEET_DOMAIN: ${MEET_DOMAIN}
+      MEET_RTC_DOMAIN: ${MEET_RTC_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+volumes:
+  studio:
+  caddy-data:

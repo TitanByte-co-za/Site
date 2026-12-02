@@ -1,0 +1,192 @@
+import express from 'express';
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { migrate } from './migrate.mjs';
+import { allowance, spendCredit, transact, requireFeature, WorkspaceError, subscription } from './plans.mjs';
+import { installSignatureStudio } from './signature/routes.mjs';
+import { installMeet } from './meet/routes.mjs';
+import { installWorkspace } from './workspace.mjs';
+import { installProfiles } from './profile.mjs';
+import { renderDocument, watermark, normalize, esc } from './public/document.mjs';
+
+const root=fileURLToPath(new URL('.',import.meta.url));
+const site=fileURLToPath(new URL('../site/',import.meta.url));
+const dir=process.env.DATA_DIR || root+'data';
+mkdirSync(dir,{recursive:true});
+const db=new DatabaseSync(dir+'/studio.sqlite');
+db.exec(`PRAGMA journal_mode=WAL;
+PRAGMA busy_timeout=5000;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER);
+CREATE TABLE IF NOT EXISTS credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));`);
+migrate(db);
+const sessionDetails=uid=>{
+  const {daily,monthly,remaining,plan}=allowance(db,uid);
+  return {daily,monthly,remaining,limit:plan.daily,plan:plan.key,watermark:!plan.features.includes('watermarkRemoval')};
+};
+const digest=value=>createHash('sha256').update(value).digest('hex');
+const session=req=>{
+  const token=/(?:^|;\s*)tb_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
+  return token?digest(token):'';
+};
+const account=req=>db.prepare('SELECT users.id,username FROM sessions JOIN users ON users.id=sessions.uid WHERE token=? AND expires>?').get(session(req),Date.now());
+const cookie={httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/'};
+const app=express();
+app.disable('x-powered-by');
+if(process.env.TRUST_SINGLE_PROXY==='1') app.set('trust proxy',1);
+const port=Number(process.env.PORT||8080);
+const studioPath='/tools/invoice-studio';
+const studioPolicy="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+app.use((req,res,next)=>{
+  if(process.env.NODE_ENV!=='production' && req.get('Host') === 'localhost:'+port &&
+     (req.method==='GET'||req.method==='HEAD')) return res.redirect('http://127.0.0.1:'+port+req.originalUrl);
+  res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
+  if(req.path.startsWith('/api/')){
+    res.set('Cache-Control','no-store');
+    if(['POST','PUT'].includes(req.method)&&!req.path.startsWith('/api/meet/')){
+      const origin=req.get('Origin');
+      if(req.get('Sec-Fetch-Site')==='cross-site') return res.status(403).json({error:'This action requires the TitanByte site origin.'});
+      const scheme=process.env.NODE_ENV==='production'?'https':'http';
+      if(origin && origin!==scheme+'://'+req.get('Host'))
+        return res.status(403).json({error:'This action requires the TitanByte site origin.'});
+      if(!req.is('application/json')) return res.status(415).json({error:'Use application/json.'});
+    }
+  }
+  next();
+});
+installMeet(app,db,account);
+installSignatureStudio(app,db,account);
+app.use(express.json({limit:'12mb'}));
+installProfiles(app,db,account);
+app.use(studioPath,(req,res,next)=>{
+  res.set({'Cache-Control':'no-store','Content-Security-Policy':studioPolicy});
+  if(!account(req)) return res.redirect(req.path==='/workspace.html'&&req.query.page==='subscription'?'/account/?next=subscription':'/account/?next=invoice');
+  next();
+},express.static(root+'public'));
+app.get('/api/session',(req,res)=>{
+  const user=account(req);
+  res.json(user?{username:user.username,...sessionDetails(user.id)}:{username:null,limit:1});
+});
+const attempts=new Map();
+const hash=promisify(scrypt);
+app.post('/api/auth/:mode', async(req,res)=>{
+  const {mode}=req.params;
+  if(!['register','login'].includes(mode)) return res.sendStatus(404);
+  const now=Date.now();
+  for(const [key,entry] of attempts) if(entry.until<=now) attempts.delete(key);
+  const entry=attempts.get(req.ip)||{count:0,until:now+600_000};
+  if(entry.count>=15 || (!attempts.has(req.ip)&&attempts.size>=5000)) return res.status(429).json({error:'Try again in a few minutes.'});
+  entry.count++;
+  attempts.set(req.ip,entry);
+  const username=typeof req.body?.username==='string'?req.body.username.trim().toLowerCase():'';
+  const password=req.body?.password;
+  if(!/^[a-z0-9._-]{3,40}$/.test(username)||typeof password!=='string'||password.length<10||password.length>128)
+    return res.status(400).json({error:'Use a 3–40 character username and a 10–128 character password.'});
+  let user=db.prepare('SELECT * FROM users WHERE username=?').get(username);
+  if(mode==='register'){
+    if(user) return res.status(409).json({error:'That username is already in use.'});
+    const salt=randomBytes(16).toString('hex');
+    const key=await hash(password,salt,32);
+    const result=db.prepare('INSERT OR IGNORE INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,key.toString('hex'));
+    if(!result.changes) return res.status(409).json({error:'That username is already in use.'});
+    user={id:result.lastInsertRowid};
+  }else{
+    const key=await hash(password,user?.salt||'invalid-user',32);
+    if(!user||!timingSafeEqual(key,Buffer.from(user.hash,'hex'))) return res.status(401).json({error:'Check your username and password.'});
+  }
+  const token=randomBytes(32).toString('hex');
+  const maxAge=30*86400000;
+  db.prepare('DELETE FROM sessions WHERE expires<=? OR token=?').run(now,session(req));
+  db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),user.id,now+maxAge);
+  res.cookie('tb_session',token,{...cookie,maxAge}).json({username,...sessionDetails(user.id)});
+});
+app.post('/api/logout',(req,res)=>{
+  db.prepare('DELETE FROM sessions WHERE token=?').run(session(req));
+  res.clearCookie('tb_session',cookie).json({username:null,limit:1});
+});
+
+const css=readFileSync(root+'public/paper.css','utf8');
+const mark='data:image/png;base64,'+readFileSync(root+'public/titanbyte.png').toString('base64');
+const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chromiumPath=process.env.CHROMIUM_PATH || (process.platform==='win32' && existsSync(installedChrome) ? installedChrome : undefined);
+let browserPromise;
+let active=0;
+function browser(){
+  return browserPromise??=chromium.launch({executablePath:chromiumPath}).then(instance=>{
+    instance.on('disconnected',()=>{browserPromise=undefined;});
+    return instance;
+  }).catch(error=>{browserPromise=undefined;throw error;});
+}
+async function exportPdf(uid,doc,res,purpose='editor export',feature=null,html=null){
+  const credit=allowance(db,uid);
+  if(feature) requireFeature(credit.plan,feature);
+  if(!credit.remaining) throw new WorkspaceError(429,'Export credits used. Daily credits refresh at midnight South African time.');
+  if(active>=3) return res.status(503).json({error:'The export queue is busy. Try again in a moment.'});
+  const branded=!credit.plan.features.includes('watermarkRemoval');
+  active++;
+  let page;
+  try{
+    page=await (await browser()).newPage({javaScriptEnabled:false,viewport:{width:794,height:1123}});
+    await page.route('**/*',route=>route.abort());
+    await page.setContent(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.type+' '+doc.number)}</title><style>${css}</style></head><body class="print">${(html||renderDocument(doc))}</body></html>`,{timeout:15000});
+    const pdf=await page.pdf({format:'A4',printBackground:true,tagged:true,displayHeaderFooter:true,
+      headerTemplate:'<span></span>',
+      footerTemplate:`<div style="width:100%;padding:0 12mm 3mm;display:flex;align-items:center;justify-content:space-between;font:10px Arial;color:#35383f">${(branded?watermark(mark):'<span></span>')}<span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+      margin:{top:'10mm',bottom:'18mm',left:'0',right:'0'},timeout:20000});
+    const remaining=transact(db,()=>{
+      const updated=subscription(db,uid);
+      if(feature) requireFeature(updated,feature);
+      if(branded===updated.features.includes('watermarkRemoval')) throw new WorkspaceError(409,'Your subscription changed. Retry the export.');
+      return spendCredit(db,uid,purpose);
+    });
+    const name=(doc.number||doc.type).replace(/[^a-zA-Z0-9._-]/g,'-').slice(0,90);
+    res.set({
+      'X-Credits-Remaining':String(remaining),
+      'X-Daily-Credits':String(allowance(db,uid).daily),
+      'X-Monthly-Credits':String(allowance(db,uid).monthly)
+    }).attachment(name+'.pdf').type('application/pdf').send(pdf);
+  }catch(error){
+    if(error instanceof WorkspaceError) throw error;
+    console.error('Invoice Studio PDF render failed.');
+    res.status(500).json({error:'The PDF could not be generated. No credit was charged.'});
+  }finally{
+    active--;
+    await page?.close().catch(()=>{});
+  }
+}
+app.post('/api/pdf',async(req,res)=>{
+  const user=account(req);
+  if(!user) return res.status(401).json({error:'Sign in to export a PDF.'});
+  const doc=normalize(req.body);
+  if(doc.vat&&doc.currency==='ZAR'&&!/^\d{10}$/.test(doc.vatId)) return res.status(400).json({error:'Enter your 10-digit VAT registration number before exporting a ZAR document with VAT.'});
+  if(!doc.blocks.some(b=>b.kind==='items')||!doc.items.length) return res.status(400).json({error:'Add a line item before exporting.'});
+  return exportPdf(user.id,doc,res);
+});
+const tick=installWorkspace(app,db,account,(uid,doc,res,purpose,feature)=>exportPdf(uid,doc,res,purpose,feature,doc.html));
+const cadence=Number(process.env.STUDIO_JOB_INTERVAL_MS||60000);
+if(!Number.isSafeInteger(cadence)||cadence<0||(cadence&&cadence<1000)||cadence>2_147_483_647) throw Error('Invalid studio scheduler interval.');
+if(cadence){
+  const timer=setInterval(tick,cadence);
+  timer.unref();
+  void tick();
+}
+app.use((error,req,res,next)=>{
+  if(res.headersSent) return next(error);
+  if(error instanceof WorkspaceError) return res.status(error.status).json({error:error.message});
+  if(error.status!==400&&error.status!==413) console.error('Invoice Studio request failed.');
+  res.status(error.status===413?413:error.status===400?400:500).json({error:error.status===413?'This document is too large. Reduce the image sizes.':error.status===400?'Invalid request.':'The server could not finish the request.'});
+});
+app.use(express.static(site, {
+  etag: false, lastModified: false,
+  setHeaders(res) { res.set('Cache-Control','no-store'); }
+}));
+app.use((req,res)=>{
+  if(req.method==='GET'||req.method==='HEAD')
+    return res.status(404).sendFile(site+'404.html');
+  res.sendStatus(404);
+});
+app.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('TitanByte is listening on port '+port));

@@ -1,0 +1,14 @@
+# Optional isolated infrastructure template; not part of the default deployment.
+services:
+  egress:
+    profiles: ["recording"]
+    image: livekit/egress:v1.15.0
+    network_mode: host
+    environment:
+      EGRESS_CONFIG_FILE: /run/egress/egress.yaml
+    volumes:
+      - ./egress.yaml:/run/egress/egress.yaml:ro
+      - egress-private:/out
+    restart: unless-stopped
+volumes:
+  egress-private:

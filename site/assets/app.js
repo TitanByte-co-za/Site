@@ -445,15 +445,35 @@ function setupPreviewLinks() {
   }
 }
 
+function setupAccountLink() {
+  const link = document.querySelector('.account-link');
+  if (!link) return;
+  async function sync() {
+    try {
+      const response = await fetch('/api/session');
+      const session = response.ok && await response.json();
+      const caption = session?.username ? 'Profile' : 'Log in';
+      const label = link.querySelector('.fade-copy');
+      if (label) {
+        label.textContent = caption;
+        label.classList.add('is-visible');
+        link.setAttribute('aria-label', caption);
+      } else link.textContent = caption;
+    } catch {}
+  }
+  window.addEventListener('pageshow', sync);
+}
+
 function loadAtmosphere() {
-  import('/assets/glass-optics.js?v=glass-preview-5').then(({ setupGlass }) => setupGlass())
+  import('/assets/glass-optics.js?v=tools-preview-6').then(({ setupGlass }) => setupGlass())
     .catch(error => console.warn('TitanByte glass effects could not load.', error));
-  import('/assets/atmosphere.js?v=glass-preview-5').then(({ setupAtmosphere }) => setupAtmosphere(reducedMotion))
+  import('/assets/atmosphere.js?v=tools-preview-6').then(({ setupAtmosphere }) => setupAtmosphere(reducedMotion))
     .catch(error => console.warn('TitanByte decorative effects could not load.', error));
 }
 
 setupTheme();
 setupPreviewLinks();
+setupAccountLink();
 setupDisclosures();
 revealPage();
 setupPointerFollower();

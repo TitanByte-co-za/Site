@@ -1,0 +1,11 @@
+# Optional isolated worker. Leave disabled until the Meet recording consent and
+# retention workflow exists and has passed a staging review.
+api_key: REPLACE_KEY_HEX
+api_secret: REPLACE_SECRET_HEX
+ws_url: ws://127.0.0.1:7880
+insecure: true
+redis:
+  address: 127.0.0.1:6379
+  password: REPLACE_PRIVATE_REDIS_PASSWORD
+logging:
+  level: info

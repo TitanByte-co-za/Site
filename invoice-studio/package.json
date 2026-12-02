@@ -1,0 +1,28 @@
+{
+  "name": "titanbyte-invoice-studio",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "build:meet": "node meet/build.mjs",
+    "test:meet": "npm run build:meet && node --test meet/meet.test.mjs"
+  },
+  "dependencies": {
+    "@dicebear/core": "11.0.0",
+    "@dicebear/styles": "11.0.0",
+    "express": "^5.1.0",
+    "fflate": "0.8.3",
+    "livekit-client": "2.26.2",
+    "livekit-server-sdk": "2.20.1",
+    "playwright": "^1.55.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

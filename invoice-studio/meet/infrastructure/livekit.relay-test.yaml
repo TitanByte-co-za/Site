@@ -1,0 +1,17 @@
+# Development acceptance fixture. Generated credentials and one local interface.
+port: 37880
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 37881
+  udp_port: 37882
+  node_ip: "REPLACE_TEST_IPV4"
+  use_external_ip: false
+keys:
+  relaycheck: REPLACE_TEST_SECRET
+turn:
+  enabled: true
+  udp_port: 33478
+  bind_addresses: ["REPLACE_TEST_IPV4"]
+  relay_range_start: 26000
+  relay_range_end: 26099
+  allow_restricted_peer_cidrs: ["REPLACE_TEST_IPV4/32"]

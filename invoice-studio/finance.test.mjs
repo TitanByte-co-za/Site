@@ -1,0 +1,380 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { scryptSync } from 'node:crypto';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { unzipSync, strFromU8 } from 'fflate';
+import { plans, today, addDays, addMonths, allowance, transact, spendCredit } from './plans.mjs';
+import { recurringBatch, reminderBatch, deliver } from './automation.mjs';
+import { csv, xlsx } from './reports.mjs';
+import { totals, normalize } from './public/document.mjs';
+
+const day=today();
+const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
+const login={username:'legacy-user',password:'stable-password-1'};
+
+
+async function start(t,{brokenPdf=false,worker=false,legacy=false}={}){
+  const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
+  let db;
+  const placeholder=createServer().listen(0,'127.0.0.1');
+  await once(placeholder,'listening');
+  const port=placeholder.address().port;
+  await new Promise(resolve=>placeholder.close(resolve));
+  const dbPath=join(data,'studio.sqlite');
+  if(legacy){
+    const before=new DatabaseSync(dbPath);
+    before.exec('CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT); CREATE TABLE sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER); CREATE TABLE credits(uid INTEGER,day TEXT,used INTEGER,PRIMARY KEY(uid,day)); CREATE TABLE profiles(uid INTEGER PRIMARY KEY,name TEXT,email TEXT,phone TEXT,character TEXT);');
+    const salt='existing-user-salt';
+    before.prepare('INSERT INTO users VALUES (1,?,?,?)').run(login.username,salt,scryptSync(login.password,salt,32).toString('hex'));
+    before.prepare('INSERT INTO profiles VALUES (1,?,?,?,?)').run('Before Migration','legacy@example.test','','{}');
+    before.prepare('INSERT INTO credits VALUES (1,?,1)').run(day);
+    before.close();
+  }
+  const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,NODE_ENV:'test',
+    PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||''},
+    stdio:['ignore','pipe','pipe']});
+  const closed=once(server,'exit');
+  t.after(async()=>{
+    db?.close();
+    server.kill();
+    await closed;
+    for(let i=0;i<15;i++){
+      try{rmSync(data,{recursive:true,force:true});break;}
+      catch(error){if(i===14) throw error;await delay(100);}
+    }
+  });
+  let startup='';
+  server.stdout.on('data',data=>{startup+=data;});
+  server.stderr.on('data',data=>{startup+=data;});
+  const origin='http://127.0.0.1:'+port;
+  for(let attempt=0;attempt<100;attempt++){
+    if(server.exitCode!==null) throw Error(startup);
+    try{if((await fetch(origin+'/api/session')).ok) break;}
+    catch{}
+    if(attempt===99) throw Error(startup);
+    await delay(40);
+  }
+  db=new DatabaseSync(dbPath);
+  db.exec('PRAGMA busy_timeout=5000');
+
+  async function call(path,{cookie,body,method='POST',headers={}}={}){
+    const response=await fetch(origin+path,{method:body===undefined?'GET':method,
+      headers:{...headers,...cookie?{Cookie:cookie}:{},...body===undefined?{}:{'Content-Type':'application/json'}},
+      body:body===undefined?undefined:JSON.stringify(body)});
+    const data=response.headers.get('content-type')?.includes('application/json')?await response.json():Buffer.from(await response.arrayBuffer());
+    return {status:response.status,data,headers:response.headers,cookie:response.headers.get('set-cookie')?.split(';')[0]};
+  }
+  async function user(username){
+    const registered=await call('/api/auth/register',{body:{...login,username}});
+    assert.equal(registered.status,200);
+    return {cookie:registered.cookie,id:db.prepare('SELECT id FROM users WHERE username=?').get(username).id,username};
+  }
+  function plan(user,key,starts=day,interval='month'){
+    if(key==='free') return db.prepare('DELETE FROM subscriptions WHERE uid=?').run(user.id);
+    db.prepare('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?,?)').run(user.id,key,interval,starts,addMonths(starts,interval==='year'?12:1));
+  }
+  return {origin,call,db,user,plan};
+}
+const route='/api/studio';
+const api=(ctx,user,path,body,method)=>ctx.call(route+path,{cookie:user.cookie,body,method});
+const business=async(ctx,user,name)=>{
+  const result=await api(ctx,user,'/businesses',{name,address:'1 Main Road',vat:true,vatId:'4123456789',rate:15});
+  assert.equal(result.status,201,JSON.stringify(result.data));
+  return '/businesses/'+result.data.id;
+};
+const doc=async(ctx,user,path,overrides={})=>{
+  const result=await api(ctx,user,path+'/documents',{...body,...overrides});
+  assert.equal(result.status,200,JSON.stringify(result.data));
+  return result.data;
+};
+
+test('integer decimal arithmetic and inclusive, zero-rated and exempt VAT',()=>{
+  const input=normalize({vat:true,rate:15,taxMode:'inclusive',items:[{quantity:1,price:115},{quantity:1,price:25,tax:'zero'},{quantity:1,price:10,tax:'exempt'}]});
+  assert.deepEqual(totals(input),{lines:[11500,2500,1000],subtotal:13500,tax:1500,total:15000});
+  assert.equal(totals(normalize({items:[{quantity:1.005,price:1}]})).total,101);
+});
+test('CSV and Excel encode hostile spreadsheet text without formulas',()=>{
+  assert.match(csv([[' =1','@SUM(A1)']]),/' =1/);
+  const files=unzipSync(xlsx([['=1','> &'],[1]]));
+  const sheet=strFromU8(files['xl/worksheets/sheet1.xml']);
+  assert.match(sheet,/<c t="inlineStr"><is><t xml:space="preserve">=1/);
+  assert.doesNotMatch(sheet,/<f>/);
+});
+test('workspace entitlements, payments, VAT, scheduling, history and account boundaries',async t=>{
+  const ctx=await start(t,{worker:true,legacy:true});
+  const {db}=ctx;
+  const free=await ctx.user('free-account');
+  const starter=await ctx.user('starter-account');
+  const pro=await ctx.user('pro-account');
+  const elite=await ctx.user('elite-account');
+  const signed=await ctx.call('/api/auth/login',{body:login});
+  assert.equal(signed.status,200);
+  assert.equal((await ctx.call('/api/profile',{cookie:signed.cookie})).data.name,'Before Migration');
+  assert.equal(signed.data.daily,0);
+  ctx.plan(starter,'starter');
+  ctx.plan(pro,'pro');
+  ctx.plan(elite,'elite');
+  const sp=await business(ctx,starter,'Starter Co');
+  const pp=await business(ctx,pro,'Pro Co');
+  const ep=await business(ctx,elite,'Elite Co');
+  assert.equal((await api(ctx,free,'/businesses',{name:'Forbidden'})).status,403);
+  assert.equal((await api(ctx,free,pp+'/documents')).status,403);
+  assert.equal((await api(ctx,pro,ep+'/documents')).status,404);
+  assert.equal((await api(ctx,starter,sp+'/recurring')).status,403);
+  assert.equal((await api(ctx,starter,sp+'/analytics')).status,403);
+  assert.equal((await api(ctx,pro,pp+'/vat')).status,403);
+  assert.equal((await api(ctx,pro,pp+'/exports/audit')).status,403);
+  assert.equal((await api(ctx,pro,'/businesses',{name:'Second'})).status,409);
+  assert.equal((await api(ctx,elite,ep+'/vat')).status,200);
+  for(let i=1;i<5;i++) await business(ctx,elite,'Elite '+i);
+  assert.equal((await api(ctx,elite,'/businesses',{name:'Sixth'})).status,409);
+  for(let i=0;i<15;i++) assert.equal((await api(ctx,starter,sp+'/customers',{name:'Client '+i})).status,200);
+  assert.equal((await api(ctx,starter,sp+'/customers',{name:'Over limit'})).status,409);
+  const customer=(await api(ctx,pro,pp+'/customers',{name:'Original address',billing:'10 First Street',email:'client@example.test'})).data;
+  const issue=await doc(ctx,pro,pp,{customerId:customer.id});
+  assert.equal(issue.total,11500);
+  assert.equal((await api(ctx,pro,pp+'/customers/'+customer.id,{name:'New address',billing:'20 Second Street',email:customer.email},'PUT')).status,200);
+  const saved=(await api(ctx,pro,pp+'/documents/'+issue.id)).data;
+  assert.match(saved.document.toDetails,/First Street/);
+  const payments=pp+'/documents/'+issue.id+'/payment';
+  assert.equal((await api(ctx,pro,payments,{amount:'25.00',method:'EFT'})).data.balance,9000);
+  assert.equal((await api(ctx,pro,pp+'/documents/'+issue.id+'/credit',{reason:'Adjustment',amount:'10.00',vat:'1.30'})).status,200);
+  assert.equal((await api(ctx,pro,pp+'/documents/'+issue.id)).data.balance,8000);
+  const starterInvoice=await doc(ctx,starter,sp);
+  assert.equal((await api(ctx,starter,sp+'/documents/'+starterInvoice.id+'/payment',{reference:'EFT'})).data.balance,0);
+  const quote=await doc(ctx,pro,pp,{kind:'Quote'});
+  const converted=await api(ctx,pro,pp+'/documents/'+quote.id+'/action',{action:'convert'});
+  assert.equal(converted.data.kind,'Invoice');
+  assert.equal((await api(ctx,pro,pp+'/documents/'+quote.id+'/action',{action:'convert'})).status,409);
+  const analytics=(await api(ctx,pro,pp+'/analytics?period=today')).data;
+  assert.deepEqual([analytics.invoiced,analytics.received,analytics.outstanding],[11500,2500,8000]);
+  const statement=(await api(ctx,pro,pp+'/customers/'+customer.id+'/statement?period=today')).data;
+  assert.equal(statement.closing,8000);
+  const report=await api(ctx,pro,pp+'/exports/invoices?format=xlsx');
+  assert.equal(report.status,200);
+  assert.ok(unzipSync(report.data)['xl/workbook.xml']);
+  const [parallelA,parallelB]=await Promise.all([doc(ctx,pro,pp),doc(ctx,pro,pp)]);
+  assert.notEqual(parallelA.number,parallelB.number);
+  assert.equal((await api(ctx,pro,payments,{amount:'80.00'})).status,200);
+  assert.equal((await api(ctx,pro,pp+'/reminders',{enabled:true,offsets:[0],template:'Invoice {{number}}'},'PUT')).status,200);
+  reminderBatch(db,day);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM email_jobs WHERE document_id=?').get(issue.id).n,0);
+  const slot=await api(ctx,pro,pp+'/recurring',{customerId:customer.id,documentId:issue.id,frequency:'monthly',start:day});
+  assert.equal(slot.status,200,JSON.stringify(slot.data));
+  let job;
+  for(let retry=0;retry<30;retry++){
+    job=db.prepare('SELECT status,document_id FROM job_runs WHERE schedule_id=? AND occurrence=?').get(slot.data.id,day);
+    if(job) break;
+    await delay(150);
+  }
+  assert.equal(job?.status,'generated');
+  recurringBatch(db,day);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM job_runs WHERE schedule_id=?').get(slot.data.id).count,1);
+  assert.equal(allowance(db,pro.id).daily,0);
+  db.prepare('UPDATE recurring SET next_date=? WHERE id=?').run(addDays(day,-1),slot.data.id);
+  for(let i=0;i<100;i++) transact(db,()=>spendCredit(db,pro.id,'test'));
+  recurringBatch(db,day);
+  assert.equal(db.prepare('SELECT status FROM recurring WHERE id=?').get(slot.data.id).status,'failed');
+  assert.equal(allowance(db,pro.id).monthly,0);
+  ctx.plan(pro,'free');
+  assert.equal((await api(ctx,pro,pp+'/documents')).status,403);
+  const history=(await api(ctx,pro,'/history/documents')).data.records;
+  assert.equal(history.some(row=>row.id===issue.id),true);
+  assert.equal((await api(ctx,free,'/history/documents')).data.records.length,0);
+  assert.equal(allowance(db,1).daily,0);
+});
+test('Johannesburg midnight, monthly replenishment, and boundary date anchoring',()=>{
+  assert.equal(today(new Date('2026-11-29T22:00:00Z')),'2026-11-30');
+  assert.equal(addMonths('2026-01-31',1),'2026-02-28');
+
+  assert.equal(plans.elite.credits,300);
+  // Test a year billed subscription across two month allocations with a minimal isolated schema.
+  const store=new DatabaseSync(':memory:');
+  try{
+    store.exec('CREATE TABLE subscriptions(uid,plan,interval,starts,ends); CREATE TABLE credits(uid,day,used,PRIMARY KEY(uid,day)); CREATE TABLE credit_exports(uid,day,cycle,bucket,purpose,created);');
+    store.exec("INSERT INTO subscriptions VALUES (1,'pro','year','2026-01-31','2027-01-31')");
+    transact(store,()=>spendCredit(store,1,'test','2026-02-27'));
+    transact(store,()=>spendCredit(store,1,'test','2026-02-27'));
+    assert.equal(allowance(store,1,'2026-02-27').monthly,99);
+    assert.equal(allowance(store,1,'2026-02-28').monthly,100);
+    assert.equal(allowance(store,1,'2026-02-28').daily,1);
+  }finally{store.close();}
+});
+test('existing PDF generator and transaction-safe concurrent exports',async t=>{
+  const ctx=await start(t);
+  const user=await ctx.user('pdf-user');
+  const results=await Promise.all([1,2].map(()=>ctx.call('/api/pdf',{cookie:user.cookie,body:body.document})));
+  assert.deepEqual(results.map(row=>row.status).sort(),[200,429]);
+  const pdf=results.find(row=>row.status===200).data;
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.ok(pdf.includes(Buffer.from('https://titanbyte.co.za/')));
+  assert.equal(allowance(ctx.db,user.id).daily,0);
+  const starter=await ctx.user('starter-pdf');
+  ctx.plan(starter,'starter');
+  const branded=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
+  assert.equal(branded.status,200);
+  assert.ok(branded.data.includes(Buffer.from('https://titanbyte.co.za/')));
+  const starterSecond=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
+  assert.equal(starterSecond.status,200);
+  assert.equal(starterSecond.headers.get('x-monthly-credits'),'24');
+  ctx.plan(starter,'pro');
+  const unbranded=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
+  assert.equal(unbranded.status,200);
+  assert.equal(unbranded.data.includes(Buffer.from('https://titanbyte.co.za/')),false);
+  assert.equal(unbranded.headers.get('x-monthly-credits'),'98');
+});
+test('failed PDF rendering leaves credits unchanged',async t=>{
+  const ctx=await start(t,{brokenPdf:true});
+  const user=await ctx.user('broken-pdf-user');
+  assert.equal((await ctx.call('/api/pdf',{cookie:user.cookie,body:body.document})).status,500);
+  assert.equal(allowance(ctx.db,user.id).daily,1);
+});
+
+
+test('browser: public pricing, paid workspace, editor, payments and mobile',async t=>{
+  const ctx=await start(t);
+  const {chromium}=await import('playwright');
+  const {existsSync, mkdirSync}=await import('node:fs');
+  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||
+    (process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
+  try{
+    const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1450,height:930}});
+    page.setDefaultTimeout(7000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(ctx.origin+'/pricing/#invoice-studio-pricing');
+    await page.getByRole('heading',{name:'Pro · Best value'}).waitFor();
+    const prices=await page.locator('.studio-plan strong').allTextContents();
+    assert.deepEqual(prices,['R49/month','R29/month','R19/month','R0 forever']);
+    const studio='/tools/invoice-studio/';
+    const workspace=studio+'workspace.html?page=';
+    await page.goto(ctx.origin+workspace+'subscription');
+    await page.getByRole('button',{name:'Create an account',exact:true}).click();
+    await page.locator('#site-auth [name=username]').fill('ui-account');
+    await page.locator('#site-auth [name=password]').fill('stable-password-1');
+    await page.locator('#auth-action').click();
+    await page.getByRole('heading',{name:'Subscription',exact:true}).waitFor();
+    assert.match(await page.locator('#finance-main').innerText(),/current plan is Free/);
+    await page.goto(ctx.origin+studio);
+    await page.getByRole('button',{name:'Save to workspace'}).click();
+    await page.getByRole('heading',{name:'Available on Starter'}).waitFor();
+    const user=ctx.db.prepare("SELECT id FROM users WHERE username='ui-account'").get();
+    ctx.plan(user,'starter');
+    await page.goto(ctx.origin+workspace+'businesses');
+    await page.getByRole('button',{name:'New business'}).click();
+    await page.getByLabel('Business name').fill('Karoo Studio');
+    await page.getByLabel('Address',{exact:true}).fill('1 Market Road');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByRole('cell',{name:'Karoo Studio'}).waitFor();
+    await page.goto(ctx.origin+workspace+'customers');
+    await page.getByRole('button',{name:'Add customer'}).click();
+    await page.getByLabel('Customer name').fill('Cape Workshop');
+    await page.getByLabel('Billing address').fill('2 Main Road');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByRole('cell',{name:'Cape Workshop'}).waitFor();
+    await page.goto(ctx.origin+workspace+'catalogue');
+    await page.getByRole('button',{name:'Add item'}).click();
+    await page.getByLabel('Product or service name').fill('Consulting');
+    await page.getByLabel('Unit price (ZAR)').fill('250');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByRole('cell',{name:'Consulting'}).waitFor();
+    await page.goto(ctx.origin+workspace+'quotations');
+    await page.getByRole('link',{name:'New quotation'}).click();
+    await page.locator('#attach-customer').selectOption({label:'Cape Workshop'}).catch(async error=>{
+      throw Error(error.message+'\n'+(await page.locator('#editor-library').innerText())+'\n'+(await page.locator('#status').textContent())+'\n'+errors.join(', '));
+    });
+    await page.locator('#insert-product').selectOption({label:'Consulting'});
+    assert.match(await page.locator('#paper').innerText(),/Cape Workshop/);
+    await page.getByRole('button',{name:'Save draft'}).click();
+    await page.getByText('Draft saved.',{exact:true}).waitFor();
+    page.on('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Issue document'}).click();
+    await page.getByRole('button',{name:'Convert to invoice'}).click();
+    await page.getByRole('button',{name:'Issue document'}).click();
+    await page.getByRole('button',{name:'Mark fully paid'}).waitFor();
+    ctx.plan(user,'pro');
+    await page.reload();
+    await page.getByRole('button',{name:'Record payment',exact:true}).click();
+    await page.getByLabel('Amount (ZAR)').fill('50');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByRole('heading',{name:/partially paid/}).waitFor();
+    await page.goto(ctx.origin+workspace+'overview');
+    await page.getByRole('heading',{name:'Payments received',exact:true}).waitFor();
+    assert.equal(await page.locator('select[name=period]').inputValue(),'month');
+    assert.equal(await page.locator('input[name=from]').isVisible(),false);
+    const finance=await page.locator('#finance-main').innerText();
+    assert.match(finance,/50[,.]00/);
+    ctx.plan(user,'elite');
+    await page.goto(ctx.origin+workspace+'businesses');
+    await page.getByRole('button',{name:'New business'}).click();
+    await page.getByLabel('Business name').fill('Second Workspace');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByRole('cell',{name:'Second Workspace'}).waitFor();
+    await page.locator('#business-switch').selectOption({label:'Karoo Studio'});
+    await page.getByRole('cell',{name:'Karoo Studio'}).waitFor();
+    await page.goto(ctx.origin+workspace+'reports');
+    await page.getByText('VAT summary',{exact:true}).waitFor();
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>localStorage.setItem('titanbyte-theme','dark'));
+    await page.goto(ctx.origin+workspace+'subscription');
+    await page.getByRole('heading',{name:'Subscription',exact:true}).waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const screenshot=process.env.FINANCE_SCREENSHOT_DIR;
+    if(screenshot){
+      mkdirSync(screenshot,{recursive:true});
+      await page.screenshot({path:join(screenshot,'studio-subscription-mobile.png'),fullPage:true});
+      await page.setViewportSize({width:1450,height:930});
+      await page.goto(ctx.origin+workspace+'overview');
+      await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+      await page.screenshot({path:join(screenshot,'studio-overview-desktop.png'),fullPage:true});
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+});
+
+
+test('reminder queue skips a paid invoice and records provider acceptance and rejection',async t=>{
+  const ctx=await start(t);
+  const pro=await ctx.user('email-fixture');
+  ctx.plan(pro,'pro');
+  const base=await business(ctx,pro,'Email Fixture');
+  const customer=(await api(ctx,pro,base+'/customers',{name:'Recipient',billing:'1 Test Way',email:'recipient@example.test'})).data;
+  const settled=await doc(ctx,pro,base,{customerId:customer.id});
+  const accepted=await doc(ctx,pro,base,{customerId:customer.id});
+  const failed=await doc(ctx,pro,base,{customerId:customer.id});
+  assert.equal((await api(ctx,pro,base+'/reminders',{enabled:true,offsets:[0],template:'{{number}} {{balance}} {{link}}'},'PUT')).status,200);
+  reminderBatch(ctx.db,day);
+  reminderBatch(ctx.db,day);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS count FROM email_jobs').get().count,3);
+  assert.equal((await api(ctx,pro,base+'/documents/'+settled.id+'/payment',{})).status,200);
+  let publicLink;
+  const sent=[];
+  await deliver(ctx.db,{url:'https://mailer.example.test/send',token:'test-token',origin:ctx.origin,from:'invoice@example.test'},async(_url,options)=>{
+    const payload=JSON.parse(options.body);
+    sent.push(payload.subject);
+    assert.equal(payload.to,'recipient@example.test');
+    assert.match(options.headers['Idempotency-Key'],/^titanbyte-email-/);
+    publicLink??=payload.text.match(/https?:\/\/[^ ]+/)?.[0];
+    return new Response('',{status:payload.subject.endsWith(accepted.number)?200:400});
+  });
+  assert.deepEqual(sent,['Payment reminder for '+accepted.number,'Payment reminder for '+failed.number]);
+  assert.deepEqual(ctx.db.prepare('SELECT status FROM email_jobs ORDER BY id').all().map(row=>row.status),['skipped','accepted','failed']);
+  const reader=await fetch(publicLink);
+  assert.equal(reader.status,200);
+  assert.match(await reader.text(),new RegExp(accepted.number));
+  assert.equal(reader.headers.get('referrer-policy'),'no-referrer');
+  const adjustment=await api(ctx,pro,base+'/documents/'+settled.id+'/credit',{reason:'Credit after settlement',amount:'10.00',vat:'1.30'});
+  assert.equal(adjustment.status,200);
+  const adjusted=(await api(ctx,pro,base+'/documents/'+settled.id)).data;
+  assert.equal(adjusted.balance,0);
+  assert.equal(adjusted.total-adjusted.paid-adjusted.credited,-1000);
+});
