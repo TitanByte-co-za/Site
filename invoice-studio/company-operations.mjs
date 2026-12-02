@@ -157,7 +157,7 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
       db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'project.created','project',projectId,now);
       return projectId;
     });
-    res.status(201).json({id:projectId,reference,title,description,status:'planning',createdAt:now});
+    res.status(201).json({id:projectId,reference,title,description,status:'planning',createdAt:now,expiresAt:customer.expires_at});
   });
   app.patch('/api/company/admin/projects/:id',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});

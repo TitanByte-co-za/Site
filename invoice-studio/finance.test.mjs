@@ -204,10 +204,14 @@ test('company enquiries require configured privacy acceptance and are visible on
   const project=await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/projects',{cookie:staff.cookie,method:'POST',body:{title:'Website discovery',description:'Synthetic project record'}});
   assert.equal(project.status,201,JSON.stringify(project.data));
   assert.match(project.data.reference,/^PROJ-TB-\d{8}-[A-F0-9]{8}$/);
-  assert.equal(project.data.expiresAt,(await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.customer.expiresAt);
+  assert.equal(project.data.expiresAt,ctx.db.prepare('SELECT expires_at FROM company_customers WHERE id=?').get(converted.data.customerId).expires_at);
   const activeProject=await ctx.call('/api/company/admin/projects/'+project.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'active',description:'Updated synthetic project'}});
   assert.equal(activeProject.data.status,'active');
   assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.projects[0].description,'Updated synthetic project');
+  const projectReader=await ctx.user('company-project-reader');
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)").run(projectReader.id,new Date().toISOString());
+  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/projects',{cookie:projectReader.cookie,method:'POST',body:{title:'Blocked project'}})).status,403);
+  assert.equal((await ctx.call('/api/company/admin/projects/'+project.data.id,{cookie:projectReader.cookie,method:'PATCH',body:{status:'completed'}})).status,403);
   const edited=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie,method:'PATCH',body:{status:'active',note:'Synthetic CRM note'}});
   assert.equal(edited.data.status,'active');
   assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.notes[0].note,'Synthetic CRM note');
