@@ -6,6 +6,7 @@
 **/*.sqlite*
 **/.env
 **/.env.*
+**/.npmrc
 **/*.pem
 **/*.key
 **/*.p12
