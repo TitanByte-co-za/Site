@@ -1,6 +1,6 @@
 # Security Audit
 
-**Scope:** manual source/config review and baseline package audit on 2026-12-02; no production access, dynamic penetration testing, external security scan or secret-history scan. Not a certification.
+**Scope:** manual source/config review, package audit and local Git-history secret scan on 2026-12-03; no production access, dynamic penetration testing, completed managed security scan or deployed-header verification. Not a certification.
 
 ## Observed controls
 
@@ -17,9 +17,9 @@ Company enquiry intake is disabled by default. When enabled, configuration requi
 - Auth, export and enquiry rate limits are process-local and do not coordinate across instances.
 - No general password reset endpoint was identified.
 - Staff SMTP delivery has no provider credentials or approved sender/recipient configured, and has not been verified against Afrihost. Ambiguous outcomes are held as `uncertain`; there is not yet a staff replay/reconciliation workflow.
-- Secret scanning, external penetration testing and deployed-header verification have not been completed; the source/package review cannot establish production controls.
+- External penetration testing and deployed-header verification have not been completed; the source/package review cannot establish production controls.
 - Public website fetch returned HTTP 520 here; public response headers and live legal pages were not verified.
 
 ## Baseline evidence
 
-`npm audit --prefix invoice-studio` returned zero vulnerabilities at review time. This is a point-in-time package audit, not a guarantee. A narrow high-confidence credential-pattern scan across 22 commits reachable from the current branch matched no private-key blocks or common cloud/API token formats. A purpose-built secret scanner was unavailable and the patterns are not exhaustive; this is not proof that no secrets exist. The managed Standard scan was launched, but had not progressed beyond threat-model setup at the latest status check; no scan findings are claimed. Keep enquiry intake and SMTP delivery disabled until management/legal review and operational controls are complete.
+`npm audit --prefix invoice-studio` returned zero vulnerabilities on 2026-12-03; this is a point-in-time package audit, not a guarantee. Gitleaks 8.30.1 scanned Git history reachable from all local refs with its default rules and redacted reporting; 38 commits were reachable and zero findings were reported. Its Windows release archive was checked against the publisher's checksum. This result does not prove that no credentials exist, and does not assess remote refs absent from this checkout or untracked files. The managed Standard scan remains active but had not progressed past threat-model setup at the latest status check; Daybreak access was not granted and no findings/report are available from that scan. Keep enquiry intake and SMTP delivery disabled until management/legal review and operational controls are complete.

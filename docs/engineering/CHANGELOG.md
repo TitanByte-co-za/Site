@@ -17,6 +17,7 @@
 - Add staff dashboard editing for validated CRM contact/company details and status.
 - Record a dated legal-source currency check for later POPIA regulation updates, without asserting applicability or compliance.
 - Add a dedicated SQLite backup and recovery procedure with explicit unverified production requirements.
+- Run a redacted Gitleaks scan across Git history reachable from local refs; no findings were reported.
 - Restrict staff suspension to role-bearing accounts and serialize the offline last-super-admin guard.
 - Limit SMTP worker error logs to syntax-validated short codes, omitting provider error text.
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
