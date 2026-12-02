@@ -7,7 +7,7 @@ These questions affect lawful data handling, access, commercial terms or irrever
 3. **Staff/admin:** identities to bootstrap, role assignment authority, MFA requirement, password reset channel, session revocation and audit retention.
 4. **Quotes:** approve quote numbering, currency, price list, VAT registration/tax settings, discount authority, validity/expiry, service/acceptance/payment/cancellation terms and authorized signatory. Drafts remain unapproved and cannot be sent. An internal-only PDF is marked not an offer and omits approved legal/commercial terms.
 5. **Email:** approved provider/SMTP host/port/TLS, sender and recipients, credential storage/rotation, delivery/retry/bounce handling. Never send credentials in chat or commit them.
-6. **Hosting/data:** target provider/region, data residency, availability/RPO/RTO, budget, backup retention and operational owner. Afrihost DNS/email must remain unchanged.
+6. **Hosting/data:** target provider/region, data residency, availability/RPO/RTO, budget, backup retention and operational owner. See the preliminary [hosting evaluation](HOSTING_EVALUATION.md); it does not select a provider. Afrihost DNS/email must remain unchanged.
 7. **Products:** live vs concept status and customer/support evidence for each tool/product.
 8. **Release authority:** who approves merge, staging and production; access to production, CI secrets and incident notifications.
 9. **CRM documents:** no private file storage or upload path exists. Before adding one, choose an approved private storage location and define allowed types/size, malware scanning, access/audit, expiry, backup and deletion handling. Do not use public web roots for customer files.
