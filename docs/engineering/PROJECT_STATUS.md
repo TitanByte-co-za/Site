@@ -1,6 +1,6 @@
 # Project Status
 
-**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `f0623f1` (test suspended enquiry assignee access).
+**Review date:** 2026-12-02 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`) · **Latest local commit:** `27831f2` (serialize offline super-admin role guard).
 
 ## Current state
 
@@ -21,6 +21,8 @@ Added `/healthz` for a non-sensitive SQLite readiness check and documented runti
 Verified the existing authenticated privacy-request register is account-scoped and deduplicates pending categories; added integration coverage and documented its manual fulfillment limits in [PRIVACY_AND_COMPLIANCE.md](PRIVACY_AND_COMPLIANCE.md). Added staff usage instructions in [ADMIN_GUIDE.md](ADMIN_GUIDE.md). The managed security scan was launched but Daybreak access is not granted; its protected report may not be available and the scan had not progressed past threat-model setup at last check.
 
 Added migration `013-account-suspension.sql`; admin/super-admin status controls now suspend/reactivate staff, revoke all sessions on suspension, block suspended logins, and preserve at least one active super-admin. Current local verification: 26 tests, 25 passed, 0 failed, 1 skipped; syntax check, Meet build, `npm audit` and `git diff --check` pass.
+
+Restricted suspension to actual staff accounts, tested that suspended staff cannot receive new assignments while their historical enquiries remain editable, and moved offline role bootstrap's last-super-admin check into its transaction.
 
 ## In progress / blocked
 
