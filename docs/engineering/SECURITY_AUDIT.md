@@ -6,7 +6,7 @@
 
 Scrypt password hashing; random session IDs with stored SHA-256 digest; HttpOnly/SameSite Strict cookie; account/business-scoped workspace access; parameterized SQL and foreign-key constraints; JSON/origin checks; no-store API responses; PDF Chromium JavaScript disabled and network requests blocked; ignored `.env`, database, PEM/key files; Meet signed webhooks and documented private SFU ingress.
 
-Company enquiry intake is disabled by default. When explicitly enabled, configuration requires a privacy notice version and bounded retention days; requests require same-origin JSON, validated fields, acknowledgement, honeypot and a process-local IP throttle. Enquiries create a reference plus a minimal notification outbox row transactionally and expire with cascaded notes/outbox. Staff APIs require session plus database role; updates write audit events. Role bootstrap is an offline local database command. The outbox currently has no sender.
+Company enquiry intake is disabled by default. When explicitly enabled, configuration requires a privacy notice version and bounded retention days; requests require same-origin JSON, validated fields, acknowledgement, honeypot and a process-local IP throttle. Enquiries create a reference plus a minimal notification outbox row transactionally and expire with cascaded notes/outbox. Converting to a CRM prospect preserves that expiry. Staff APIs require session plus database role; updates write audit events. Role bootstrap is an offline local database command. The outbox currently has no sender.
 
 ## Priority risks and unknowns
 

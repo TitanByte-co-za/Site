@@ -107,6 +107,17 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id+'/notes',{cookie:staff.cookie})).data.notes[0].note,'Synthetic internal note');
   assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_audit_log').get().n,1);
   assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'invented'}})).status,400);
+  const converted=await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'converted'}});
+  assert.equal(converted.status,200);
+  assert.ok(converted.data.customerId);
+  const customers=await ctx.call('/api/company/admin/customers?q=Example',{cookie:staff.cookie});
+  assert.equal(customers.data.customers.length,1);
+  const profile=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie});
+  assert.equal(profile.data.customer.enquiryReference,created.data.reference);
+  const edited=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie,method:'PATCH',body:{status:'active',note:'Synthetic CRM note'}});
+  assert.equal(edited.data.status,'active');
+  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.notes[0].note,'Synthetic CRM note');
+  assert.equal((await ctx.call('/api/company/admin/summary',{cookie:staff.cookie})).data.customerCount,1);
 });
 
 test('company enquiry intake is disabled unless explicitly configured',async t=>{

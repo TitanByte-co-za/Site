@@ -14,8 +14,12 @@ Requires a valid TitanByte account session and an entry in `company_roles`.
 
 - `GET /api/company/admin` returns role, real enquiry counts and up to 100 recent enquiry rows.
 - `PATCH /api/company/admin/enquiries/:id` accepts `status` (`new`, `in_progress`, `waiting`, `converted`, `closed`), `assignedTo` (existing user ID or null) and/or `note`. Managers, admins, sales and super admins can update; notes and assignments are audited.
+- Setting an enquiry status to `converted` creates or returns its linked CRM prospect in the same transaction. Its expiry is inherited from the enquiry.
 - `GET /api/company/admin/enquiries/:id/notes` returns internal notes.
-- `GET /api/company/admin/summary` returns the role, activity, and explicitly zero customer/quote counts because those modules are not implemented yet.
+- `GET /api/company/admin/customers?q=...` returns up to 100 searchable CRM records created by enquiry conversion.
+- `GET /api/company/admin/customers/:id` returns a prospect profile, linked enquiry context and internal notes.
+- `PATCH /api/company/admin/customers/:id` accepts validated `name`, `email`, `phone`, `business`, `status` (`prospect`, `active`, `inactive`) and/or `note`. Updates are audited.
+- `GET /api/company/admin/summary` returns the real customer count and activity; `quotes` is `null` because quote management is not implemented.
 - The staff interface is `/admin/`; anonymous users are sent to `/account/?next=admin`, while role denial is shown in the page.
 
 ## Account role bootstrap

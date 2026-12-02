@@ -42,7 +42,7 @@ export function installCompanyOperations(app, db, account) {
     });
     res.status(201).json({reference,id:result.lastInsertRowid});
   });
-  const purge=()=>db.prepare('DELETE FROM company_enquiries WHERE expires_at<=?').run(new Date().toISOString());
+  const purge=()=>{const now=new Date().toISOString();db.prepare('DELETE FROM company_customers WHERE expires_at<=?').run(now);db.prepare('DELETE FROM company_enquiries WHERE expires_at<=?').run(now);};
   purge();
   const retentionTimer=setInterval(purge,60*60*1000); retentionTimer.unref();
   app.get('/api/company/admin', (req,res)=>{
@@ -71,9 +71,49 @@ export function installCompanyOperations(app, db, account) {
     transact(db,()=>{
       db.prepare('UPDATE company_enquiries SET status=?,assigned_to=?,updated_at=? WHERE id=?').run(status,assigned,now,id);
       db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'enquiry.updated','enquiry',id,now);
+      if(status==='converted'){
+        const enquiry=db.prepare('SELECT * FROM company_enquiries WHERE id=?').get(id);
+        db.prepare(`INSERT INTO company_customers(source_enquiry_id,name,email,phone,business,created_by,created_at,updated_at,expires_at)
+          VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source_enquiry_id) DO NOTHING`).run(id,enquiry.name,enquiry.email,enquiry.phone,enquiry.business,user.id,now,now,enquiry.expires_at);
+        db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'customer.converted','enquiry',id,now);
+      }
       if(body.note!==undefined){const note=clean(body.note,2000);if(!note) throw Object.assign(Error('Note cannot be empty.'),{status:400});db.prepare('INSERT INTO company_enquiry_notes(enquiry_id,author_uid,note,created_at) VALUES(?,?,?,?)').run(id,user.id,note,now);}
     });
-    res.json({id,status,assignedTo:assigned,updatedAt:now});
+    const customer=status==='converted'?db.prepare('SELECT id FROM company_customers WHERE source_enquiry_id=?').get(id)?.id:null;
+    res.json({id,status,assignedTo:assigned,updatedAt:now,...customer?{customerId:customer}:{}});
+  });
+  app.get('/api/company/admin/customers',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canRead.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const query=clean(req.query.q,100);
+    const rows=query?db.prepare(`SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
+      FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.name LIKE ? OR c.email LIKE ? OR c.business LIKE ? ORDER BY c.created_at DESC LIMIT 100`).all('%'+query+'%','%'+query+'%','%'+query+'%'):
+      db.prepare(`SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
+      FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id ORDER BY c.created_at DESC LIMIT 100`).all();
+    res.json({customers:rows});
+  });
+  app.get('/api/company/admin/customers/:id',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canRead.has(role))return res.status(403).json({error:'Company staff access required.'});
+    const id=Number(req.params.id), customer=db.prepare(`SELECT c.*,e.reference enquiryReference,e.service,e.goal,e.requirements FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.id=?`).get(id);
+    if(!customer)return res.status(404).json({error:'Customer not found.'});
+    const notes=db.prepare('SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id').all(id);
+    res.json({customer,notes});
+  });
+  app.patch('/api/company/admin/customers/:id',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    const role=roleOf(db,user.id);if(!role||!canManage.has(role))return res.status(403).json({error:'This role cannot update customers.'});
+    const id=Number(req.params.id), body=req.body||{}, current=db.prepare('SELECT * FROM company_customers WHERE id=?').get(id);
+    if(!current)return res.status(404).json({error:'Customer not found.'});
+    const name=body.name===undefined?current.name:clean(body.name,100), email=body.email===undefined?current.email:clean(body.email,254), phone=body.phone===undefined?current.phone:clean(body.phone,32), business=body.business===undefined?current.business:clean(body.business,150), status=body.status===undefined?current.status:body.status;
+    if(name.length<2||(email&&!validEmail(email))||(phone&&phone.replace(/\D/g,'').length<7)||!['prospect','active','inactive'].includes(status))return res.status(400).json({error:'Check the customer details and status.'});
+    const now=new Date().toISOString();
+    transact(db,()=>{
+      db.prepare('UPDATE company_customers SET name=?,email=?,phone=?,business=?,status=?,updated_at=? WHERE id=?').run(name,email,phone,business,status,now,id);
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,'customer.updated','customer',id,now);
+      if(body.note!==undefined){const note=clean(body.note,2000);if(!note)throw Object.assign(Error('Note cannot be empty.'),{status:400});db.prepare('INSERT INTO company_customer_notes(customer_id,author_uid,note,created_at) VALUES(?,?,?,?)').run(id,user.id,note,now);}
+    });
+    res.json({id,name,email,phone,business,status,updatedAt:now});
   });
   app.get('/api/company/admin/enquiries/:id/notes',(req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
@@ -84,7 +124,7 @@ export function installCompanyOperations(app, db, account) {
   app.get('/api/company/admin/summary', (req,res)=>{
     const user=account(req); if(!user) return res.status(401).json({error:'Sign in required.'});
     const role=roleOf(db,user.id); if(!role||!canRead.has(role)) return res.status(403).json({error:'Company staff access required.'});
-    res.json({role, customerCount:0, quotes:{draft:0,approved:0,sent:0}, recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
+    res.json({role, customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n, quotes:null, recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
   });
 }
 
