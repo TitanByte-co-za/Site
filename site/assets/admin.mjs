@@ -104,8 +104,9 @@ function draftForm(customer, quote = null) {
   form.className = 'feature';
   form.innerHTML = `<h4>${quote ? 'Edit draft ' + esc(quote.reference) : 'Create an unapproved quote draft'}</h4>
     <label>Draft title <input name="title" maxlength="160" required value="${esc(quote?.title || '')}" placeholder="Describe the work"></label>
+    <fieldset><legend>Optional draft calculations</legend><label>Currency code (optional) <input name="currency" maxlength="3" pattern="[A-Z]{3}" value="${esc(quote?.currency || '')}" autocomplete="off"></label><label>VAT rate in basis points (optional) <input name="vatRateBps" type="number" min="0" max="10000" step="1" value="${quote?.vat_rate_bps ?? ''}"></label><label>Discount amount in minor units (optional) <input name="discountCents" type="number" min="0" step="1" value="${quote?.discount_cents ?? ''}"></label><label>Draft expiry (optional) <input name="expiresOn" type="date" value="${esc(quote?.expires_on || '')}"></label><p>A manually entered fixed discount reduces the subtotal before the optional VAT calculation. These figures are internal draft arithmetic only and require review.</p></fieldset>
     <div data-lines></div><button class="btn secondary" type="button" data-add>Add line item</button>
-    <p>Saved drafts cannot be sent or exported. Currency, VAT and terms stay unset by default; manually entered values remain unapproved draft data.</p>
+    <p>Drafts cannot be sent as commercial offers. The internal review PDF is clearly marked not an offer. Currency, VAT, discount and expiry stay unset by default; manually entered values remain unapproved draft data.</p>
     <button class="btn" type="submit">Save draft</button><button class="btn secondary" type="button" data-cancel>Cancel</button><p role="status"></p>`;
   const lineHost = form.querySelector('[data-lines]');
   const addLine = (line) => {
@@ -139,19 +140,25 @@ function draftForm(customer, quote = null) {
         unitPriceCents: price === '' ? null : Number(price),
       };
     });
-    const payload = { title: form.elements.title.value, lineItems };
+    const currency = form.elements.currency.value.trim(),
+      vatRate = form.elements.vatRateBps.value.trim(),
+      discount = form.elements.discountCents.value.trim(),
+      expiresOn = form.elements.expiresOn.value;
+    const payload = {
+      title: form.elements.title.value,
+      lineItems,
+      currency: currency || null,
+      vatRateBps: vatRate === '' ? null : Number(vatRate),
+      discountCents: discount === '' ? null : Number(discount),
+      expiresOn: expiresOn || null,
+    };
     try {
-      if (quote) {
-        const optional = {};
-        if (quote.currency) optional.currency = quote.currency;
-        if (quote.vat_rate_bps !== null && quote.vat_rate_bps !== undefined)
-          optional.vatRateBps = quote.vat_rate_bps;
-        if (quote.expires_on) optional.expiresOn = quote.expires_on;
+      if (quote)
         await request('/quotes/' + quote.id, {
           method: 'PATCH',
-          body: JSON.stringify({ ...payload, ...optional }),
+          body: JSON.stringify(payload),
         });
-      } else
+      else
         await request('/customers/' + customer.id + '/quotes', {
           method: 'POST',
           body: JSON.stringify(payload),
@@ -184,7 +191,10 @@ async function drawQuotes() {
             ? new Intl.NumberFormat('en-ZA', {
                 style: 'currency',
                 currency: quote.currency,
-              }).format((quote.totalCents ?? quote.subtotalCents) / 100)
+              }).format(
+                (quote.totalCents ??
+                  quote.subtotalCents - (quote.discountCents ?? 0)) / 100,
+              ) + (quote.discountCents ? ' after entered draft discount' : '')
             : 'Calculated amount · currency unset';
       card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button> <button class="btn secondary" type="button" data-history>Version history</button><p role="status"></p><div></div><div data-version-history></div>`;
       card
@@ -209,7 +219,7 @@ async function drawQuotes() {
                   heading = document.createElement('p'),
                   lineList = document.createElement('ul');
                 summary.textContent = `Saved ${new Date(version.createdAt).toLocaleString()}`;
-                heading.textContent = `Title: ${snapshot.title}; currency: ${snapshot.currency || 'unset'}; VAT rate: ${snapshot.vat_rate_bps === null ? 'unset' : `${snapshot.vat_rate_bps} basis points`}; subtotal (minor units): ${snapshot.subtotal_cents ?? 'unset'}; VAT (minor units): ${snapshot.vat_cents ?? 'unset'}; total (minor units): ${snapshot.total_cents ?? 'unset'}; expiry: ${snapshot.expires_on || 'unset'}`;
+                heading.textContent = `Title: ${snapshot.title}; currency: ${snapshot.currency || 'unset'}; VAT rate: ${snapshot.vat_rate_bps === null ? 'unset' : `${snapshot.vat_rate_bps} basis points`}; subtotal (minor units): ${snapshot.subtotal_cents ?? 'unset'}; draft discount (minor units): ${snapshot.discount_cents ?? 'unset'}; VAT (minor units): ${snapshot.vat_cents ?? 'unset'}; total (minor units): ${snapshot.total_cents ?? 'unset'}; expiry: ${snapshot.expires_on || 'unset'}`;
                 for (const line of snapshot.lines || []) {
                   const item = document.createElement('li');
                   item.textContent = `${line.description} · quantity ${line.quantityMilli / 1000} · unit price (minor units): ${line.unitPriceCents ?? 'unset'}`;

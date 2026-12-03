@@ -78,9 +78,66 @@ function quoteLines(value) {
     };
   });
 }
-function quoteAmounts(lines, vatRateBps) {
-  if (lines.some((line) => line.unitPriceCents === null))
-    return { subtotalCents: null, vatCents: null, totalCents: null };
+function quoteSettings(input = {}, current = {}) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input))
+    return null;
+  const currency =
+      input.currency === undefined
+        ? (current.currency ?? null)
+        : input.currency,
+    vatRateBps =
+      input.vatRateBps === undefined
+        ? (current.vatRateBps ?? null)
+        : input.vatRateBps,
+    discountCents =
+      input.discountCents === undefined
+        ? (current.discountCents ?? null)
+        : input.discountCents,
+    expiresOn =
+      input.expiresOn === undefined
+        ? (current.expiresOn ?? null)
+        : input.expiresOn;
+  if (
+    !(
+      currency === null ||
+      (typeof currency === 'string' && /^[A-Z]{3}$/.test(currency))
+    ) ||
+    !(
+      vatRateBps === null ||
+      (Number.isSafeInteger(vatRateBps) &&
+        vatRateBps >= 0 &&
+        vatRateBps <= 10000)
+    ) ||
+    !(
+      discountCents === null ||
+      (Number.isSafeInteger(discountCents) && discountCents >= 0)
+    ) ||
+    !(
+      expiresOn === null ||
+      (typeof expiresOn === 'string' &&
+        /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expiresOn) &&
+        !Number.isNaN(Date.parse(expiresOn)) &&
+        new Date(expiresOn).toISOString().slice(0, 10) === expiresOn)
+    )
+  )
+    return null;
+  return { currency, vatRateBps, discountCents, expiresOn };
+}
+function quoteAmounts(lines, vatRateBps, discountCents = null) {
+  if (lines.some((line) => line.unitPriceCents === null)) {
+    if (discountCents !== null && discountCents !== 0)
+      throw Object.assign(
+        Error('Enter all line prices before applying a draft discount.'),
+        { status: 400 },
+      );
+    return {
+      subtotalCents: null,
+      discountCents,
+      vatBaseCents: null,
+      vatCents: null,
+      totalCents: null,
+    };
+  }
   let subtotal = 0n;
   for (const line of lines)
     subtotal +=
@@ -90,19 +147,35 @@ function quoteAmounts(lines, vatRateBps) {
       Error('Quote total exceeds the supported calculation range.'),
       { status: 400 },
     );
-  const subtotalCents = Number(subtotal);
+  if (discountCents !== null && BigInt(discountCents) > subtotal)
+    throw Object.assign(
+      Error('The draft discount cannot exceed the priced subtotal.'),
+      { status: 400 },
+    );
+  const subtotalCents = Number(subtotal),
+    discount = BigInt(discountCents ?? 0),
+    vatBase = subtotal - discount,
+    vatBaseCents = Number(vatBase);
   if (vatRateBps === null)
-    return { subtotalCents, vatCents: null, totalCents: null };
-  const tax = (subtotal * BigInt(vatRateBps) + 5000n) / 10000n;
-  if (subtotal + tax > BigInt(Number.MAX_SAFE_INTEGER))
+    return {
+      subtotalCents,
+      discountCents,
+      vatBaseCents,
+      vatCents: null,
+      totalCents: null,
+    };
+  const tax = (vatBase * BigInt(vatRateBps) + 5000n) / 10000n;
+  if (vatBase + tax > BigInt(Number.MAX_SAFE_INTEGER))
     throw Object.assign(
       Error('Quote total exceeds the supported calculation range.'),
       { status: 400 },
     );
   return {
     subtotalCents,
+    discountCents,
+    vatBaseCents,
     vatCents: Number(tax),
-    totalCents: Number(subtotal + tax),
+    totalCents: Number(vatBase + tax),
   };
 }
 function quoteSnapshot(db, id) {
@@ -452,7 +525,7 @@ export function installCompanyOperations(
       .all(id);
     const quotes = db
       .prepare(
-        'SELECT id,reference,title,status,currency,subtotal_cents subtotalCents,total_cents totalCents,created_at createdAt FROM company_quotes WHERE customer_id=? ORDER BY created_at DESC LIMIT 100',
+        'SELECT id,reference,title,status,currency,discount_cents discountCents,subtotal_cents subtotalCents,total_cents totalCents,created_at createdAt FROM company_quotes WHERE customer_id=? ORDER BY created_at DESC LIMIT 100',
       )
       .all(id);
     const activity = db
@@ -802,7 +875,7 @@ export function installCompanyOperations(
       return res.status(403).json({ error: 'Company staff access required.' });
     const quotes = db
       .prepare(
-        `SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps vatRateBps,q.subtotal_cents subtotalCents,q.vat_cents vatCents,q.total_cents totalCents,q.expires_on expiresOn,q.created_at createdAt,c.id customerId,c.name customerName
+        `SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps vatRateBps,q.discount_cents discountCents,q.subtotal_cents subtotalCents,q.vat_cents vatCents,q.total_cents totalCents,q.expires_on expiresOn,q.created_at createdAt,c.id customerId,c.name customerName
       FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id ORDER BY q.created_at DESC LIMIT 100`,
       )
       .all();
@@ -823,10 +896,20 @@ export function installCompanyOperations(
     if (!customer)
       return res.status(404).json({ error: 'Customer not found.' });
     const title = clean(req.body?.title, 160),
-      lines = quoteLines(req.body?.lineItems);
+      lines = quoteLines(req.body?.lineItems),
+      settings = quoteSettings(req.body);
     if (title.length < 2)
       return res.status(400).json({ error: 'Enter a quote title.' });
-    const amounts = quoteAmounts(lines, null),
+    if (!settings)
+      return res.status(400).json({
+        error:
+          'Check the ISO currency code, explicit VAT rate, draft discount and expiry date.',
+      });
+    const amounts = quoteAmounts(
+        lines,
+        settings.vatRateBps,
+        settings.discountCents,
+      ),
       now = new Date().toISOString();
     const reference =
       'DRAFT-TB-' +
@@ -836,14 +919,20 @@ export function installCompanyOperations(
     const id = transact(db, () => {
       const inserted = db
         .prepare(
-          `INSERT INTO company_quotes(reference,customer_id,title,status,currency,vat_rate_bps,subtotal_cents,vat_cents,total_cents,created_by,created_at,updated_at,expires_at)
-        VALUES(?,?,?,'draft',NULL,NULL,?,NULL,NULL,?,?,?,?)`,
+          `INSERT INTO company_quotes(reference,customer_id,title,status,currency,vat_rate_bps,discount_cents,subtotal_cents,vat_cents,total_cents,expires_on,created_by,created_at,updated_at,expires_at)
+        VALUES(?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           reference,
           customerId,
           title,
+          settings.currency,
+          settings.vatRateBps,
+          settings.discountCents,
           amounts.subtotalCents,
+          amounts.vatCents,
+          amounts.totalCents,
+          settings.expiresOn,
           user.id,
           now,
           now,
@@ -878,7 +967,7 @@ export function installCompanyOperations(
       title,
       lines: quote.lines,
       ...amounts,
-      currency: null,
+      ...settings,
       termsVersion: null,
       approved: false,
     });
@@ -960,7 +1049,7 @@ export function installCompanyOperations(
       return res.status(404).json({ error: 'Quote draft not found.' });
     const quote = db
       .prepare(
-        `SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps,q.subtotal_cents,q.vat_cents,q.total_cents,q.expires_on,q.created_at,c.name customer_name,c.business customer_business
+        `SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps,q.discount_cents,q.subtotal_cents,q.vat_cents,q.total_cents,q.expires_on,q.created_at,c.name customer_name,c.business customer_business
       FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id WHERE q.id=?`,
       )
       .get(id);
@@ -1033,52 +1122,35 @@ export function installCompanyOperations(
       req.body?.lineItems === undefined
         ? current.lines
         : quoteLines(req.body.lineItems);
-    const currency =
-      req.body?.currency === undefined ? current.currency : req.body.currency;
-    const vatRateBps =
-      req.body?.vatRateBps === undefined
-        ? current.vat_rate_bps
-        : req.body.vatRateBps;
-    const expiresOn =
-      req.body?.expiresOn === undefined
-        ? current.expires_on
-        : req.body.expiresOn;
-    if (
-      title.length < 2 ||
-      !(
-        currency === null ||
-        (typeof currency === 'string' && /^[A-Z]{3}$/.test(currency))
-      ) ||
-      !(
-        vatRateBps === null ||
-        (Number.isSafeInteger(vatRateBps) &&
-          vatRateBps >= 0 &&
-          vatRateBps <= 10000)
-      ) ||
-      !(
-        expiresOn === null ||
-        (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expiresOn) &&
-          !Number.isNaN(Date.parse(expiresOn)) &&
-          new Date(expiresOn).toISOString().slice(0, 10) === expiresOn)
-      )
-    )
+    const settings = quoteSettings(req.body, {
+      currency: current.currency,
+      vatRateBps: current.vat_rate_bps,
+      discountCents: current.discount_cents,
+      expiresOn: current.expires_on,
+    });
+    if (title.length < 2 || !settings)
       return res.status(400).json({
         error:
-          'Check the draft title, ISO currency code, explicit VAT rate and expiry date.',
+          'Check the draft title, ISO currency code, explicit VAT rate, discount and expiry date.',
       });
-    const amounts = quoteAmounts(lines, vatRateBps),
+    const amounts = quoteAmounts(
+        lines,
+        settings.vatRateBps,
+        settings.discountCents,
+      ),
       now = new Date().toISOString();
     transact(db, () => {
       db.prepare(
-        'UPDATE company_quotes SET title=?,currency=?,vat_rate_bps=?,subtotal_cents=?,vat_cents=?,total_cents=?,expires_on=?,updated_at=? WHERE id=?',
+        'UPDATE company_quotes SET title=?,currency=?,vat_rate_bps=?,discount_cents=?,subtotal_cents=?,vat_cents=?,total_cents=?,expires_on=?,updated_at=? WHERE id=?',
       ).run(
         title,
-        currency,
-        vatRateBps,
+        settings.currency,
+        settings.vatRateBps,
+        settings.discountCents,
         amounts.subtotalCents,
         amounts.vatCents,
         amounts.totalCents,
-        expiresOn,
+        settings.expiresOn,
         now,
         id,
       );
@@ -1108,9 +1180,7 @@ export function installCompanyOperations(
       title,
       lines,
       ...amounts,
-      currency,
-      vatRateBps,
-      expiresOn,
+      ...settings,
       termsVersion: null,
       approved: false,
     });

@@ -106,10 +106,11 @@ test('internal quote PDF template escapes content and clearly labels an unapprov
     customer_name: '<img src=x onerror=alert(1)>',
     customer_business: 'Example Co',
     currency: null,
-    vat_rate_bps: null,
-    subtotal_cents: null,
-    vat_cents: null,
-    total_cents: null,
+    vat_rate_bps: 1500,
+    discount_cents: 25000,
+    subtotal_cents: 425000,
+    vat_cents: 60000,
+    total_cents: 460000,
     expires_on: null,
     created_at: '2026-12-02T00:00:00.000Z',
     lines: [
@@ -122,6 +123,10 @@ test('internal quote PDF template escapes content and clearly labels an unapprov
   });
   assert.match(html, /INTERNAL DRAFT · NOT AN OFFER/);
   assert.match(html, /must not be sent to a customer/);
+  assert.match(html, /Draft discount/);
+  assert.match(html, /250\.00 \(currency unset\)/);
+  assert.match(html, /VAT calculation base/);
+  assert.match(html, /4000\.00 \(currency unset\)/);
   assert.match(html, /&lt;script&gt;offer\(\)&lt;\/script&gt;/);
   assert.match(html, /&lt;svg onload=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /<script>|<img|<svg/);
@@ -790,7 +795,7 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
       restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
-      15,
+      16,
     );
     assert.equal(
       restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
@@ -1649,6 +1654,16 @@ test('company enquiries require configured privacy acceptance and are visible on
       (event) => event.action === 'quote.draft_created',
     ),
   );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { discountCents: 1000 },
+      })
+    ).status,
+    400,
+  );
   const priced = await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
     cookie: staff.cookie,
     method: 'PATCH',
@@ -1900,14 +1915,26 @@ test('company enquiries require configured privacy acceptance and are visible on
     {
       cookie: staff.cookie,
       method: 'PATCH',
-      body: { currency: 'ZAR', vatRateBps: 1500 },
+      body: { currency: 'ZAR', vatRateBps: 1500, discountCents: 40000 },
     },
   );
   assert.equal(calculated.data.subtotalCents, 400000);
-  assert.equal(calculated.data.vatCents, 60000);
-  assert.equal(calculated.data.totalCents, 460000);
+  assert.equal(calculated.data.discountCents, 40000);
+  assert.equal(calculated.data.vatBaseCents, 360000);
+  assert.equal(calculated.data.vatCents, 54000);
+  assert.equal(calculated.data.totalCents, 414000);
   assert.equal(calculated.data.approved, false);
   assert.equal(calculated.data.termsVersion, null);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { discountCents: 400001 },
+      })
+    ).status,
+    400,
+  );
   assert.equal(
     (
       await ctx.call('/api/company/admin/quotes/' + draft.data.id + '/send', {
@@ -2318,6 +2345,15 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await customer.getByRole('button', { name: 'New quote draft' }).click();
     const form = customer.locator('form');
     await form.getByLabel('Draft title').fill('Internal website estimate');
+    await form.getByLabel('Currency code (optional)').fill('ZAR');
+    await form.getByLabel('VAT rate in basis points (optional)').fill('1500');
+    await form
+      .getByLabel('Discount amount in minor units (optional)')
+      .fill('25000');
+    const quoteExpiry = new Date(Date.now() + 86400000)
+      .toISOString()
+      .slice(0, 10);
+    await form.getByLabel('Draft expiry (optional)').fill(quoteExpiry);
     await form.locator('input[name="description"]').fill('Initial discovery');
     await form.getByLabel('Quantity').fill('1.5');
     await form
@@ -2328,6 +2364,24 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .locator('#quote-list')
       .getByText('Internal website estimate')
       .waitFor();
+    assert.deepEqual(
+      {
+        ...ctx.db
+          .prepare(
+            'SELECT currency,vat_rate_bps,discount_cents,subtotal_cents,vat_cents,total_cents,expires_on FROM company_quotes',
+          )
+          .get(),
+      },
+      {
+        currency: 'ZAR',
+        vat_rate_bps: 1500,
+        discount_cents: 25000,
+        subtotal_cents: 375000,
+        vat_cents: 52500,
+        total_cents: 402500,
+        expires_on: quoteExpiry,
+      },
+    );
     await customer.locator('[data-customer-quotes] summary').click();
     await customer
       .locator('[data-customer-quote-list]')
@@ -2352,11 +2406,35 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .getByLabel('Unit price in minor units (optional)')
       .nth(1)
       .fill('50000');
+    const quoteEditResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        response.url().includes('/api/company/admin/quotes/'),
+    );
     await edit.getByRole('button', { name: 'Save draft' }).click();
+    await quoteEditResponse;
     await page
       .locator('#quote-list')
       .getByText('Internal website estimate')
       .waitFor();
+    assert.deepEqual(
+      {
+        ...ctx.db
+          .prepare(
+            'SELECT currency,vat_rate_bps,discount_cents,subtotal_cents,vat_cents,total_cents,expires_on FROM company_quotes',
+          )
+          .get(),
+      },
+      {
+        currency: 'ZAR',
+        vat_rate_bps: 1500,
+        discount_cents: 25000,
+        subtotal_cents: 475000,
+        vat_cents: 67500,
+        total_cents: 517500,
+        expires_on: quoteExpiry,
+      },
+    );
     await quoteCard.getByRole('button', { name: 'Version history' }).click();
     const versionHistory = quoteCard.locator('[data-version-history]');
     await versionHistory.locator('details').first().waitFor();

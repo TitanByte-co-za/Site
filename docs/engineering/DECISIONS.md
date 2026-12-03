@@ -31,3 +31,12 @@
 **Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. An audited internal review PDF is allowed only with a clear not-an-offer watermark. There is no quote approval or customer-delivery route.
 
 **Consequences:** Staff can prepare internal quote data and review a draft PDF without presenting it as an authorised offer. Management must approve commercial configuration before quote approval or customer delivery is built.
+
+## ADR-005 — Keep discounts explicit and draft-only
+**Status:** Implemented for internal draft calculation only · **Date:** 2026-12-03.
+
+**Context:** The engineering directive asks for discount support, but TitanByte has not approved discount authority, VAT registration or tax settings. SARS guidance says an agreed discount can alter consideration and describes tax adjustments for certain issued tax invoices; that guidance does not establish TitanByte's tax position. See [SARS VAT 404, section 13.8.2](https://www.sars.gov.za/wp-content/uploads/Ops/Guides/Legal-Pub-Guide-VAT02-VAT-404-Guide-for-Vendors.pdf#page=139).
+
+**Decision:** Allow a staff member to enter one optional fixed discount in integer minor units on an unapproved quote draft. Require all line prices and reject discounts above the priced subtotal. For internal arithmetic, subtract the discount from the subtotal before applying a separately entered VAT rate; leave the discount, VAT rate and currency unset by default. Show the calculation on the internal-only PDF with an explicit review warning. No discount approval, customer delivery or tax-compliance claim is added.
+
+**Consequences:** Draft arithmetic is usable and auditable without inventing default values or authority. Management and a qualified tax reviewer must confirm discount and VAT treatment before any external offer or tax document is created.

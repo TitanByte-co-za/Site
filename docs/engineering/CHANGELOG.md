@@ -5,6 +5,7 @@
 ### Added
 
 - Add a role-gated, cursor-paginated quote history endpoint and dashboard view for immutable draft snapshots; keep history read-only and bounded to 20 versions per page.
+- Add optional fixed discounts, currency, VAT rate and expiry to quote drafts; calculate the draft VAT base from the explicitly entered discount and keep authority and tax treatment unapproved.
 - Document that direct Apache/CDN static hosting must supply and verify security headers because the checked-in `.htaccess` configures caching only.
 - Point the CI container build at the tracked `invoice-studio/Dockerfile` with the repository root as context, and enforce both in the Docker-context check.
 - Parse public company enquiry JSON with a 64 KB route-level cap before the general 12 MB API parser; verify oversized submissions return 413 without persistence.

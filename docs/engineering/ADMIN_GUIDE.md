@@ -20,7 +20,7 @@ Public intake is disabled unless the approved notice version and bounded retenti
 
 ## Quote drafts and notifications
 
-Quotes are unapproved drafts. Currency, VAT rate, expiry and prices require deliberate entry; legal terms and commercial approval are not supplied by the application. Use **Version history** to inspect saved snapshots; history is read-only and can be loaded in pages. Staff with company-record read access may download an internal review PDF. It is watermarked and states it is not an offer. There are no approval, customer-delivery or acceptance actions.
+Quotes are unapproved drafts. Currency, VAT rate, fixed discount, expiry and prices require deliberate entry; a fixed discount is deducted from the draft subtotal before an explicitly entered VAT rate is calculated. This is internal draft arithmetic, not an approved tax treatment. Legal terms and commercial approval are not supplied by the application. Use **Version history** to inspect saved snapshots; history is read-only and can be loaded in pages. Staff with company-record read access may download an internal review PDF. It is watermarked and states it is not an offer. There are no approval, customer-delivery or acceptance actions.
 
 The outbox stores internal enquiry alerts. SMTP delivery remains off by default. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md) before configuring an approved provider, sender and recipient. Administrators can queue failed notifications for another attempt. An uncertain notification may already have reached its recipient; the administrator must confirm the possible duplicate before queueing another attempt. These controls add an audited queue entry only; delivery occurs later through the configured worker and is not guaranteed.
 
