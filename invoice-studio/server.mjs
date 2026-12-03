@@ -34,6 +34,7 @@ import {
 } from './public/document.mjs';
 import { installCompanyOperations } from './company-operations.mjs';
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
+import { purgeExpiredSessions } from './session-maintenance.mjs';
 import {
   smtpSettings,
   createSmtpTransport,
@@ -559,7 +560,10 @@ if (
   throw Error('Invalid studio scheduler interval.');
 if (cadence) {
   const runScheduledWork = () =>
-    trackBackgroundTask(tick).catch(() =>
+    trackBackgroundTask(async () => {
+      purgeExpiredSessions(db);
+      await tick();
+    }).catch(() =>
       console.error('Invoice Studio scheduled processing failed.'),
     );
   const timer = setInterval(runScheduledWork, cadence);

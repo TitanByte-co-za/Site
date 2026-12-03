@@ -44,6 +44,8 @@ import { recurringBatch, reminderBatch, deliver } from './automation.mjs';
 import { csv, xlsx } from './reports.mjs';
 import { totals, normalize } from './public/document.mjs';
 import { assignCompanyRole } from './company-operations.mjs';
+import { purgeExpiredSessions } from './session-maintenance.mjs';
+import { migrate } from './migrate.mjs';
 import {
   smtpSettings,
   createSmtpTransport,
@@ -72,6 +74,69 @@ test('account authentication rate limit allows 15 requests per source window', a
       })
     ).status,
     429,
+  );
+});
+
+test('expired account sessions are deleted at their deadline using the expiry index', async (t) => {
+  const ctx = await start(t);
+  const user = await ctx.user('session-maintenance');
+  const now = 2_000;
+  const insert = ctx.db.prepare(
+    'INSERT INTO sessions(token,uid,expires) VALUES(?,?,?)',
+  );
+  insert.run('a'.repeat(64), user.id, now - 1);
+  insert.run('b'.repeat(64), user.id, now);
+  insert.run('c'.repeat(64), user.id, now + 1);
+
+  assert.equal(purgeExpiredSessions(ctx.db, now), 2);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM sessions').get().n, 2);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM sessions WHERE token=?')
+      .get('c'.repeat(64)).n,
+    1,
+  );
+  assert.ok(
+    ctx.db
+      .prepare('PRAGMA index_list(sessions)')
+      .all()
+      .some((index) => index.name === 'sessions_expiry'),
+  );
+  assert.throws(() => purgeExpiredSessions(ctx.db, -1), RangeError);
+});
+
+test('scheduled maintenance removes expired sessions and preserves active sessions', async (t) => {
+  const ctx = await start(t, { worker: true });
+  const user = await ctx.user('session-maintenance-worker');
+  const now = Date.now();
+  const insert = ctx.db.prepare(
+    'INSERT INTO sessions(token,uid,expires) VALUES(?,?,?)',
+  );
+  const expiredBefore = 'd'.repeat(64);
+  const expiredAtBoundary = 'e'.repeat(64);
+  const stillActive = 'f'.repeat(64);
+  insert.run(expiredBefore, user.id, now - 1);
+  insert.run(expiredAtBoundary, user.id, now);
+  insert.run(stillActive, user.id, now + 60_000);
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const remaining = ctx.db
+      .prepare('SELECT COUNT(*) n FROM sessions WHERE token IN (?,?)')
+      .get(expiredBefore, expiredAtBoundary).n;
+    if (!remaining) break;
+    await delay(100);
+  }
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM sessions WHERE token IN (?,?)')
+      .get(expiredBefore, expiredAtBoundary).n,
+    0,
+  );
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM sessions WHERE token=?')
+      .get(stillActive).n,
+    1,
   );
 });
 
@@ -795,7 +860,7 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
       restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
-      16,
+      17,
     );
     assert.equal(
       restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
@@ -847,13 +912,18 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     source.exec(`
       PRAGMA journal_mode=WAL;
       PRAGMA foreign_keys=ON;
-      CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
-      CREATE TABLE notes(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), body TEXT NOT NULL);
-      CREATE TABLE studio_migrations(name TEXT PRIMARY KEY, applied TEXT NOT NULL);
-      INSERT INTO customers VALUES(1, 'Synthetic customer');
-      INSERT INTO notes VALUES(1, 1, 'Synthetic backup fixture');
-      INSERT INTO studio_migrations VALUES('001-test.sql', '2026-12-03T00:00:00.000Z');
+      CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, salt TEXT, hash TEXT);
+      CREATE TABLE sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER);
+      CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));
+      CREATE TABLE restore_fixtures(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+      CREATE TABLE restore_notes(id INTEGER PRIMARY KEY, fixture_id INTEGER NOT NULL REFERENCES restore_fixtures(id), body TEXT NOT NULL);
     `);
+    migrate(source);
+    source.exec(`
+      INSERT INTO restore_fixtures VALUES(1, 'Synthetic fixture');
+      INSERT INTO restore_notes VALUES(1, 1, 'Synthetic backup fixture');
+    `);
+    assert.equal(existsSync(sourcePath + '-wal'), true);
 
     const backupPath = await createDatabaseBackup(
       sourcePath,
@@ -861,7 +931,10 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       new Date('2026-12-03T00:00:00.000Z'),
     );
     assert.equal(existsSync(backupPath), true);
-    assert.equal(source.prepare('SELECT COUNT(*) AS n FROM notes').get().n, 1);
+    assert.equal(
+      source.prepare('SELECT COUNT(*) AS n FROM restore_notes').get().n,
+      1,
+    );
     restored = new DatabaseSync(backupPath, { readOnly: true });
     assert.equal(
       restored.prepare('PRAGMA integrity_check').get().integrity_check,
@@ -869,7 +942,7 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
-      restored.prepare('SELECT body FROM notes WHERE id=1').get().body,
+      restored.prepare('SELECT body FROM restore_notes WHERE id=1').get().body,
       'Synthetic backup fixture',
     );
 
@@ -907,18 +980,50 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
         [],
       );
       assert.equal(
-        restoredDatabase.prepare('SELECT body FROM notes WHERE id=1').get()
-          .body,
+        restoredDatabase
+          .prepare('SELECT body FROM restore_notes WHERE id=1')
+          .get().body,
         'Synthetic backup fixture',
       );
       assert.equal(
         restoredDatabase
-          .prepare('SELECT COUNT(*) n FROM studio_migrations')
+          .prepare(
+            "SELECT COUNT(*) n FROM studio_migrations WHERE name='017-session-expiry-index.sql'",
+          )
           .get().n,
         1,
       );
     } finally {
       restoredDatabase.close();
+    }
+    const liveWalRestoreDirectory = join(directory, 'live-wal-restored-data');
+    const liveWalRestore = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        sourcePath,
+        liveWalRestoreDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.equal(liveWalRestore.status, 0, liveWalRestore.stderr);
+    const liveWalDatabase = new DatabaseSync(
+      join(liveWalRestoreDirectory, 'studio.sqlite'),
+      { readOnly: true },
+    );
+    try {
+      assert.equal(
+        liveWalDatabase
+          .prepare('SELECT body FROM restore_notes WHERE id=1')
+          .get().body,
+        'Synthetic backup fixture',
+      );
+      assert.equal(
+        liveWalDatabase.prepare('PRAGMA integrity_check').get().integrity_check,
+        'ok',
+      );
+    } finally {
+      liveWalDatabase.close();
     }
     const refuseOverwrite = spawnSync(
       process.execPath,
@@ -935,7 +1040,8 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       readOnly: true,
     });
     assert.equal(
-      restoredProbe.prepare('SELECT body FROM notes WHERE id=1').get().body,
+      restoredProbe.prepare('SELECT body FROM restore_notes WHERE id=1').get()
+        .body,
       'Synthetic backup fixture',
     );
     const emptyRestoreTarget = join(directory, 'empty-restore-target');
@@ -958,6 +1064,24 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     assert.notEqual(refuseSymlink.status, 0);
     assert.match(refuseSymlink.stderr, /must not be a symbolic link/);
     assert.deepEqual(readdirSync(emptyRestoreTarget), []);
+    if (process.platform !== 'win32') {
+      const untrustedParent = join(directory, 'untrusted-parent');
+      const unsafeRestoreDirectory = join(untrustedParent, 'restore-data');
+      mkdirSync(untrustedParent, { mode: 0o777 });
+      chmodSync(untrustedParent, 0o777);
+      const refuseUntrustedParent = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+          backupPath,
+          unsafeRestoreDirectory,
+        ],
+        { encoding: 'utf8' },
+      );
+      assert.notEqual(refuseUntrustedParent.status, 0);
+      assert.match(refuseUntrustedParent.stderr, /trusted parent/);
+      assert.equal(existsSync(unsafeRestoreDirectory), false);
+    }
     if (process.platform !== 'win32') {
       assert.equal(statSync(backupPath).mode & 0o777, 0o600);
       assert.equal(statSync(destinationDirectory).mode & 0o777, 0o700);
@@ -1027,6 +1151,35 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     assert.notEqual(invalidRestore.status, 0);
     assert.match(invalidRestore.stderr, /foreign-key violations/);
     assert.equal(existsSync(invalidRestoreDirectory), false);
+    const unrelatedPath = join(dataDirectory, 'unrelated.sqlite');
+    const unrelated = new DatabaseSync(unrelatedPath);
+    unrelated.exec(`
+      CREATE TABLE users(id INTEGER PRIMARY KEY);
+      CREATE TABLE sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER);
+      CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER);
+      CREATE TABLE studio_migrations(name TEXT PRIMARY KEY, applied TEXT NOT NULL);
+      INSERT INTO studio_migrations VALUES('017-session-expiry-index.sql', 'now');
+    `);
+    unrelated.close();
+    const unrelatedRestoreDirectory = join(
+      directory,
+      'unrelated-restored-data',
+    );
+    const unrelatedRestore = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        unrelatedPath,
+        unrelatedRestoreDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(unrelatedRestore.status, 0);
+    assert.match(
+      unrelatedRestore.stderr,
+      /contiguous, recognizable TitanByte migration history/,
+    );
+    assert.equal(existsSync(unrelatedRestoreDirectory), false);
     const rejectedDirectory = join(directory, 'rejected-backups');
     mkdirSync(rejectedDirectory, { mode: 0o700 });
     await assert.rejects(

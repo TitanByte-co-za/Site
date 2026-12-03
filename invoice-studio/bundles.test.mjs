@@ -17,7 +17,7 @@ function fixture(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(
-    'CREATE TABLE users(id INTEGER PRIMARY KEY); INSERT INTO users VALUES (1),(2); CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));',
+    'CREATE TABLE users(id INTEGER PRIMARY KEY); INSERT INTO users VALUES (1),(2); CREATE TABLE sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER); CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));',
   );
   migrate(db);
   return db;

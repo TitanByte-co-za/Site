@@ -18,8 +18,9 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_audit_log`: actor, action, entity and timestamp for staff changes.
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
 - User accounts gain nullable `disabled_at` and `disabled_by` suspension metadata in migration `013-account-suspension.sql`; suspending a staff account revokes active sessions.
+- Migration `017-session-expiry-index.sql` adds an index over the account-session expiry timestamp. The scheduled maintenance pass deletes expired sessions on startup and each scheduler tick; authentication already rejects them at the expiry boundary.
 
-Migrations added on this branch: `008-company-operations.sql` through `016-company-quote-discounts.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts; migration 014 adds expiring CRM project metadata; migration 015 adds reversible enquiry archive timestamps; migration 016 adds an optional fixed minor-unit discount to quote drafts. Tests create isolated temporary databases; no real customer details are used.
+Migrations added on this branch: `008-company-operations.sql` through `017-session-expiry-index.sql`. Migration 012 preserves existing outbox rows while adding delivery state and attempt tracking; migration 013 adds nullable suspension metadata to existing accounts; migration 014 adds expiring CRM project metadata; migration 015 adds reversible enquiry archive timestamps; migration 016 adds an optional fixed minor-unit discount to quote drafts; migration 017 indexes session expiry for periodic cleanup. Tests create isolated temporary databases; no real customer details are used.
 
 ## Retention and backups
 

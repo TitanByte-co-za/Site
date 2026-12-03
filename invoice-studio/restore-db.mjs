@@ -1,17 +1,15 @@
+import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
-  copyFileSync,
-  constants,
   existsSync,
-  lstatSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   realpathSync,
   unlinkSync,
 } from 'node:fs';
-import { randomBytes } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, backup } from 'node:sqlite';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +18,9 @@ const publicRoots = [
   resolve(projectRoot, 'public'),
   resolve(projectRoot, '../site'),
 ];
+const migrationNames = readdirSync(new URL('./migrations/', import.meta.url))
+  .filter((name) => name.endsWith('.sql'))
+  .sort();
 const isWithin = (parent, candidate) => {
   const path = relative(parent, candidate);
   return (
@@ -39,28 +40,39 @@ function resolveThroughExistingAncestor(candidate) {
   return resolve(realpathSync(existingPath), relative(existingPath, candidate));
 }
 
-function validateDatabase(path, label) {
-  const database = new DatabaseSync(path, { readOnly: true });
-  try {
-    if (
-      database.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok'
-    )
-      throw new Error(`${label} failed SQLite integrity_check.`);
-    if (database.prepare('PRAGMA foreign_key_check').all().length)
-      throw new Error(`${label} contains foreign-key violations.`);
-    const hasMigrations = database
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_migrations'",
-      )
-      .get();
-    if (!hasMigrations)
-      throw new Error(`${label} is missing the TitanByte migration history.`);
-  } finally {
-    database.close();
-  }
+function validateDatabase(database, label) {
+  if (
+    database.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok'
+  )
+    throw new Error(`${label} failed SQLite integrity_check.`);
+  if (database.prepare('PRAGMA foreign_key_check').all().length)
+    throw new Error(`${label} contains foreign-key violations.`);
+
+  const tables = new Set(
+    database
+      .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+      .all()
+      .map((row) => row.name),
+  );
+  for (const table of ['users', 'sessions', 'credits', 'studio_migrations'])
+    if (!tables.has(table))
+      throw new Error(`${label} is missing required table ${table}.`);
+
+  const migrations = database
+    .prepare('SELECT name FROM studio_migrations')
+    .all()
+    .map((row) => row.name);
+  const orderedMigrations = [...migrations].sort();
+  if (
+    !migrations.length ||
+    orderedMigrations.some((name, index) => name !== migrationNames[index])
+  )
+    throw new Error(
+      `${label} has no contiguous, recognizable TitanByte migration history.`,
+    );
 }
 
-export function restoreDatabaseBackup(backupPath, dataDirectory) {
+export async function restoreDatabaseBackup(backupPath, dataDirectory) {
   const source = resolve(backupPath);
   const requestedDestination = resolve(dataDirectory);
   if (
@@ -80,73 +92,106 @@ export function restoreDatabaseBackup(backupPath, dataDirectory) {
   if (publicRootsReal.some((root) => isWithin(root, destination)))
     throw new Error('The restore directory must be outside public web roots.');
 
-  const sourceRealPath = realpathSync(source);
-  validateDatabase(sourceRealPath, 'The SQLite backup');
-
-  if (existsSync(destination)) {
-    const stats = lstatSync(destination);
-    if (stats.isSymbolicLink() || !stats.isDirectory())
-      throw new Error('The restore destination must be a real directory.');
-    if (readdirSync(destination).length)
-      throw new Error(
-        'The restore destination must be empty; existing data was not changed.',
-      );
-  } else {
-    mkdirSync(destination, { recursive: true, mode: 0o700 });
-  }
-
-  const destinationRealPath = realpathSync(destination);
-  if (publicRootsReal.some((root) => isWithin(root, destinationRealPath)))
-    throw new Error('The restore directory must be outside public web roots.');
-  const stats = lstatSync(destinationRealPath);
-  if (!stats.isDirectory() || readdirSync(destinationRealPath).length)
-    throw new Error(
-      'The restore destination must be an empty real directory; existing data was not changed.',
-    );
-  if (process.platform !== 'win32' && (stats.mode & 0o077) !== 0)
-    throw new Error(
-      'The restore directory must not grant group or other access.',
-    );
-
-  const suffix = randomBytes(8).toString('hex');
-  const temporaryPath = join(
-    destinationRealPath,
-    `.studio.sqlite.${suffix}.partial`,
-  );
-  const databasePath = join(destinationRealPath, 'studio.sqlite');
-  if (existsSync(temporaryPath) || existsSync(databasePath))
-    throw new Error(
-      'The restore destination changed; existing data was not changed.',
-    );
-
+  const sourceDatabase = new DatabaseSync(realpathSync(source), {
+    readOnly: true,
+  });
   try {
-    copyFileSync(sourceRealPath, temporaryPath, constants.COPYFILE_EXCL);
-    validateDatabase(temporaryPath, 'The restored database');
-    if (process.platform !== 'win32') chmodSync(temporaryPath, 0o600);
-    linkSync(temporaryPath, databasePath);
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // The completed database is published; the extra link is private.
+    validateDatabase(sourceDatabase, 'The SQLite backup');
+
+    if (existsSync(destination)) {
+      const stats = lstatSync(destination);
+      if (stats.isSymbolicLink() || !stats.isDirectory())
+        throw new Error('The restore destination must be a real directory.');
+      if (readdirSync(destination).length)
+        throw new Error(
+          'The restore destination must be empty; existing data was not changed.',
+        );
+    } else {
+      mkdirSync(destination, { recursive: true, mode: 0o700 });
     }
-    return databasePath;
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch {
-      // The temporary file may not have been created.
+
+    const destinationRealPath = realpathSync(destination);
+    if (publicRootsReal.some((root) => isWithin(root, destinationRealPath)))
+      throw new Error(
+        'The restore directory must be outside public web roots.',
+      );
+    const stats = lstatSync(destinationRealPath);
+    if (!stats.isDirectory() || readdirSync(destinationRealPath).length)
+      throw new Error(
+        'The restore destination must be an empty real directory; existing data was not changed.',
+      );
+    if (process.platform !== 'win32' && (stats.mode & 0o077) !== 0)
+      throw new Error(
+        'The restore directory must not grant group or other access.',
+      );
+    if (process.platform !== 'win32') {
+      const parentStats = lstatSync(dirname(destinationRealPath));
+      if ((parentStats.mode & 0o022) !== 0 && (parentStats.mode & 0o1000) === 0)
+        throw new Error(
+          'The restore directory must have a trusted parent or a sticky-bit parent.',
+        );
     }
-    throw error;
+
+    const suffix = randomBytes(8).toString('hex');
+    const temporaryPath = join(
+      destinationRealPath,
+      `.studio.sqlite.${suffix}.partial`,
+    );
+    const databasePath = join(destinationRealPath, 'studio.sqlite');
+    if (existsSync(temporaryPath) || existsSync(databasePath))
+      throw new Error(
+        'The restore destination changed; existing data was not changed.',
+      );
+
+    try {
+      await backup(sourceDatabase, temporaryPath);
+      const restoredDatabase = new DatabaseSync(temporaryPath, {
+        readOnly: true,
+      });
+      try {
+        validateDatabase(restoredDatabase, 'The restored database');
+      } finally {
+        restoredDatabase.close();
+      }
+      if (process.platform !== 'win32') chmodSync(temporaryPath, 0o600);
+      const currentDestinationStats = lstatSync(destinationRealPath);
+      if (
+        currentDestinationStats.isSymbolicLink() ||
+        !currentDestinationStats.isDirectory() ||
+        (process.platform !== 'win32' &&
+          (currentDestinationStats.dev !== stats.dev ||
+            currentDestinationStats.ino !== stats.ino))
+      )
+        throw new Error(
+          'The restore directory changed during restoration; existing data was not changed.',
+        );
+      linkSync(temporaryPath, databasePath);
+      try {
+        unlinkSync(temporaryPath);
+      } catch {
+        // The completed database is published; the extra link is private.
+      }
+      return databasePath;
+    } catch (error) {
+      try {
+        unlinkSync(temporaryPath);
+      } catch {
+        // The temporary file may not have been created.
+      }
+      throw error;
+    }
+  } finally {
+    sourceDatabase.close();
   }
 }
 
-function main() {
+async function main() {
   const [backupPath, dataDirectory, ...extraArguments] = process.argv.slice(2);
   if (!backupPath || !dataDirectory || extraArguments.length)
     throw new Error(
       'Usage: npm run restore:db -- <verified-backup.sqlite> <empty-data-directory>',
     );
-  const restoredPath = restoreDatabaseBackup(backupPath, dataDirectory);
+  const restoredPath = await restoreDatabaseBackup(backupPath, dataDirectory);
   console.log('Verified SQLite backup restored to an empty data directory.');
   console.log(`Database: ${restoredPath}`);
 }
@@ -155,10 +200,8 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
-  }
+  });
 }
