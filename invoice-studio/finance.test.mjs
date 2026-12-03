@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { backup, DatabaseSync } from 'node:sqlite';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,8 +12,16 @@ import {
   statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
-import { spawn } from 'node:child_process';
+import {
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { scryptSync } from 'node:crypto';
 import { once } from 'node:events';
@@ -40,6 +49,7 @@ import {
   deliverCompanyOutbox,
 } from './company-mail.mjs';
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
+import { createDatabaseBackup } from './backup-db.mjs';
 
 test('internal quote PDF template escapes content and clearly labels an unapproved draft', () => {
   const html = renderCompanyQuoteDraftHtml({
@@ -766,6 +776,110 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
   assert.equal(queue.status, 200);
   assert.equal(queue.data.enquiries[0].reference, enquiry.data.reference);
   t.after(() => rmSync(directory, { recursive: true, force: true }));
+});
+
+test('backup CLI verifies WAL snapshots and requires a private destination outside DATA_DIR', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'tb-backup-command-'));
+  const dataDirectory = join(directory, 'data');
+  const destinationDirectory = join(directory, 'private-backups');
+  mkdirSync(dataDirectory, { mode: 0o700 });
+  mkdirSync(destinationDirectory, { mode: 0o700 });
+  const sourcePath = join(dataDirectory, 'studio.sqlite');
+  const source = new DatabaseSync(sourcePath);
+  let restored;
+
+  try {
+    source.exec(`
+      PRAGMA journal_mode=WAL;
+      PRAGMA foreign_keys=ON;
+      CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+      CREATE TABLE notes(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), body TEXT NOT NULL);
+      INSERT INTO customers VALUES(1, 'Synthetic customer');
+      INSERT INTO notes VALUES(1, 1, 'Synthetic backup fixture');
+    `);
+
+    const backupPath = await createDatabaseBackup(
+      sourcePath,
+      destinationDirectory,
+      new Date('2026-12-03T00:00:00.000Z'),
+    );
+    assert.equal(existsSync(backupPath), true);
+    assert.equal(source.prepare('SELECT COUNT(*) AS n FROM notes').get().n, 1);
+    restored = new DatabaseSync(backupPath, { readOnly: true });
+    assert.equal(
+      restored.prepare('PRAGMA integrity_check').get().integrity_check,
+      'ok',
+    );
+    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
+    assert.equal(
+      restored.prepare('SELECT body FROM notes WHERE id=1').get().body,
+      'Synthetic backup fixture',
+    );
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(backupPath).mode & 0o777, 0o600);
+      assert.equal(statSync(destinationDirectory).mode & 0o777, 0o700);
+    }
+
+    const cliDirectory = join(directory, 'cli-backups');
+    mkdirSync(cliDirectory, { mode: 0o700 });
+    const cli = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./backup-db.mjs', import.meta.url)),
+        cliDirectory,
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, DATA_DIR: dataDirectory },
+      },
+    );
+    assert.equal(cli.status, 0, cli.stderr);
+    assert.match(cli.stdout, /Verified SQLite backup created/);
+    const cliBackups = readdirSync(cliDirectory).filter((name) =>
+      name.endsWith('.sqlite'),
+    );
+    assert.equal(cliBackups.length, 1);
+    const cliCopy = new DatabaseSync(join(cliDirectory, cliBackups[0]), {
+      readOnly: true,
+    });
+    try {
+      assert.equal(
+        cliCopy.prepare('PRAGMA integrity_check').get().integrity_check,
+        'ok',
+      );
+      assert.deepEqual(cliCopy.prepare('PRAGMA foreign_key_check').all(), []);
+    } finally {
+      cliCopy.close();
+    }
+
+    await assert.rejects(
+      createDatabaseBackup(sourcePath, join(dataDirectory, 'backups')),
+      /outside DATA_DIR/,
+    );
+    if (process.platform !== 'win32') {
+      const exposedDirectory = join(directory, 'exposed-backups');
+      mkdirSync(exposedDirectory);
+      chmodSync(exposedDirectory, 0o755);
+      await assert.rejects(
+        createDatabaseBackup(sourcePath, exposedDirectory),
+        /must not grant group or other access/,
+      );
+    }
+  } finally {
+    restored?.close();
+    source.close();
+    const temporaryRoot = resolve(tmpdir());
+    const temporaryPath = resolve(directory);
+    const relativeTemporaryPath = relative(temporaryRoot, temporaryPath);
+    assert.ok(
+      relativeTemporaryPath &&
+        !isAbsolute(relativeTemporaryPath) &&
+        relativeTemporaryPath !== '..' &&
+        !relativeTemporaryPath.startsWith(`..${sep}`),
+      'backup fixture cleanup must remain under the system temp directory',
+    );
+    rmSync(temporaryPath, { recursive: true, force: true });
+  }
 });
 
 test('browser: contact enquiry controls remain keyboard reachable through optional details', async (t) => {

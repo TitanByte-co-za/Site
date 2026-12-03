@@ -17,6 +17,14 @@ sqlite3 "$DATA_DIR/studio.sqlite" ".backup '/private-backups/titanbyte-YYYY-MM-D
 sqlite3 /private-backups/titanbyte-YYYY-MM-DD.sqlite "PRAGMA integrity_check; PRAGMA foreign_key_check;"
 ```
 
+The repository also provides a Node.js online-backup command. Set `DATA_DIR` to the intended database location and provide a private destination directory explicitly:
+
+```sh
+DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
+```
+
+It refuses destinations inside `DATA_DIR`, requires owner-only POSIX directory permissions, creates a uniquely named snapshot, checks integrity and foreign keys before publishing the file, and sets the completed file to mode `0600` on POSIX. The command does not encrypt or upload backups, apply a retention policy, or replace the recovery test. On Windows, restrict the destination with filesystem ACLs.
+
 Require `integrity_check` to return `ok` and `foreign_key_check` to return no rows. Encrypt the backup before it leaves its protected host, restrict access to named operators, record its source revision and creation time in a separate protected inventory, and verify that the backup can be read after transfer. Do not put backup credentials or customer information in shell history or logs.
 
 Backups need their own expiry and deletion policy. The application's hourly retention purge does not delete records from older backups. Do not retain backups indefinitely or claim a privacy deletion is complete while recoverable copies remain outside the approved retention process.
@@ -32,6 +40,6 @@ Backups need their own expiry and deletion policy. The application's hourly rete
 
 ## Current verification and limitations
 
-A local synthetic drill uses Node 24 SQLite online backup against the live WAL database, opens the copy, checks `integrity_check`, `foreign_key_check`, all 15 migration records, and synthetic account/enquiry rows, then starts a fresh application process from the restored data directory. The test verifies password login, a preserved session, sales-role access to the restored staff queue, and retrieval of the synthetic enquiry. It does not use production data or validate financial-document retrieval, deployment permissions, backup encryption, off-host retention, recovery timing, or an approved RPO/RTO. No production database or production backup archive has been verified. The current in-process scheduler and rate limits assume one application process; do not add replicas against the SQLite file without an approved architecture change.
+A local synthetic drill uses Node 24 SQLite online backup against the live WAL database, opens the copy, checks `integrity_check`, `foreign_key_check`, all 15 migration records, and synthetic account/enquiry rows, then starts a fresh application process from the restored data directory. A separate test exercises the operator backup command against a synthetic WAL database, checks the published file, and verifies that insecure destinations are rejected. The restore test verifies password login, a preserved session, sales-role access to the restored staff queue, and retrieval of the synthetic enquiry. Neither test uses production data or validates financial-document retrieval, deployment permissions, backup encryption, off-host retention, recovery timing, or an approved RPO/RTO. No production database or production backup archive has been verified. The current in-process scheduler and rate limits assume one application process; do not add replicas against the SQLite file without an approved architecture change.
 
 See [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) for the existing detailed SQLite backup and restore notes, [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) for migrations and retention, and [BLOCKERS.md](BLOCKERS.md) for the outstanding policy and hosting decisions.

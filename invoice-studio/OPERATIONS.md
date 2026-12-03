@@ -4,15 +4,15 @@
 
 Use Node.js 24 or newer. From the Invoice Studio directory, run `npm ci --ignore-scripts` and `npm start`. Open `http://127.0.0.1:8080/tools/`. The original `START_TITANBYTE.bat` launcher also serves the main site and Studio. On Windows the server uses installed Google Chrome when available. For other environments run `npx playwright install chromium` or set `CHROMIUM_PATH`. Automated verification uses an isolated SQLite database and Playwright.
 
-| Setting | Behaviour |
-|---|---|
-| `HOST` / `PORT` | HTTP listener. Defaults to `127.0.0.1:8080`. |
-| `DATA_DIR` | Private writable directory for the SQLite database and WAL files. Defaults to `invoice-studio/data`. On Linux, use a dedicated app-owned directory with mode `0700` (and database files `0600`); on Windows, use an ACL limited to the service account and designated operators. |
-| `NODE_ENV=production` | Enables secure session cookies and the HTTPS origin check. |
-| `CHROMIUM_PATH` / `PLAYWRIGHT_BROWSERS_PATH` | Use an installed executable or set the Playwright browser directory. |
-| `STUDIO_JOB_INTERVAL_MS` | Run due work every 60,000 milliseconds by default. Use 0 to disable background processing in a test or web-only process. Minimum enabled interval is 1,000 milliseconds. |
-| `STUDIO_PUBLIC_URL` | Public HTTPS origin for secure invoice links. |
-| `STUDIO_MAIL_URL` / `STUDIO_MAIL_TOKEN` / `STUDIO_MAIL_FROM` | HTTPS delivery adapter endpoint, bearer secret and authorised sender. All three are required with the public origin. |
+| Setting                                                      | Behaviour                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST` / `PORT`                                              | HTTP listener. Defaults to `127.0.0.1:8080`.                                                                                                                                                                                                                                     |
+| `DATA_DIR`                                                   | Private writable directory for the SQLite database and WAL files. Defaults to `invoice-studio/data`. On Linux, use a dedicated app-owned directory with mode `0700` (and database files `0600`); on Windows, use an ACL limited to the service account and designated operators. |
+| `NODE_ENV=production`                                        | Enables secure session cookies and the HTTPS origin check.                                                                                                                                                                                                                       |
+| `CHROMIUM_PATH` / `PLAYWRIGHT_BROWSERS_PATH`                 | Use an installed executable or set the Playwright browser directory.                                                                                                                                                                                                             |
+| `STUDIO_JOB_INTERVAL_MS`                                     | Run due work every 60,000 milliseconds by default. Use 0 to disable background processing in a test or web-only process. Minimum enabled interval is 1,000 milliseconds.                                                                                                         |
+| `STUDIO_PUBLIC_URL`                                          | Public HTTPS origin for secure invoice links.                                                                                                                                                                                                                                    |
+| `STUDIO_MAIL_URL` / `STUDIO_MAIL_TOKEN` / `STUDIO_MAIL_FROM` | HTTPS delivery adapter endpoint, bearer secret and authorised sender. All three are required with the public origin.                                                                                                                                                             |
 
 Each account receives exactly one daily credit. The previous configurable `DAILY_CREDITS` value has been replaced by the shared subscription plan matrix.
 
@@ -40,7 +40,13 @@ The email adapter must accept a JSON POST with `from`, `to`, `subject`, `text`, 
 
 ## Back up and recover
 
-Before deployment, create an encrypted, access-restricted backup of the SQLite database. Use SQLite’s online backup, or stop the service and make a consistent backup of the volume. Copying only `studio.sqlite` while the service is running can miss changes in the WAL. The SQL below illustrates the online backup and validation using the SQLite CLI. Name the backup file in an access-controlled directory.
+Before deployment, create an encrypted, access-restricted backup of the SQLite database. Use the repository's Node.js online-backup command with an explicit private destination, or stop the service and make a consistent backup of the volume. Copying only `studio.sqlite` while the service is running can miss changes in the WAL. The SQL below illustrates the online backup and validation using the SQLite CLI. Name the backup file in an access-controlled directory.
+
+```sh
+DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
+```
+
+The command verifies SQLite integrity and foreign keys before publishing the uniquely named file. It refuses a destination inside `DATA_DIR` and requires owner-only permissions on POSIX. It does not encrypt, upload or expire backups; encrypt and transfer the file only under an approved storage and retention process. On Windows, restrict the destination with filesystem ACLs.
 
 ```text
 sqlite3 /data/studio.sqlite ".backup '/private-backups/studio-YYYY-MM-DD.sqlite'"
@@ -59,28 +65,27 @@ South African VAT uses integer cents, recorded line treatment and the saved VAT 
 
 ## Infrastructure costs
 
-| Cost driver | How to estimate it |
-|---|---|
-| PDF generation | Measure average CPU and memory per document against successful exports. The service reuses Chromium, permits three simultaneous renders and streams results without saving PDFs. |
+| Cost driver          | How to estimate it                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PDF generation       | Measure average CPU and memory per document against successful exports. The service reuses Chromium, permits three simultaneous renders and streams results without saving PDFs.                       |
 | Database and storage | Measure mean document and snapshot size, account growth, WAL size and encrypted backup retention. Version and document limits bound growth. Large image-rich workspaces should be measured separately. |
-| Email delivery | Apply the provider’s cost per send to actual accepted daily jobs. Delivery limits and recipient opt-out reduce volume. |
-| Scheduled processing | Measure CPU and database time per batch on the always-on service. Recurring and reminder work is bounded per tick. |
-| Payment processing | No gateway is configured. Model the selected provider’s fixed and percentage fees per completed purchase, and compare them with monthly and annual revenue separately. |
+| Email delivery       | Apply the provider’s cost per send to actual accepted daily jobs. Delivery limits and recipient opt-out reduce volume.                                                                                 |
+| Scheduled processing | Measure CPU and database time per batch on the always-on service. Recurring and reminder work is bounded per tick.                                                                                     |
+| Payment processing   | No gateway is configured. Model the selected provider’s fixed and percentage fees per completed purchase, and compare them with monthly and annual revenue separately.                                 |
 
 ## Implementation and verification map
 
-| Area | Source and status |
-|---|---|
-| Account continuity and migrations | `server.mjs`, `migrate.mjs`, `migrations/` add the workspace without dropping existing users, profiles or credits. |
-| Subscription and credits | `plans.mjs`, `billing-admin.mjs` and `server.mjs` implement plan checks, cycle resets, export history and manual entitlement activation. Live checkout is external work. |
-| Workspace and editor | `workspace.mjs`, `records.mjs`, `public/workspace*`, `public/editor-library.mjs`, `public/studio.mjs` and `public/index.html` implement paid business profiles, customers, catalogue, versioned invoices and quotes, payments and application navigation. |
-| Localisation and reports | `reports.mjs`, `public/decimal.mjs` and `public/document.mjs` implement ZAR invoice calculations, receivables analytics, VAT, statements, credit-note PDFs and CSV/XLSX. |
-| Automation | `automation.mjs` implements durable schedules, execution history, delivery adapter, reminders and expiring invoice access links. Live delivery requires the HTTPS adapter and sender configuration. |
-| Marketing | `site/pricing/index.html`, `site/tools/index.html`, `site/assets/studio-plans.mjs`, `site/assets/style.css` and `site/assets/account.mjs` link subscription pricing and Tools to the Studio. Project pricing remains in the public pricing page. |
-| Deployment and checks | `Dockerfile`, `package.json`, `package-lock.json`, `finance.test.mjs` and `document.test.mjs` cover delivery setup, report calculations, browser navigation, integration and compatibility. See the test output from `npm test` for current results. |
+| Area                              | Source and status                                                                                                                                                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account continuity and migrations | `server.mjs`, `migrate.mjs`, `migrations/` add the workspace without dropping existing users, profiles or credits.                                                                                                                                        |
+| Subscription and credits          | `plans.mjs`, `billing-admin.mjs` and `server.mjs` implement plan checks, cycle resets, export history and manual entitlement activation. Live checkout is external work.                                                                                  |
+| Workspace and editor              | `workspace.mjs`, `records.mjs`, `public/workspace*`, `public/editor-library.mjs`, `public/studio.mjs` and `public/index.html` implement paid business profiles, customers, catalogue, versioned invoices and quotes, payments and application navigation. |
+| Localisation and reports          | `reports.mjs`, `public/decimal.mjs` and `public/document.mjs` implement ZAR invoice calculations, receivables analytics, VAT, statements, credit-note PDFs and CSV/XLSX.                                                                                  |
+| Automation                        | `automation.mjs` implements durable schedules, execution history, delivery adapter, reminders and expiring invoice access links. Live delivery requires the HTTPS adapter and sender configuration.                                                       |
+| Marketing                         | `site/pricing/index.html`, `site/tools/index.html`, `site/assets/studio-plans.mjs`, `site/assets/style.css` and `site/assets/account.mjs` link subscription pricing and Tools to the Studio. Project pricing remains in the public pricing page.          |
+| Deployment and checks             | `Dockerfile`, `package.json`, `package-lock.json`, `finance.test.mjs` and `document.test.mjs` cover delivery setup, report calculations, browser navigation, integration and compatibility. See the test output from `npm test` for current results.      |
 
 Live payment, live email delivery, production hosting capacity, legal review and formal privacy request response handling depend on the operator configuration.
-
 
 ## Verification on 30 November 2026
 
@@ -94,12 +99,12 @@ Live payment, live email delivery, production hosting capacity, legal review and
 
 Invoice Studio and Email Signature Studio official exports share the tier’s daily and monthly credit balances. Free and Starter retain the watermark. Pro and Elite remove it from both products. Browser-local signature exports do not spend a credit. The optional Signature export pack is consumed after shared credits and can only be spent on official signatures.
 
-| Tier | Meet add-on per month | Daily hosting with add-on | Signature pack per month | Extra official signatures monthly |
-| --- | --- | --- | --- | --- |
-| Elite | R16 | 6 hours | R12 | 100 |
-| Pro | R12 | 4 hours | R10 | 50 |
-| Starter | R9 | 2 hours | R7 | 25 |
-| Free | R6 | 1 hour | R5 | 10 |
+| Tier    | Meet add-on per month | Daily hosting with add-on | Signature pack per month | Extra official signatures monthly |
+| ------- | --------------------- | ------------------------- | ------------------------ | --------------------------------- |
+| Elite   | R16                   | 6 hours                   | R12                      | 100                               |
+| Pro     | R12                   | 4 hours                   | R10                      | 50                                |
+| Starter | R9                    | 2 hours                   | R7                       | 25                                |
+| Free    | R6                    | 1 hour                    | R5                       | 10                                |
 
 Each base tier includes 30 minutes of Meet hosting per South African calendar day. A Meet add-on raises that daily limit. Hosted time counts while a room is running and is shared across the host’s rooms. End a meeting to stop its usage. Joining another host’s meeting uses that host’s allowance.
 

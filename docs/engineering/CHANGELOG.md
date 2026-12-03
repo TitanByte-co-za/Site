@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+
 - Record automated mobile keyboard checks for the skip link, navigation toggle and primary contact controls; verify keyboard access to optional contact details, and record that screen-reader certification remains outstanding.
 - Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Add a Playwright regression check for the account and contact name controls to keep their text type and autocomplete metadata aligned.
@@ -19,6 +20,7 @@
 - Check the Docker build-context exclusion contract in CI, including secret patterns and prevention of an overriding ignore file.
 - Exclude the local `work/` scratch directory from Docker build context and guard the rule in CI.
 - Apply a restrictive same-origin CSP to public static pages, hash-authorize their checked-in inline scripts, and test all public routes for browser policy violations.
+- Add an explicit-destination SQLite online-backup CLI with integrity, foreign-key and private-path checks, and cover it with a synthetic WAL test.
 - Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
@@ -58,4 +60,5 @@
 - Record current architecture, security baseline, test evidence, blockers and phased implementation roadmap under `docs/engineering/`.
 
 ### Not included
+
 - Customer-facing CRM workflows, approved/customer-deliverable quotations, production SMTP activation, DNS/email changes or production deployment; management requirements remain open.

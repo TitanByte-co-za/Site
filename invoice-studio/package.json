@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
+    "backup:db": "node backup-db.mjs",
     "admin:role": "node assign-company-role.mjs",
     "check": "node check-syntax.mjs",
     "check:docker-context": "node check-docker-context.mjs",
