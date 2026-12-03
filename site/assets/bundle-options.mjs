@@ -69,7 +69,7 @@ export function prefillBundleEnquiry(form,query){
   const service=form.elements.namedItem('Service');
   const requirements=form.elements.namedItem('Requirements');
   if(!service||!requirements||requirements.value) return;
-  service.value='TitanByte Studio subscription';
+  service.value='studio-subscription';
   const names={none:'No add-ons',meet:'TitanByte Meet',signature:'Signature export pack',both:'TitanByte Meet and the Signature export pack'};
   requirements.value='I’m enquiring about the '+title(tier)+' Studio plan. Add-ons selected: '+names[addons]+'.';
   requirements.closest('details')?.setAttribute('open','');

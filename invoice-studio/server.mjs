@@ -12,6 +12,7 @@ import { installMeet } from './meet/routes.mjs';
 import { installWorkspace } from './workspace.mjs';
 import { installProfiles } from './profile.mjs';
 import { installRevenue } from './revenue/routes.mjs';
+import { installEnquiries } from './enquiries.mjs';
 import { installLegal, registrationLegal, recordAcceptance } from './legal.mjs';
 import { renderDocument, watermark, normalize, esc } from './public/document.mjs';
 
@@ -66,6 +67,7 @@ app.use(express.json({limit:'12mb',verify(req,_res,buffer){
   if(req.path==='/api/revenue/webhook') req.revenueRaw=Buffer.from(buffer);
 }}));
 installRevenue(app,db,account,express);
+installEnquiries(app);
 installProfiles(app,db,account,uid=>meet.refreshCharacter(uid));
 installLegal(app,db,account);
 app.use(studioPath,(req,res,next)=>{

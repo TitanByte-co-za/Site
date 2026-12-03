@@ -15,8 +15,9 @@
 <meta name="theme-color" content="#164DFF">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script>try { document.documentElement.dataset.theme = localStorage.getItem('titanbyte-theme') === 'dark' ? 'dark' : 'light'; } catch {}</script><link rel="stylesheet" href="/assets/style.css?v=tools-preview-6">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Contact TitanByte | Request a Development Quote", "description": "Discuss website development, custom software, automation or SaaS development requirements with TitanByte.", "url": "https://titanbyte.co.za/contact/", "isPartOf": {"@type": "WebSite", "name": "TitanByte", "url": "https://titanbyte.co.za"}}</script>
-<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') document.documentElement.classList.add('has-site-entry');</script><script src="/assets/app.js?v=tools-preview-6" defer></script>
-<script type="module" src="/assets/quick-enquiry.mjs"></script>
+<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') document.documentElement.classList.add('has-site-entry');</script><script src="/assets/app.js?v=enquiry-5" defer></script>
+<script type="module" src="/assets/quick-enquiry.mjs?v=enquiry-4"></script>
+<link rel="stylesheet" href="/assets/enquiry.css?v=glass-previews-1">
 </head>
 <body><div class="site-entry" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <a href="#main" class="skip">Skip to content</a>
@@ -26,77 +27,79 @@
 <nav id="navigation" class="navlinks" aria-label="Main navigation"><a href="/">Home</a><a href="/products/">Products</a><a href="/solutions/">Solutions</a><a href="/services/">Services</a><a href="/tools/">Tools</a><a href="/work/">Our Work</a><a href="/pricing/">Pricing</a><a href="/about/">About Us</a><a href="/contact/" aria-current="page">Contact Us</a></nav>
 <a href="/contact/#quotation" class="btn">Get a quote</a>
 </div></header>
-<main id="main" class="wrap"><div class="breadcrumb"><a href="/">Home</a> / Contact TitanByte</div><section class="pagehero reveal"><div class="eyebrow">Contact</div><h1>Start with the right conversation.</h1><p>Describe what your business needs, what currently exists and what you want to achieve.</p><a class="btn " href="#quotation">Start a plan <span aria-hidden="true">↗</span></a></section><section class="section feature" id="quick-enquiry"><div><h2>Send a project enquiry</h2>
-<p>Tell us what you want to change and which systems or users it affects.</p>
-<p id="quick-enquiry-fallback"><a href="#quotation">Open the project enquiry form</a></p>
-<form id="quick-enquiry-form" hidden>
-  <p>Sandbox preview. Use a synthetic @example.test address.</p>
-  <label>Email <input name="email" type="email" autocomplete="off" required></label>
-  <label>Project requirement <textarea name="requirement" minlength="10" maxlength="1500" required></textarea></label>
-    <label><input id="sandbox-measurement" type="checkbox"> Allow aggregate measurement in this sandbox browser session</label>
-    <button class="btn" type="submit">Submit test enquiry</button>
-  <p role="status"></p>
-</form></div></section><section class="section plan-section" id="quotation" aria-labelledby="plan-title">
-  <div class="plan-panel">
-    <h2 id="plan-title">Start a plan.</h2>
-    <form id="enquiry-form" class="plan-form" data-email="sha-lai@titanbyte.co.za">
-      <p class="plan-sentence">
-        My name is <input class="plan-inline plan-name" name="Name" aria-label="Your name" placeholder="your name" autocomplete="name" maxlength="100" required>
-        and I’d like to talk about
-        <select class="plan-inline plan-service" name="Service" aria-label="Choose a service" required>
-          <option value="" disabled selected>choose a service</option>
-          <option>Web Development</option>
-          <option>Software Development</option>
-          <option>SaaS Development</option>
-          <option>App Development</option>
-          <option>AI &amp; Automation</option>
-          <option>Hosting &amp; Maintenance</option>
-          <option>SEO &amp; Analytics</option>
-          <option>TitanByte Studio subscription</option>
-          <option>Other</option>
-        </select>
-        to
-        <select class="plan-inline plan-goal" name="Goal" aria-label="Choose a project goal" required>
-          <option value="" disabled selected>choose a goal</option>
-          <option value="Build something new">build something new</option>
-          <option value="Improve an existing system">improve what I have</option>
-          <option value="Connect existing systems">connect my systems</option>
-          <option value="Get help defining the project">figure out what I need</option>
-        </select>.
-        Reach me at
-        <input class="plan-inline plan-email" type="email" name="Email" aria-label="Email address" aria-describedby="plan-contact-help" placeholder="email address" autocomplete="email" maxlength="254" required>
-        or
-        <input class="plan-inline plan-phone" type="tel" name="Phone" aria-label="Phone number" aria-describedby="plan-contact-help" placeholder="phone number" autocomplete="tel" maxlength="32">.
-      </p>
-      <p id="plan-contact-help" class="plan-help">Enter an email address or phone number.</p>
-
-      <details class="plan-details">
-        <summary>Add project details <span>(optional)</span></summary>
-        <div class="plan-details-fields">
-          <label>Business name <input name="Business" autocomplete="organization" maxlength="150"></label>
-          <label>Estimated budget
-            <select name="Budget">
-              <option value="">Not yet determined</option>
-              <option>Below R10,000</option>
-              <option>R10,000–R25,000</option>
-              <option>R25,000–R50,000</option>
-              <option>R50,000–R100,000</option>
-              <option>Above R100,000</option>
-            </select>
-          </label>
-          <label class="plan-requirements">What would you like to achieve?
-            <textarea name="Requirements" rows="3" placeholder="Tell us about your project requirements or timeline."></textarea>
-          </label>
-        </div>
-      </details>
-
-      <div class="plan-submit">
-        <button class="btn" type="submit" disabled>Prepare enquiry <span aria-hidden="true">↗</span></button>
-        <p>Opens your email app with your enquiry ready to send.</p>
+<main id="main" class="wrap"><div class="breadcrumb"><a href="/">Home</a> / Contact TitanByte</div><section class="pagehero reveal"><div class="eyebrow">Contact</div><h1>Start with the right conversation.</h1><p>Describe what your business needs, what currently exists and what you want to achieve.</p><a class="btn " href="#quotation">Start a plan <span aria-hidden="true">↗</span></a></section><section class="section plan-section" id="quotation" aria-labelledby="plan-title">
+  <div class="plan-panel intake-panel" id="quick-enquiry">
+    <h2 id="plan-title">Start a plan</h2>
+    <p id="intake-initial">You can also send a project brief directly to <a href="mailto:enquiries@titanbyte.co.za?subject=TitanByte%20project%20enquiry">enquiries@titanbyte.co.za</a>.</p>
+    <form id="enquiry-form" class="plan-form intake-form" hidden novalidate>
+      <ol class="intake-progress" aria-label="Enquiry progress">
+        <li><button type="button" data-jump="0" aria-current="step">Service</button></li>
+        <li><button type="button" data-jump="1" disabled>Goal</button></li>
+        <li><button type="button" data-jump="2" disabled>Budget</button></li>
+        <li><button type="button" data-jump="3" disabled>Contact</button></li>
+      </ol>
+      <fieldset data-step="0">
+        <legend tabindex="-1">Choose a service</legend>
+        <div class="intake-options">
+          <label class="intake-card"><input type="radio" name="Service" value="web-design"><img src="/assets/enquiry-previews/web.webp" width="560" height="242" alt="" decoding="async"><strong>Web development</strong><span>A website that works on any screen.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="custom-software-development"><img src="/assets/enquiry-previews/software.webp" width="560" height="242" alt="" decoding="async"><strong>Custom software</strong><span>A system built around your processes.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="saas-development"><img src="/assets/enquiry-previews/saas.webp" width="560" height="242" alt="" decoding="async"><strong>SaaS development</strong><span>Launch or extend a software product.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="application-development"><img src="/assets/enquiry-previews/apps.webp" width="560" height="242" alt="" decoding="async"><strong>App development</strong><span>Put the right tools in people’s hands.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="business-process-automation"><img src="/assets/enquiry-previews/automation.webp" width="560" height="242" alt="" decoding="async"><strong>AI and automation</strong><span>Connect systems and remove repeated work.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="website-hosting-and-maintenance"><img src="/assets/enquiry-previews/hosting.webp" width="560" height="242" alt="" decoding="async"><strong>Hosting and maintenance</strong><span>Operate and support your website.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="technical-seo-and-analytics"><img src="/assets/enquiry-previews/analytics.webp" width="560" height="242" alt="" decoding="async"><strong>SEO and analytics</strong><span>Improve discovery and measure results.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="studio-subscription"><img src="/assets/enquiry-previews/projects.webp" width="560" height="242" alt="" decoding="async"><strong>TitanByte Studio</strong><span>Enquire about a Studio plan or bundle.</span></label>
+          <label class="intake-card"><input type="radio" name="Service" value="other"><img src="/assets/enquiry-previews/solutions.webp" width="560" height="242" alt="" decoding="async"><strong>Something else</strong><span>Describe what you need in your own words.</span></label></div>
+      </fieldset>
+      <fieldset data-step="1" hidden>
+        <legend tabindex="-1">Choose a goal</legend>
+        <div class="intake-options">
+          <label class="intake-card"><input type="radio" name="Goal" value="build"><strong>Build something new</strong><span>Start with a new site, product or system.</span></label>
+          <label class="intake-card"><input type="radio" name="Goal" value="improve"><strong>Improve what I have</strong><span>Update a site or improve an existing workflow.</span></label>
+          <label class="intake-card"><input type="radio" name="Goal" value="connect"><strong>Connect my systems</strong><span>Share information across tools and teams.</span></label>
+          <label class="intake-card"><input type="radio" name="Goal" value="define"><strong>Help me define the project</strong><span>Work out the scope and next step together.</span></label></div>
+      </fieldset>
+      <fieldset data-step="2" hidden>
+        <legend tabindex="-1">Estimated budget</legend>
+        <div class="intake-options">
+          <label class="intake-card"><input type="radio" name="Budget" value="below-10000"><strong>Below R10,000</strong></label>
+          <label class="intake-card"><input type="radio" name="Budget" value="10000-25000"><strong>R10,000–R25,000</strong></label>
+          <label class="intake-card"><input type="radio" name="Budget" value="25000-50000"><strong>R25,000–R50,000</strong></label>
+          <label class="intake-card"><input type="radio" name="Budget" value="50000-100000"><strong>R50,000–R100,000</strong></label>
+          <label class="intake-card"><input type="radio" name="Budget" value="over-100000"><strong>Above R100,000</strong></label>
+          <label class="intake-card"><input type="radio" name="Budget" value="undecided"><strong>Not yet determined</strong></label></div>
+      </fieldset>
+      <fieldset data-step="3" hidden>
+        <legend tabindex="-1">How can we reach you?</legend>
+        <p class="plan-sentence">My name is <input class="plan-inline plan-name" name="Name" aria-label="Your name" placeholder="your name" autocomplete="name" maxlength="100" required>.
+          Reach me at <input class="plan-inline plan-email" type="email" name="Email" aria-label="Email address" placeholder="email address" autocomplete="email" maxlength="254" aria-describedby="intake-contact-help">
+          or <input class="plan-inline plan-phone" type="tel" name="Phone" aria-label="Phone number" placeholder="phone number" autocomplete="tel" maxlength="32" aria-describedby="intake-contact-help">.</p>
+        <p id="intake-contact-help" class="plan-help">Enter an email address or phone number.</p>
+        <details class="plan-details">
+          <summary>Add project details <span>(optional)</span></summary>
+          <div class="plan-details-fields">
+            <label>Organisation <input name="Business" autocomplete="organization" maxlength="150"></label>
+            <label class="plan-requirements">Project brief
+              <textarea name="Requirements" rows="3" maxlength="1500" placeholder="Tell us what you want to change or build."></textarea>
+            </label>
+          </div>
+        </details>
+        <label id="intake-measurement" hidden><input type="checkbox" id="sandbox-measurement"> Allow aggregate measurement in this sandbox session</label>
+        <p class="intake-privacy">We’ll use these details to respond to your enquiry. <a href="/legal/privacy/">Privacy notice</a></p>
+      </fieldset>
+      <p class="intake-status" id="form-status" role="status" aria-live="polite"></p>
+      <div class="intake-actions">
+        <button class="btn secondary" type="button" id="intake-back" hidden>Back</button>
+        <button class="btn intake-next" type="submit"><span id="intake-button-label">Continue</span><span class="intake-arrow" aria-hidden="true">↗</span></button>
       </div>
-      <p id="form-status" role="status"></p>
-      <noscript><p>Email your enquiry directly to <a href="mailto:sha-lai@titanbyte.co.za">sha-lai@titanbyte.co.za</a>.</p></noscript>
+      <p id="intake-email-fallback" hidden><a id="intake-email-link" href="mailto:enquiries@titanbyte.co.za">Open a filled email draft</a></p>
     </form>
+    <section class="intake-result" id="intake-result" hidden aria-labelledby="intake-result-title">
+      <div class="intake-result-mark" aria-hidden="true">✓</div>
+      <h3 id="intake-result-title" tabindex="-1">Your vision is in our inbox, and you'll be hearing from us shortly.</h3>
+      <p>Meet the organisations building alongside TitanByte.</p>
+      <a class="btn" href="/partnerships/">Explore partnerships <span aria-hidden="true">↗</span></a>
+    </section>
   </div>
 </section><section class="section" id="consultation"><div class="section-head"><h2>Project consultation</h2><p></p></div><p>Prepare your objectives, current website or systems, required functionality, available budget and desired delivery timeframe. These details establish the basis for a meaningful discovery discussion.</p><a class="btn " href="#quotation">Prepare consultation brief <span aria-hidden="true">↗</span></a></section></main>
 

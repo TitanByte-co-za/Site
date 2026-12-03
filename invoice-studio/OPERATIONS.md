@@ -114,3 +114,9 @@ The optional date is the exclusive end date. Activation defaults to one month an
 # Legal governance
 
 See the [legal register](../compliance/LEGAL-REGISTER.md) for policy versions and publication controls. The account Legal and privacy records page uses the existing workspace privacy request queue. On the trusted host, use legal-admin.mjs privacy-list and legal-admin.mjs privacy-event REQUEST_ID STAGE RESTRICTED_CASE_REFERENCE DUE_DATE [OUTCOME_CODE]. Store identity and correspondence evidence in a restricted case system. Record receipt, verification, due date, assessment, any retention restrictions and completion. Privacy events never delete data. Use a separate secure delivery route for authorised information copies.
+
+## Project enquiry delivery
+
+The contact wizard posts to /api/enquiries. It reuses the HTTPS delivery adapter configured by STUDIO_MAIL_URL, STUDIO_MAIL_TOKEN, STUDIO_MAIL_FROM and STUDIO_PUBLIC_URL. Configure the adapter to accept the authorised sender and route project enquiries to enquiries@titanbyte.co.za. The endpoint uses a fixed destination, validates the submitted selections and fields, limits intake rate and sends an Idempotency-Key. The adapter must deduplicate that key and return 2xx only after accepting the message.
+
+The website shows its confirmation after adapter acceptance. With delivery unavailable, it offers a filled draft to the same address. The sandbox continues to accept synthetic test enquiries through the revenue endpoint and suppresses external delivery.

@@ -4,7 +4,7 @@ The complete source includes the TitanByte marketing website, account portal, In
 
 ## Version 3
 
-This release adds keyword-aligned service and solution pages, permanent redirects and a generated sitemap. The homepage includes live partner links and three short TitanByte films. Account characters appear in Meet, with additional styles and a prismatic display name for paid tiers. Revenue intake and the 25 automated workflows run in a synthetic-data sandbox. See the [prelaunch implementation report](docs/PRELAUNCH-IMPLEMENTATION.md) and the [showcase asset record](docs/SHOWCASE-ASSETS.md).
+This release adds keyword-aligned service and solution pages, permanent redirects and a generated sitemap. The homepage includes live partner links and three short TitanByte films. The contact wizard uses service mockups and a four-step brief. The partner journal publishes original stories and links to partner websites. Direct enquiry delivery uses the configured mail adapter. Account characters appear in Meet, with additional styles and a prismatic display name for paid tiers. Revenue intake and the 25 automated workflows run in a synthetic-data sandbox. See the [prelaunch implementation report](docs/PRELAUNCH-IMPLEMENTATION.md) and the [showcase asset record](docs/SHOWCASE-ASSETS.md).
 
 ## Run locally
 

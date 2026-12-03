@@ -79,7 +79,7 @@ export function reminderBatch(db,date=today()){
     }
   }
 }
-function deliveryConfig(){
+export function deliveryConfig(){
   const {STUDIO_MAIL_URL: url,STUDIO_MAIL_TOKEN: token,STUDIO_PUBLIC_URL: origin,STUDIO_MAIL_FROM: from}=process.env;
   try{
     if(!token||!from||new URL(url).protocol!=='https:'||new URL(origin).protocol!=='https:') return null;

@@ -13,61 +13,6 @@ if(menu && nav){
    }
  });
 }
-const enquiryForm = document.querySelector('#enquiry-form');
-if (enquiryForm) {
-  if (new URLSearchParams(location.search).get('product') === 'studio-bundle') {
-    import('/assets/bundle-options.mjs').then(({prefillBundleEnquiry})=>prefillBundleEnquiry(enquiryForm,new URLSearchParams(location.search))).catch(()=>{});
-  }
-  const name = enquiryForm.elements.namedItem('Name');
-  const email = enquiryForm.elements.namedItem('Email');
-  const phone = enquiryForm.elements.namedItem('Phone');
-  const status = document.querySelector('#form-status');
-  const submit = enquiryForm.querySelector('[type="submit"]');
-
-  function validateContact() {
-    const phoneNumber = phone.value.trim();
-    email.required = !phoneNumber;
-    phone.setCustomValidity(phoneNumber && phoneNumber.replace(/\D/g, '').length < 7
-      ? 'Enter a phone number with at least seven digits.'
-      : '');
-    name.setCustomValidity(name.value && !name.value.trim() ? 'Enter your name.' : '');
-  }
-
-  enquiryForm.addEventListener('input', () => {
-    validateContact();
-    status.textContent = '';
-  });
-  enquiryForm.addEventListener('change', validateContact);
-  window.addEventListener('pageshow', validateContact);
-  validateContact();
-  submit.disabled = false;
-
-  enquiryForm.addEventListener('submit', event => {
-    event.preventDefault();
-    validateContact();
-    if (!enquiryForm.reportValidity()) return;
-
-    const brief = Array.from(new FormData(enquiryForm), ([label, value]) => [label, value.trim()])
-      .filter(([, value]) => value)
-      .map(([label, value]) => label + ': ' + value)
-      .join('\n\n');
-    const recipient = enquiryForm.dataset.email;
-    if (recipient) {
-      location.href = 'mailto:' + recipient + '?subject=' +
-        encodeURIComponent('TitanByte project enquiry') + '&body=' + encodeURIComponent(brief);
-      status.textContent = 'Send the prepared enquiry from your email app.';
-    } else {
-      const url = URL.createObjectURL(new Blob([brief], { type: 'text/plain' }));
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = 'TitanByte-project-brief.txt';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = 'Project brief downloaded. No information has been transmitted.';
-    }
-  });
-}
-
 /* Static-site adaptations of Skiper UI's Hover Members and Text Roll. */
 function makeRollWord(value, start = 0) {
   const word = document.createElement('span');
@@ -177,7 +122,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 function setupTextMotion() {
   const rollLinks = '.header a, .footer a, .tabs a, .breadcrumb a';
   const skipText = 'h1,h2,h3,h4,h5,h6,script,style,noscript,svg,option,textarea,' +
-    '[aria-hidden="true"]:not(.sidebar),.partner-mark,[role="status"],[aria-live],.skip,.menu';
+    '[aria-hidden="true"]:not(.sidebar),.partner-mark,.intake-panel,[role="status"],[aria-live],.skip,.menu';
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
