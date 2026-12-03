@@ -4,6 +4,7 @@
 
 ### Added
 - Replace illustrative dashboard mockup headings with styled labels on five pages, keeping the document heading outline sequential.
+- Use sequential H2 semantics for the services overview cards while retaining their existing visual size.
 - Add a process-local cap of four concurrent scrypt jobs shared by account authentication and Meet password checks, with retryable overload responses and deterministic saturation/recovery coverage.
 - Add Linux test-server teardown escalation after graceful termination fails, and verify the complete Ubuntu 24.04/WSL suite.
 - Add browser controls and regression coverage for administrators to queue failed or explicitly acknowledged uncertain staff alerts for retry.
