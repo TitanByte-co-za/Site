@@ -652,6 +652,8 @@ test('public routes load without static content security policy violations', asy
       if (!policy.includes("'unsafe-inline'"))
         assert.match(policy, /'sha256-/, path);
       await page.goto(ctx.origin + path);
+      if (path === '/admin/')
+        await page.waitForURL((url) => url.pathname === '/account/');
     }
     assert.deepEqual(violations, []);
   } finally {
