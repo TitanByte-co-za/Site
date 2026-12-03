@@ -17,6 +17,7 @@
 - Preserve route-specific CSP policies when public-site static files are served, with regression coverage for administrator and contact routes.
 - Remove the incomplete Dockerfile-specific ignore override so Docker uses the root context rules for secrets, dependencies, test data and generated bundles.
 - Check the Docker build-context exclusion contract in CI, including secret patterns and prevention of an overriding ignore file.
+- Exclude the local `work/` scratch directory from Docker build context and guard the rule in CI.
 - Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.

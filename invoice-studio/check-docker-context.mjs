@@ -34,6 +34,7 @@ const requiredRules = [
   '**/*.zip',
   '**/*.test.mjs',
   '**/room.bundle.mjs',
+  'work/',
 ];
 
 const rules = new Set(
