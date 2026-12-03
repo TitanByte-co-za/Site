@@ -882,6 +882,13 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       createDatabaseBackup(sourcePath, join(dataDirectory, 'backups')),
       /outside DATA_DIR/,
     );
+    await assert.rejects(
+      createDatabaseBackup(
+        sourcePath,
+        fileURLToPath(new URL('../site/', import.meta.url)),
+      ),
+      /outside public web roots/,
+    );
     if (process.platform !== 'win32') {
       const exposedDirectory = join(directory, 'exposed-backups');
       mkdirSync(exposedDirectory);

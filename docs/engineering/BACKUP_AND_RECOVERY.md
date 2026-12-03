@@ -23,7 +23,7 @@ The repository also provides a Node.js online-backup command. Set `DATA_DIR` to 
 DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
 ```
 
-It refuses destinations inside `DATA_DIR`, requires owner-only POSIX directory permissions, creates a uniquely named snapshot, checks integrity and foreign keys before publishing the file, and sets the completed file to mode `0600` on POSIX. The command does not encrypt or upload backups, apply a retention policy, or replace the recovery test. On Windows, restrict the destination with filesystem ACLs.
+It refuses destinations inside `DATA_DIR` or the application's public web roots, requires owner-only POSIX directory permissions, creates a uniquely named snapshot, checks integrity and foreign keys before publishing the file, and sets the completed file to mode `0600` on POSIX. The command does not encrypt or upload backups, apply a retention policy, or replace the recovery test. On Windows, restrict the destination with filesystem ACLs.
 
 Require `integrity_check` to return `ok` and `foreign_key_check` to return no rows. Encrypt the backup before it leaves its protected host, restrict access to named operators, record its source revision and creation time in a separate protected inventory, and verify that the backup can be read after transfer. Do not put backup credentials or customer information in shell history or logs.
 

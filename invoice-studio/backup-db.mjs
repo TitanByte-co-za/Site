@@ -21,6 +21,10 @@ import {
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
+const publicRoots = [
+  resolve(projectRoot, 'public'),
+  resolve(projectRoot, '../site'),
+];
 
 function isWithin(parent, candidate) {
   const path = relative(parent, candidate);
@@ -53,6 +57,8 @@ export async function createDatabaseBackup(
     throw new Error('The configured SQLite database does not exist.');
   if (!Number.isFinite(createdAt.getTime()))
     throw new Error('Invalid backup timestamp.');
+  if (publicRoots.some((root) => isWithin(root, destination)))
+    throw new Error('The backup destination must be outside public web roots.');
 
   if (!existsSync(destination))
     mkdirSync(destination, { recursive: true, mode: 0o700 });
@@ -62,6 +68,13 @@ export async function createDatabaseBackup(
 
   const sourceDirectory = realpathSync(dirname(source));
   const destinationRealPath = realpathSync(destination);
+  if (
+    publicRoots.some(
+      (root) =>
+        existsSync(root) && isWithin(realpathSync(root), destinationRealPath),
+    )
+  )
+    throw new Error('The backup destination must be outside public web roots.');
   if (isWithin(sourceDirectory, destinationRealPath))
     throw new Error('The backup destination must be outside DATA_DIR.');
   if (process.platform !== 'win32' && (destinationStats.mode & 0o700) !== 0o700)

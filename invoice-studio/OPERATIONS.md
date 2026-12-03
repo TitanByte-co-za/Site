@@ -46,7 +46,7 @@ Before deployment, create an encrypted, access-restricted backup of the SQLite d
 DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
 ```
 
-The command verifies SQLite integrity and foreign keys before publishing the uniquely named file. It refuses a destination inside `DATA_DIR` and requires owner-only permissions on POSIX. It does not encrypt, upload or expire backups; encrypt and transfer the file only under an approved storage and retention process. On Windows, restrict the destination with filesystem ACLs.
+The command verifies SQLite integrity and foreign keys before publishing the uniquely named file. It refuses destinations inside `DATA_DIR` or either public web root and requires owner-only permissions on POSIX. It does not encrypt, upload or expire backups; encrypt and transfer the file only under an approved storage and retention process. On Windows, restrict the destination with filesystem ACLs.
 
 ```text
 sqlite3 /data/studio.sqlite ".backup '/private-backups/studio-YYYY-MM-DD.sqlite'"
