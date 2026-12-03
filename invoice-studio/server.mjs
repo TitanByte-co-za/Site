@@ -1,6 +1,6 @@
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -44,6 +44,10 @@ import { hashPassword } from './password-hash.mjs';
 import { drainServer } from './server-lifecycle.mjs';
 import { createRateLimiter } from './meet/rate-limit.mjs';
 import { createRequestLogger } from './request-logging.mjs';
+import {
+  createAccountSession,
+  verifyAccountPassword,
+} from './account-auth.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../site/', import.meta.url));
@@ -364,18 +368,18 @@ app.post('/api/auth/:mode', async (req, res) => {
         .json({ error: 'That username is already in use.' });
     user = { id: result.lastInsertRowid };
   } else {
-    const key = await hashPassword(password, user?.salt || 'invalid-user', 32);
-    if (!key) {
+    const verification = await verifyAccountPassword(
+      user,
+      password,
+      hashPassword,
+    );
+    if (verification === 'busy') {
       releaseAttempt();
       return res.set('Retry-After', '1').status(503).json({
         error: 'Authentication is temporarily busy. Try again shortly.',
       });
     }
-    if (
-      !user ||
-      user.disabled_at ||
-      !timingSafeEqual(key, Buffer.from(user.hash, 'hex'))
-    )
+    if (verification !== 'verified')
       return res
         .status(401)
         .json({ error: 'Check your username and password.' });
@@ -383,21 +387,12 @@ app.post('/api/auth/:mode', async (req, res) => {
   const token = randomBytes(32).toString('hex');
   const maxAge = 30 * 86400000,
     issuedAt = Date.now();
-  const activeUser = transact(db, () => {
-    const current = db
-      .prepare('SELECT id,username,disabled_at FROM users WHERE id=?')
-      .get(user.id);
-    if (!current || current.disabled_at) return null;
-    db.prepare('DELETE FROM sessions WHERE expires<=? OR token=?').run(
-      issuedAt,
-      session(req),
-    );
-    db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(
-      digest(token),
-      current.id,
-      issuedAt + maxAge,
-    );
-    return current;
+  const activeUser = createAccountSession(db, {
+    userId: user.id,
+    tokenDigest: digest(token),
+    previousTokenDigest: session(req),
+    issuedAt,
+    maxAge,
   });
   if (!activeUser)
     return res.status(401).json({ error: 'Check your username and password.' });

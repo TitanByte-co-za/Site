@@ -57,6 +57,10 @@ import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 import { createDatabaseBackup } from './backup-db.mjs';
 import { blank as blankSignature } from './signature/public/model.mjs';
 import { signatureAllowance } from './bundles.mjs';
+import {
+  createAccountSession,
+  verifyAccountPassword,
+} from './account-auth.mjs';
 
 test('HTTP APIs expose unique request correlation IDs', async (t) => {
   const ctx = await start(t);
@@ -702,19 +706,43 @@ test('login rechecks suspension before creating a session after password verific
     )
     .run(staff.id, new Date().toISOString());
 
-  ctx.db.exec('BEGIN IMMEDIATE');
-  const loginInProgress = ctx.call('/api/auth/login', {
-    body: { username: staff.username, password: login.password },
+  const passwordRow = ctx.db
+    .prepare('SELECT * FROM users WHERE id=?')
+    .get(staff.id);
+  let hashStarted, releaseHash;
+  const hashStartedPromise = new Promise((resolve) => {
+    hashStarted = resolve;
   });
-  await delay(50);
-  ctx.db
-    .prepare('UPDATE users SET disabled_at=?,disabled_by=? WHERE id=?')
-    .run(new Date().toISOString(), admin.id, staff.id);
-  ctx.db.prepare('DELETE FROM sessions WHERE uid=?').run(staff.id);
-  ctx.db.exec('COMMIT');
-
-  const pendingLoginResult = await loginInProgress;
-  assert.equal(pendingLoginResult.status, 401);
+  const hashGate = new Promise((resolve) => {
+    releaseHash = resolve;
+  });
+  const verification = verifyAccountPassword(
+    passwordRow,
+    login.password,
+    async (password, salt, length) => {
+      hashStarted();
+      await hashGate;
+      return scryptSync(password, salt, length);
+    },
+  );
+  await hashStartedPromise;
+  const suspended = await ctx.call(
+    '/api/company/admin/staff/' + staff.id + '/status',
+    { cookie: admin.cookie, method: 'PUT', body: { status: 'suspended' } },
+  );
+  assert.equal(suspended.status, 200);
+  releaseHash();
+  assert.equal(await verification, 'verified');
+  assert.equal(
+    createAccountSession(ctx.db, {
+      userId: staff.id,
+      tokenDigest: 'race-test-token-digest',
+      previousTokenDigest: '',
+      issuedAt: Date.now(),
+      maxAge: 30 * 86400000,
+    }),
+    null,
+  );
   assert.equal(
     ctx.db.prepare('SELECT COUNT(*) n FROM sessions WHERE uid=?').get(staff.id)
       .n,
@@ -732,8 +760,7 @@ test('login rechecks suspension before creating a session after password verific
     200,
   );
   assert.equal(
-    (await ctx.call('/api/session', { cookie: pendingLoginResult.cookie })).data
-      .username,
+    (await ctx.call('/api/session', { cookie: staff.cookie })).data.username,
     null,
   );
 });
