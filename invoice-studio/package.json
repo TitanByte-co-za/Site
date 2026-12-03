@@ -12,6 +12,7 @@
     "admin:role": "node assign-company-role.mjs",
     "check": "node check-syntax.mjs",
     "lint": "node lint.mjs",
+    "format:check": "prettier --check \"**/*.{js,mjs,json,css,html}\" \"../site/**/*.{js,mjs,json,css,html}\" --ignore-path ../.gitignore --ignore-path ../.prettierignore",
     "test": "node --test",
     "build:meet": "node meet/build.mjs",
     "test:meet": "npm run build:meet && node --test meet/meet.test.mjs"
@@ -30,6 +31,7 @@
     "@eslint/js": "^10.0.1",
     "esbuild": "0.28.2",
     "eslint": "^10.16.0",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "prettier": "3.10.1"
   }
 }

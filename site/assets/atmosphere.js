@@ -9,16 +9,18 @@ function makeCanvas(className) {
   return canvas;
 }
 
-
 /* Gradient ASCII uses the reference WebGL renderer and a static Canvas fallback. */
 function setupBackground(reducedMotion) {
   const page = document.documentElement;
-  const stages = [document.body, document.querySelector('.hero')].filter(Boolean);
+  const stages = [document.body, document.querySelector('.hero')].filter(
+    Boolean,
+  );
 
   for (const stage of stages) {
     const isPage = stage === document.body;
     const container = document.createElement('div');
-    container.className = 'gradient-ascii gradient-ascii--' + (isPage ? 'page' : 'hero');
+    container.className =
+      'gradient-ascii gradient-ascii--' + (isPage ? 'page' : 'hero');
     container.setAttribute('aria-hidden', 'true');
     const fallback = makeCanvas('gradient-ascii-fallback');
     container.append(fallback, makeCanvas('gradient-ascii-canvas'));
@@ -27,34 +29,42 @@ function setupBackground(reducedMotion) {
 
     const light = () => isPage && page.dataset.theme !== 'dark';
     function colors() {
-      return light() ? ['#4581ed', '#d4e3fb', '#98bcf5', '#6ba9ec']
+      return light()
+        ? ['#4581ed', '#d4e3fb', '#98bcf5', '#6ba9ec']
         : ['#1e3fd8', '#d7e7ff', '#9bceff', '#38bdf8'];
     }
     function drawFallback() {
       const context = fallback.getContext('2d');
-      const width = fallback.width = Math.max(1, container.clientWidth);
-      const height = fallback.height = Math.max(1, container.clientHeight);
+      const width = (fallback.width = Math.max(1, container.clientWidth));
+      const height = (fallback.height = Math.max(1, container.clientHeight));
       const pale = light();
-      const glow = context.createLinearGradient(0, 0, 0, height * .65);
+      const glow = context.createLinearGradient(0, 0, 0, height * 0.65);
       glow.addColorStop(0, pale ? '#729fea9c' : '#5ab3f7bb');
-      glow.addColorStop(.55, pale ? '#658fdf51' : '#164dff66');
+      glow.addColorStop(0.55, pale ? '#658fdf51' : '#164dff66');
       glow.addColorStop(1, '#164dff00');
       context.fillStyle = glow;
-      context.fillRect(0, 0, width, height * .65);
+      context.fillRect(0, 0, width, height * 0.65);
       context.font = '12px Consolas, monospace';
       context.textBaseline = 'middle';
       context.fillStyle = pale ? '#174b9c' : '#bfe9ff';
       const characters = '=+xX0S8#@';
-      for (let row = 0; row * 18 < height * .7; row++) {
+      for (let row = 0; row * 18 < height * 0.7; row++) {
         const y = row * 18 + 9;
         for (let column = 0; column * 11 < width; column++) {
           const x = column * 11;
-          const curve = height * (.46 + ((x / width - .5) ** 2) * .58);
+          const curve = height * (0.46 + (x / width - 0.5) ** 2 * 0.58);
           const density = Math.max(0, 1 - y / curve);
-          const pattern = (Math.imul(column + 1, 1597334677) ^ Math.imul(row + 1, 3812015801)) >>> 0;
+          const pattern =
+            (Math.imul(column + 1, 1597334677) ^
+              Math.imul(row + 1, 3812015801)) >>>
+            0;
           if (pattern % 100 > 18 + density * 75) continue;
-          context.globalAlpha = density * (pale ? .56 : .8);
-          context.fillText(characters[(pattern >>> 16) % characters.length], x, y);
+          context.globalAlpha = density * (pale ? 0.56 : 0.8);
+          context.fillText(
+            characters[(pattern >>> 16) % characters.length],
+            x,
+            y,
+          );
         }
       }
     }
@@ -67,14 +77,22 @@ function setupBackground(reducedMotion) {
       if (!container.classList.contains('has-ascii-renderer')) drawFallback();
     }
     page.addEventListener('titanbyte-theme', syncTheme);
-    import('/assets/gradient-ascii.js').then(({ mountGradientASCII }) => {
-      renderer = mountGradientASCII(container, colors(), reducedMotion, light(), () => {
-        container.classList.remove('has-ascii-renderer');
-        fallbackResize.observe(container);
-        drawFallback();
-      });
-      if (renderer) fallbackResize.disconnect();
-    }).catch(() => drawFallback());
+    import('/assets/gradient-ascii.js')
+      .then(({ mountGradientASCII }) => {
+        renderer = mountGradientASCII(
+          container,
+          colors(),
+          reducedMotion,
+          light(),
+          () => {
+            container.classList.remove('has-ascii-renderer');
+            fallbackResize.observe(container);
+            drawFallback();
+          },
+        );
+        if (renderer) fallbackResize.disconnect();
+      })
+      .catch(() => drawFallback());
   }
 }
 function setupCrowd(reducedMotion) {
@@ -118,21 +136,39 @@ function setupCrowd(reducedMotion) {
   function paint() {
     if (!cellWidth || !width || !height) return;
     context.clearRect(0, 0, width, height);
-    const spriteHeight = height * .71;
-    const spriteWidth = spriteHeight * cellWidth / cellHeight;
+    const spriteHeight = height * 0.71;
+    const spriteWidth = (spriteHeight * cellWidth) / cellHeight;
     const travel = width + spriteWidth * 2;
     for (const person of people) {
       const clock = elapsed * person.speed;
       const progress = (person.offset + clock / 10) % 1;
-      const x = (person.direction === 1 ? progress : 1 - progress) * travel - spriteWidth;
-      const bounce = (1 - Math.cos(clock * 4 * Math.PI + person.phase)) * spriteHeight * .016;
-      const y = height - spriteHeight + person.depth * height * .28 - height * .13 - bounce;
+      const x =
+        (person.direction === 1 ? progress : 1 - progress) * travel -
+        spriteWidth;
+      const bounce =
+        (1 - Math.cos(clock * 4 * Math.PI + person.phase)) *
+        spriteHeight *
+        0.016;
+      const y =
+        height -
+        spriteHeight +
+        person.depth * height * 0.28 -
+        height * 0.13 -
+        bounce;
       context.save();
       context.translate(x, y);
       context.scale(person.direction, 1);
-      context.drawImage(atlas, person.sprite % columns * cellWidth,
-        Math.floor(person.sprite / columns) * cellHeight, cellWidth, cellHeight,
-        -spriteWidth / 2, 0, spriteWidth, spriteHeight);
+      context.drawImage(
+        atlas,
+        (person.sprite % columns) * cellWidth,
+        Math.floor(person.sprite / columns) * cellHeight,
+        cellWidth,
+        cellHeight,
+        -spriteWidth / 2,
+        0,
+        spriteWidth,
+        spriteHeight,
+      );
       context.restore();
     }
   }
@@ -145,20 +181,23 @@ function setupCrowd(reducedMotion) {
     canvas.height = Math.max(1, Math.round(height * ratio));
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-    const count = Math.min(39, Math.max(11, Math.ceil(width / (height * .145))));
+    const count = Math.min(
+      39,
+      Math.max(11, Math.ceil(width / (height * 0.145))),
+    );
     people = Array.from({ length: count }, (_, index) => ({
       sprite: (index * 37 + 11) % (columns * rows),
-      offset: (index + .35) / count,
-      speed: .55 + (index * 17 % 23) / 24,
+      offset: (index + 0.35) / count,
+      speed: 0.55 + ((index * 17) % 23) / 24,
       direction: index % 3 === 0 ? -1 : 1,
-      depth: (index * 13 % 29) / 29,
-      phase: index * 1.9
+      depth: ((index * 13) % 29) / 29,
+      phase: index * 1.9,
     })).sort((left, right) => left.depth - right.depth);
     if (visible) paint();
   }
 
   function animate(now) {
-    const dt = Math.min((now - previous) / 1000, .06);
+    const dt = Math.min((now - previous) / 1000, 0.06);
     previous = now;
     elapsed += dt;
     paint();
@@ -185,11 +224,15 @@ function setupCrowd(reducedMotion) {
     atlasContext.drawImage(image, 0, 0, atlas.width, atlas.height);
     const pixels = atlasContext.getImageData(0, 0, atlas.width, atlas.height);
     const blue = getComputedStyle(footer).getPropertyValue('--blue').trim();
-    const [red, green, blueChannel] = blue.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i)
-      ?.slice(1).map(channel => parseInt(channel, 16)) || [22, 77, 255];
+    const [red, green, blueChannel] = blue
+      .match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i)
+      ?.slice(1)
+      .map((channel) => parseInt(channel, 16)) || [22, 77, 255];
     for (let index = 0; index < pixels.data.length; index += 4) {
       if (!pixels.data[index + 3]) continue;
-      const lightness = (pixels.data[index] + pixels.data[index + 1] + pixels.data[index + 2]) / 765;
+      const lightness =
+        (pixels.data[index] + pixels.data[index + 1] + pixels.data[index + 2]) /
+        765;
       pixels.data[index] = red + (255 - red) * lightness;
       pixels.data[index + 1] = green + (255 - green) * lightness;
       pixels.data[index + 2] = blueChannel + (255 - blueChannel) * lightness;
@@ -218,7 +261,7 @@ function setupCrowd(reducedMotion) {
   document.addEventListener('visibilitychange', sync);
   reducedMotion.addEventListener('change', sync);
 }
- 
+
 export function setupAtmosphere(reducedMotion) {
   if (!('IntersectionObserver' in window && 'ResizeObserver' in window)) return;
   setupBackground(reducedMotion);

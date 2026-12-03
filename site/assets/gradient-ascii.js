@@ -10,7 +10,8 @@ const ATLAS_CELL_H = 100;
 const ATLAS_COLUMNS = 16;
 const FONT_SCALE = 0.78;
 const DEFAULT_CHARACTERS = ' =+xX0S8#@';
-const DEFAULT_FONT = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const DEFAULT_FONT =
+  '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SHAPES = { horizon: 0, pinch: 1, rise: 2, eclipse: 3 };
 const CLICK_EFFECTS = { none: 0, wave: 1, burst: 2 };
 
@@ -306,19 +307,26 @@ void main() {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-const toLinear = value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+const toLinear = (value) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 
 const toLab = ([r, g, b]) => {
   const lr = toLinear(r);
   const lg = toLinear(g);
   const lb = toLinear(b);
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  const l = Math.cbrt(
+    0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb,
+  );
+  const m = Math.cbrt(
+    0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb,
+  );
+  const s = Math.cbrt(
+    0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb,
+  );
   return [
     0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
 };
 
@@ -375,14 +383,34 @@ const sizeTarget = (gl, target, width, height) => {
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   target.textures.forEach((texture, i) => {
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, texture, 0);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      width,
+      height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null,
+    );
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0 + i,
+      gl.TEXTURE_2D,
+      texture,
+      0,
+    );
   });
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 };
 
 const buildAtlas = (gl, characters, fontFamily) => {
-  const list = [...new Set([...characters].filter(char => char !== '\n' && char !== '\r'))];
+  const list = [
+    ...new Set(
+      [...characters].filter((char) => char !== '\n' && char !== '\r'),
+    ),
+  ];
   if (!list.length) list.push(' ');
   const font = `300 ${Math.round(ATLAS_CELL_H * FONT_SCALE)}px ${fontFamily}`;
   const columns = Math.min(ATLAS_COLUMNS, list.length);
@@ -399,7 +427,11 @@ const buildAtlas = (gl, characters, fontFamily) => {
     list.forEach((char, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
-      context.fillText(char, column * ATLAS_CELL_W + ATLAS_CELL_W / 2, row * ATLAS_CELL_H + ATLAS_CELL_H / 2 + 3);
+      context.fillText(
+        char,
+        column * ATLAS_CELL_W + ATLAS_CELL_W / 2,
+        row * ATLAS_CELL_H + ATLAS_CELL_H / 2 + 3,
+      );
     });
   }
   const texture = gl.createTexture();
@@ -407,48 +439,57 @@ const buildAtlas = (gl, characters, fontFamily) => {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(
+    gl.TEXTURE_2D,
+    gl.TEXTURE_MIN_FILTER,
+    gl.LINEAR_MIPMAP_LINEAR,
+  );
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return { texture, count: list.length, grid: [columns, rows] };
 };
 
-
 /* TitanByte integration of the upstream renderer. See reactbits-gradient-ascii-LICENSE.md. */
-export function mountGradientASCII(container, palette, motion, lightMode, showFallback) {
+export function mountGradientASCII(
+  container,
+  palette,
+  motion,
+  lightMode,
+  showFallback,
+) {
   const canvas = container.querySelector('.gradient-ascii-canvas');
   const settings = {
     colors: palette,
     shape: SHAPES.horizon,
     characters: DEFAULT_CHARACTERS,
     cellSize: 18,
-    density: .88,
-    glyphOpacity: .97,
-    glow: .12,
+    density: 0.88,
+    glyphOpacity: 0.97,
+    glow: 0.12,
     depthOfField: 0,
-    flicker: .2,
-    softness: .5,
+    flicker: 0.2,
+    softness: 0.5,
     scale: 1,
-    flow: .5,
+    flow: 0.5,
     speed: 1,
-    gradientOpacity: lightMode ? .75 : .82,
-    grain: .065,
+    gradientOpacity: lightMode ? 0.75 : 0.82,
+    grain: 0.065,
     variation: 0,
     mouseInteraction: true,
-    scrambleRadius: .1,
+    scrambleRadius: 0.1,
     clickEffect: CLICK_EFFECTS.wave,
     intro: true,
     lightMode,
     fontFamily: DEFAULT_FONT,
-    dpr: 1
+    dpr: 1,
   };
   const gl = canvas?.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: true,
     antialias: false,
     depth: false,
-    stencil: false
+    stencil: false,
   });
   if (!container || !canvas || !gl) return undefined;
 
@@ -459,8 +500,8 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
   const composite = link(gl, COMPOSITE);
   if (!field || !halo || !blur || !composite) return undefined;
   const programs = [field, halo, blur, composite];
-  if (!parallel && !programs.every(item => resolve(gl, item))) {
-    programs.forEach(item => gl.deleteProgram(item.program));
+  if (!parallel && !programs.every((item) => resolve(gl, item))) {
+    programs.forEach((item) => gl.deleteProgram(item.program));
     return undefined;
   }
   const vao = gl.createVertexArray();
@@ -468,9 +509,11 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
   const haloA = createTarget(gl, 1);
   const haloB = createTarget(gl, 1);
 
-  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const probe = document
+    .createElement('canvas')
+    .getContext('2d', { willReadFrequently: true });
   const colorCache = new Map();
-  const parse = value => {
+  const parse = (value) => {
     const key = String(value);
     const cached = colorCache.get(key);
     if (cached) return cached;
@@ -510,7 +553,10 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
   let ready = !parallel;
 
   const linked = () =>
-    !parallel || programs.every(item => gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR));
+    !parallel ||
+    programs.every((item) =>
+      gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR),
+    );
 
   const release = () => {
     if (gl.isContextLost()) return;
@@ -518,7 +564,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
       requestAnimationFrame(release);
       return;
     }
-    programs.forEach(item => gl.deleteProgram(item.program));
+    programs.forEach((item) => gl.deleteProgram(item.program));
   };
 
   const syncAtlas = () => {
@@ -535,7 +581,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
         atlas = buildAtlas(gl, s.characters, s.fontFamily);
         draw();
       },
-      () => {}
+      () => {},
     );
   };
 
@@ -567,7 +613,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     gl.uniform2f(
       u.uOffset,
       (width - Math.ceil(width / cellW) * cellW) / 2,
-      (height - Math.ceil(height / cellH) * cellH) / 2
+      (height - Math.ceil(height / cellH) * cellH) / 2,
     );
     gl.uniform2f(u.uAtlasGrid, atlas.grid[0], atlas.grid[1]);
     gl.uniform1f(u.uCount, atlas.count);
@@ -661,7 +707,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
       gl,
       fieldTarget,
       Math.max(1, Math.round(canvas.width / 2)),
-      Math.max(1, Math.round(canvas.height / 2))
+      Math.max(1, Math.round(canvas.height / 2)),
     );
     const haloWidth = Math.max(1, Math.round(canvas.width / 4));
     const haloHeight = Math.max(1, Math.round(canvas.height / 4));
@@ -671,11 +717,12 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     wake();
   };
 
-  const updateInput = dt => {
-    trail.forEach(point => {
+  const updateInput = (dt) => {
+    trail.forEach((point) => {
       point.age += dt;
     });
-    while (trail.length && trail[trail.length - 1].age > TRAIL_LIFE) trail.pop();
+    while (trail.length && trail[trail.length - 1].age > TRAIL_LIFE)
+      trail.pop();
     for (let i = 0; i < MAX_TRAIL; i++) {
       const point = trail[i];
       if (!point) {
@@ -685,10 +732,11 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
       const k = 1 - point.age / TRAIL_LIFE;
       trailData.set([point.x, point.y, k * k, 0], i * 4);
     }
-    clicks.forEach(click => {
+    clicks.forEach((click) => {
       click.age += dt;
     });
-    while (clicks.length && clicks[clicks.length - 1].age > CLICK_LIFE) clicks.pop();
+    while (clicks.length && clicks[clicks.length - 1].age > CLICK_LIFE)
+      clicks.pop();
     for (let i = 0; i < MAX_CLICKS; i++) {
       const click = clicks[i];
       if (!click) {
@@ -701,7 +749,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     }
   };
 
-  const frame = now => {
+  const frame = (now) => {
     raf = 0;
     if (disposed || !visible || document.hidden) return;
     if (!ready) {
@@ -709,7 +757,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
         raf = requestAnimationFrame(frame);
         return;
       }
-      if (!programs.every(item => resolve(gl, item))) {
+      if (!programs.every((item) => resolve(gl, item))) {
         dispose();
         showFallback();
         return;
@@ -727,7 +775,8 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
       time += dt * s.speed * 0.5;
       glyphTime += dt * Math.max(s.speed, 0.15);
     }
-    if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
+    if (introClock < 1)
+      introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
     grainClock += dt;
     if (!reduce && grainClock > 1 / 24) {
       grainClock = 0;
@@ -735,16 +784,18 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     }
     updateInput(dt);
     draw();
-    const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
+    const busy =
+      !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
     if (busy) raf = requestAnimationFrame(frame);
     else last = 0;
   };
 
   function wake() {
-    if (!raf && !disposed && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && !disposed && visible && !document.hidden)
+      raf = requestAnimationFrame(frame);
   }
 
-  const locate = event => {
+  const locate = (event) => {
     const rect = container.getBoundingClientRect();
     const x = (event.clientX - rect.left) / Math.max(1, rect.width);
     const y = 1 - (event.clientY - rect.top) / Math.max(1, rect.height);
@@ -754,18 +805,24 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     pointer.y = y - 0.5;
   };
 
-  const onPointerMove = event => {
+  const onPointerMove = (event) => {
     locate(event);
     const s = settings;
     if (!pointer.inside || !s.mouseInteraction || reduce) return;
     const head = trail[0];
-    const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
+    const gap = head
+      ? Math.hypot(pointer.x - head.x, pointer.y - head.y)
+      : Infinity;
     if (gap < TRAIL_STEP) return;
     if (head && head.age < 0.1) {
       const steps = Math.min(6, Math.floor(gap / (TRAIL_STEP * 2)));
       for (let i = 1; i <= steps; i++) {
         const k = i / (steps + 1);
-        trail.unshift({ x: head.x + (pointer.x - head.x) * k, y: head.y + (pointer.y - head.y) * k, age: 0 });
+        trail.unshift({
+          x: head.x + (pointer.x - head.x) * k,
+          y: head.y + (pointer.y - head.y) * k,
+          age: 0,
+        });
       }
     }
     trail.unshift({ x: pointer.x, y: pointer.y, age: 0 });
@@ -773,7 +830,7 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     wake();
   };
 
-  const onPointerDown = event => {
+  const onPointerDown = (event) => {
     locate(event);
     const s = settings;
     if (!pointer.inside || !s.clickEffect || reduce) return;
@@ -789,8 +846,8 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
-  const intersection = new IntersectionObserver(entries => {
-    visible = entries.some(entry => entry.isIntersecting);
+  const intersection = new IntersectionObserver((entries) => {
+    visible = entries.some((entry) => entry.isIntersecting);
     if (visible) {
       last = 0;
       wake();
@@ -801,7 +858,6 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
   window.addEventListener('pointerdown', onPointerDown, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
   resize();
-
 
   const dispose = () => {
     if (disposed) return;
@@ -815,8 +871,8 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerdown', onPointerDown);
     document.removeEventListener('visibilitychange', onVisibility);
-    [fieldTarget, haloA, haloB].forEach(target => {
-      target.textures.forEach(texture => gl.deleteTexture(texture));
+    [fieldTarget, haloA, haloB].forEach((target) => {
+      target.textures.forEach((texture) => gl.deleteTexture(texture));
       gl.deleteFramebuffer(target.framebuffer);
     });
     if (atlas) gl.deleteTexture(atlas.texture);
@@ -824,11 +880,10 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     if (canvas.isConnected) {
       release();
     } else {
-      programs.forEach(item => gl.deleteProgram(item.program));
+      programs.forEach((item) => gl.deleteProgram(item.program));
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   };
-
 
   function onContextLost() {
     dispose();
@@ -853,8 +908,8 @@ export function mountGradientASCII(container, palette, motion, lightMode, showFa
     setPalette(colors, lightMode) {
       settings.colors = colors;
       settings.lightMode = lightMode;
-      settings.gradientOpacity = lightMode ? .75 : .82;
+      settings.gradientOpacity = lightMode ? 0.75 : 0.82;
       wake();
-    }
+    },
   };
 }

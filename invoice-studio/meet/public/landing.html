@@ -1,27 +1,140 @@
 <!doctype html>
 <html lang="en-ZA">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TitanByte Meet | Browser video meetings and screen sharing</title>
-<meta name="description" content="Start or join a TitanByte Meet video call. Share your screen, invite guests and collaborate in a browser.">
-<meta property="og:type" content="website"><meta property="og:title" content="TitanByte Meet | Meet without boundaries"><meta property="og:description" content="Browser meetings, live screen sharing and collaboration by TitanByte."><meta property="og:url" content="https://titanbyte.co.za/meet/"><link rel="canonical" href="https://titanbyte.co.za/meet/">
-<link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/meet/assets/meet.css"><script type="module" src="/meet/assets/common.mjs"></script><script type="module" src="/meet/assets/landing.mjs"></script></head>
-<body><a class="meet-skip" href="#main">Skip to main content</a>
-<header class="meet-header"><a href="/meet/" class="meet-brand"><img class="brand-light" src="/assets/logo-primary-dark.svg" alt="TitanByte"><img class="brand-dark" src="/assets/logo-primary-light.svg" alt="TitanByte"><span>Meet</span></a><nav aria-label="Meet navigation"><a href="/tools/">Tools</a><a href="/meet/dashboard">Dashboard</a><button id="meet-theme" type="button">Dark mode</button></nav></header>
-<main id="main" class="meet-landing">
-<section class="meet-hero">
-<div class="meet-hero-copy"><h1>Meet without boundaries.</h1><p>Secure, browser-based meetings, real-time screen sharing and seamless collaboration, engineered by TitanByte.</p>
-<div class="meet-actions"><a class="meet-primary" href="/meet/new">Start a meeting</a><a class="meet-secondary" href="/meet/join">Join a meeting</a></div></div>
-<figure class="meet-demo" aria-labelledby="demo-title"><div class="meet-demo-top"><strong id="demo-title">Meeting preview</strong><span>Interactive demo</span></div>
-<div class="meet-demo-body"><div class="meet-demo-desktop" id="demo-screen"><div class="demo-window-dots" aria-hidden="true">● ● ●</div><div><strong>Project handover</strong><p>Release progress</p><div class="demo-rows"><i></i><i></i><i></i><i></i></div></div></div>
-<div class="meet-demo-people"><div><span>AM</span>Alex M.</div><div><span>SK</span>Sam K.</div></div></div>
-<div class="meet-actions meet-demo-actions"><button type="button" id="demo-view" aria-pressed="true">Presentation</button><button type="button" id="demo-chat" aria-expanded="false" aria-controls="demo-extra">Chat</button><button type="button" id="demo-invite" aria-expanded="false" aria-controls="demo-extra">Invitation</button></div>
-<p id="demo-extra" hidden></p></figure>
-</section>
-<section class="meet-capabilities" aria-labelledby="capabilities"><h2 id="capabilities">Bring the work into the conversation.</h2><div class="meet-feature-grid">
-<article><h3>Share the whole picture</h3><p>Choose your whole screen, an application window or a browser tab on supported desktop browsers.</p></article>
-<article><h3>Give everyone a seat</h3><p>Invite guests by link and talk on camera or by voice. View presentations from supported phones and tablets.</p></article>
-<article><h3>Host with control</h3><p>Manage waiting rooms, passwords and presentation access. Join from your browser without a download.</p></article>
-<article><h3>Run on TitanByte infrastructure</h3><p>Self-hosted conferencing keeps signaling and media routing under TitanByte’s control.</p></article>
-</div></section>
-</main><footer class="meet-footer"><a href="/meet/privacy">Meeting privacy</a><a href="/tools/">TitanByte Tools</a></footer><p id="meet-status" role="status" hidden></p>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TitanByte Meet | Browser video meetings and screen sharing</title>
+    <meta
+      name="description"
+      content="Start or join a TitanByte Meet video call. Share your screen, invite guests and collaborate in a browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="TitanByte Meet | Meet without boundaries"
+    />
+    <meta
+      property="og:description"
+      content="Browser meetings, live screen sharing and collaboration by TitanByte."
+    />
+    <meta property="og:url" content="https://titanbyte.co.za/meet/" />
+    <link rel="canonical" href="https://titanbyte.co.za/meet/" />
+    <link rel="icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/meet/assets/meet.css" />
+    <script type="module" src="/meet/assets/common.mjs"></script>
+    <script type="module" src="/meet/assets/landing.mjs"></script>
+  </head>
+  <body>
+    <a class="meet-skip" href="#main">Skip to main content</a>
+    <header class="meet-header">
+      <a href="/meet/" class="meet-brand"
+        ><img
+          class="brand-light"
+          src="/assets/logo-primary-dark.svg"
+          alt="TitanByte"
+        /><img
+          class="brand-dark"
+          src="/assets/logo-primary-light.svg"
+          alt="TitanByte"
+        /><span>Meet</span></a
+      >
+      <nav aria-label="Meet navigation">
+        <a href="/tools/">Tools</a><a href="/meet/dashboard">Dashboard</a
+        ><button id="meet-theme" type="button">Dark mode</button>
+      </nav>
+    </header>
+    <main id="main" class="meet-landing">
+      <section class="meet-hero">
+        <div class="meet-hero-copy">
+          <h1>Meet without boundaries.</h1>
+          <p>
+            Secure, browser-based meetings, real-time screen sharing and
+            seamless collaboration, engineered by TitanByte.
+          </p>
+          <div class="meet-actions">
+            <a class="meet-primary" href="/meet/new">Start a meeting</a
+            ><a class="meet-secondary" href="/meet/join">Join a meeting</a>
+          </div>
+        </div>
+        <figure class="meet-demo" aria-labelledby="demo-title">
+          <div class="meet-demo-top">
+            <strong id="demo-title">Meeting preview</strong
+            ><span>Interactive demo</span>
+          </div>
+          <div class="meet-demo-body">
+            <div class="meet-demo-desktop" id="demo-screen">
+              <div class="demo-window-dots" aria-hidden="true">● ● ●</div>
+              <div>
+                <strong>Project handover</strong>
+                <p>Release progress</p>
+                <div class="demo-rows"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+            <div class="meet-demo-people">
+              <div><span>AM</span>Alex M.</div>
+              <div><span>SK</span>Sam K.</div>
+            </div>
+          </div>
+          <div class="meet-actions meet-demo-actions">
+            <button type="button" id="demo-view" aria-pressed="true">
+              Presentation</button
+            ><button
+              type="button"
+              id="demo-chat"
+              aria-expanded="false"
+              aria-controls="demo-extra"
+            >
+              Chat</button
+            ><button
+              type="button"
+              id="demo-invite"
+              aria-expanded="false"
+              aria-controls="demo-extra"
+            >
+              Invitation
+            </button>
+          </div>
+          <p id="demo-extra" hidden></p>
+        </figure>
+      </section>
+      <section class="meet-capabilities" aria-labelledby="capabilities">
+        <h2 id="capabilities">Bring the work into the conversation.</h2>
+        <div class="meet-feature-grid">
+          <article>
+            <h3>Share the whole picture</h3>
+            <p>
+              Choose your whole screen, an application window or a browser tab
+              on supported desktop browsers.
+            </p>
+          </article>
+          <article>
+            <h3>Give everyone a seat</h3>
+            <p>
+              Invite guests by link and talk on camera or by voice. View
+              presentations from supported phones and tablets.
+            </p>
+          </article>
+          <article>
+            <h3>Host with control</h3>
+            <p>
+              Manage waiting rooms, passwords and presentation access. Join from
+              your browser without a download.
+            </p>
+          </article>
+          <article>
+            <h3>Run on TitanByte infrastructure</h3>
+            <p>
+              Self-hosted conferencing keeps signaling and media routing under
+              TitanByte’s control.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="meet-footer">
+      <a href="/meet/privacy">Meeting privacy</a
+      ><a href="/tools/">TitanByte Tools</a>
+    </footer>
+    <p id="meet-status" role="status" hidden></p>
+  </body>
+</html>

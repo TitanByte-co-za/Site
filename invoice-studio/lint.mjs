@@ -10,7 +10,15 @@ const formatter = await eslint.loadFormatter('stylish');
 const output = formatter.format(results);
 if (output) process.stdout.write(output);
 
-const errorCount = results.reduce((total, result) => total + result.errorCount, 0);
-const warningCount = results.reduce((total, result) => total + result.warningCount, 0);
-console.log(`ESLint checked ${results.length} files: ${errorCount} errors, ${warningCount} warnings.`);
+const errorCount = results.reduce(
+  (total, result) => total + result.errorCount,
+  0,
+);
+const warningCount = results.reduce(
+  (total, result) => total + result.warningCount,
+  0,
+);
+console.log(
+  `ESLint checked ${results.length} files: ${errorCount} errors, ${warningCount} warnings.`,
+);
 if (errorCount) process.exitCode = 1;

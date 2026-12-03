@@ -36,6 +36,8 @@ jobs:
         run: npm run --prefix invoice-studio build:meet
       - name: Lint first-party JavaScript
         run: npm run --prefix invoice-studio lint
+      - name: Check formatting
+        run: npm run --prefix invoice-studio format:check
       - name: Check JavaScript syntax
         run: npm run --prefix invoice-studio check
       - name: Run test suite

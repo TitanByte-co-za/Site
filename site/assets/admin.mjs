@@ -1,177 +1,692 @@
-const status=document.querySelector('#admin-status');
-const summary=document.querySelector('#admin-summary');
-const list=document.querySelector('#enquiry-list');
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const status = document.querySelector('#admin-status');
+const summary = document.querySelector('#admin-summary');
+const list = document.querySelector('#enquiry-list');
+const esc = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        char
+      ],
+  );
 
-async function request(path,options={}){
-  const response=await fetch('/api/company/admin'+path,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Object.assign(Error(data.error||'Request failed.'),{status:response.status});
+async function request(path, options = {}) {
+  const response = await fetch('/api/company/admin' + path, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw Object.assign(Error(data.error || 'Request failed.'), {
+      status: response.status,
+    });
   return data;
 }
 
-function showMessage(node,message){node.textContent=message;}
-
-function drawEnquiries(enquiries,assignees=[],emptyMessage='No matching enquiries.'){
-  if(!enquiries.length){list.innerHTML=`<p>${esc(emptyMessage)}</p>`;return;}
-  list.replaceChildren(...enquiries.map(item=>{
-    const card=document.createElement('article');card.className='feature';
-    card.innerHTML=`<h3>${esc(item.reference)} · ${esc(item.name)}</h3><p>${esc(item.service)} · ${esc(item.goal)} · ${esc(item.status)}${item.archivedAt?' · archived':''}</p><p>${esc(item.email)} ${item.phone?`· ${esc(item.phone)}`:''}</p>${assignees.length?`<label>Assign to <select aria-label="Assignee for ${esc(item.reference)}"><option value="">Unassigned</option>${assignees.map(user=>`<option value="${user.id}">${esc(user.username)}</option>`).join('')}</select></label> `:''}<label>Status <select aria-label="Status for ${esc(item.reference)}"><option value="new">New</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="converted">Converted</option><option value="closed">Closed</option></select></label> <label>Internal note <input maxlength="2000" aria-label="Internal note for ${esc(item.reference)}"></label> <button class="btn" type="button">Save update</button>${assignees.length?` <button class="btn secondary" data-archive type="button">${item.archivedAt?'Restore from archive':'Archive'}</button>`:''}<p role="status"></p>`;
-    const select=card.querySelector('select[aria-label^="Status"]');select.value=item.status;
-    const assignee=card.querySelector('select[aria-label^="Assignee"]');if(assignee)assignee.value=item.assignedTo??'';
-    card.querySelector('button').addEventListener('click',async event=>{
-      const button=event.currentTarget,note=card.querySelector('input').value.trim(),message=card.querySelector('[role="status"]');button.disabled=true;
-      try{await request('/enquiries/'+item.id,{method:'PATCH',body:JSON.stringify({status:select.value,...assignee?{assignedTo:assignee.value?Number(assignee.value):null}:{},...note?{note}:{}})});showMessage(message,select.value==='converted'?'Enquiry converted to a CRM prospect.':'Update saved.');card.querySelector('input').value='';await load();}
-      catch(error){showMessage(message,error.message);}finally{button.disabled=false;}
-    });
-    card.querySelector('[data-archive]')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await request('/enquiries/'+item.id,{method:'PATCH',body:JSON.stringify({archived:!item.archivedAt})});await load();}catch(error){showMessage(card.querySelector('[role="status"]'),error.message);button.disabled=false;}});
-    return card;
-  }));
+function showMessage(node, message) {
+  node.textContent = message;
 }
 
-function draftForm(customer,quote=null){
-  const form=document.createElement('form');form.className='feature';form.innerHTML=`<h4>${quote?'Edit draft '+esc(quote.reference):'Create an unapproved quote draft'}</h4>
-    <label>Draft title <input name="title" maxlength="160" required value="${esc(quote?.title||'')}" placeholder="Describe the work"></label>
+function drawEnquiries(
+  enquiries,
+  assignees = [],
+  emptyMessage = 'No matching enquiries.',
+) {
+  if (!enquiries.length) {
+    list.innerHTML = `<p>${esc(emptyMessage)}</p>`;
+    return;
+  }
+  list.replaceChildren(
+    ...enquiries.map((item) => {
+      const card = document.createElement('article');
+      card.className = 'feature';
+      card.innerHTML = `<h3>${esc(item.reference)} · ${esc(item.name)}</h3><p>${esc(item.service)} · ${esc(item.goal)} · ${esc(item.status)}${item.archivedAt ? ' · archived' : ''}</p><p>${esc(item.email)} ${item.phone ? `· ${esc(item.phone)}` : ''}</p>${assignees.length ? `<label>Assign to <select aria-label="Assignee for ${esc(item.reference)}"><option value="">Unassigned</option>${assignees.map((user) => `<option value="${user.id}">${esc(user.username)}</option>`).join('')}</select></label> ` : ''}<label>Status <select aria-label="Status for ${esc(item.reference)}"><option value="new">New</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="converted">Converted</option><option value="closed">Closed</option></select></label> <label>Internal note <input maxlength="2000" aria-label="Internal note for ${esc(item.reference)}"></label> <button class="btn" type="button">Save update</button>${assignees.length ? ` <button class="btn secondary" data-archive type="button">${item.archivedAt ? 'Restore from archive' : 'Archive'}</button>` : ''}<p role="status"></p>`;
+      const select = card.querySelector('select[aria-label^="Status"]');
+      select.value = item.status;
+      const assignee = card.querySelector('select[aria-label^="Assignee"]');
+      if (assignee) assignee.value = item.assignedTo ?? '';
+      card.querySelector('button').addEventListener('click', async (event) => {
+        const button = event.currentTarget,
+          note = card.querySelector('input').value.trim(),
+          message = card.querySelector('[role="status"]');
+        button.disabled = true;
+        try {
+          await request('/enquiries/' + item.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              status: select.value,
+              ...(assignee
+                ? { assignedTo: assignee.value ? Number(assignee.value) : null }
+                : {}),
+              ...(note ? { note } : {}),
+            }),
+          });
+          showMessage(
+            message,
+            select.value === 'converted'
+              ? 'Enquiry converted to a CRM prospect.'
+              : 'Update saved.',
+          );
+          card.querySelector('input').value = '';
+          await load();
+        } catch (error) {
+          showMessage(message, error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+      card
+        .querySelector('[data-archive]')
+        ?.addEventListener('click', async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await request('/enquiries/' + item.id, {
+              method: 'PATCH',
+              body: JSON.stringify({ archived: !item.archivedAt }),
+            });
+            await load();
+          } catch (error) {
+            showMessage(card.querySelector('[role="status"]'), error.message);
+            button.disabled = false;
+          }
+        });
+      return card;
+    }),
+  );
+}
+
+function draftForm(customer, quote = null) {
+  const form = document.createElement('form');
+  form.className = 'feature';
+  form.innerHTML = `<h4>${quote ? 'Edit draft ' + esc(quote.reference) : 'Create an unapproved quote draft'}</h4>
+    <label>Draft title <input name="title" maxlength="160" required value="${esc(quote?.title || '')}" placeholder="Describe the work"></label>
     <div data-lines></div><button class="btn secondary" type="button" data-add>Add line item</button>
     <p>Saved drafts cannot be sent or exported. Currency, VAT and terms stay unset by default; manually entered values remain unapproved draft data.</p>
     <button class="btn" type="submit">Save draft</button><button class="btn secondary" type="button" data-cancel>Cancel</button><p role="status"></p>`;
-  const lineHost=form.querySelector('[data-lines]');
-  const addLine=line=>{const section=document.createElement('fieldset');section.innerHTML=`<legend>Line item</legend><label>Description <input name="description" maxlength="300" required value="${esc(line?.description||'')}"></label><label>Quantity <input name="quantity" type="number" min="0.001" max="1000" step="0.001" required value="${line?.quantityMilli?line.quantityMilli/1000:1}"></label><label>Unit price in minor units (optional) <input name="price" type="number" min="0" step="1" value="${line?.unitPriceCents??''}"></label><button type="button" class="btn secondary" data-remove>Remove line</button>`;section.querySelector('[data-remove]').addEventListener('click',()=>{if(lineHost.children.length>1)section.remove();});lineHost.append(section);};
-  for(const line of quote?.lines||[null])addLine(line);
-  form.querySelector('[data-add]').addEventListener('click',()=>addLine(null));
-  form.querySelector('[data-cancel]').addEventListener('click',()=>form.remove());
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector('[role="status"]');button.disabled=true;
-    const lineItems=Array.from(lineHost.children,section=>{const quantityMilli=Math.round(Number(section.querySelector('[name="quantity"]').value)*1000),price=section.querySelector('[name="price"]').value.trim();return {description:section.querySelector('[name="description"]').value,quantityMilli,unitPriceCents:price===''?null:Number(price)};});
-    const payload={title:form.elements.title.value,lineItems};
-    try{
-      if(quote){const optional={};if(quote.currency)optional.currency=quote.currency;if(quote.vat_rate_bps!==null&&quote.vat_rate_bps!==undefined)optional.vatRateBps=quote.vat_rate_bps;if(quote.expires_on)optional.expiresOn=quote.expires_on;await request('/quotes/'+quote.id,{method:'PATCH',body:JSON.stringify({...payload,...optional})});}
-      else await request('/customers/'+customer.id+'/quotes',{method:'POST',body:JSON.stringify(payload)});
+  const lineHost = form.querySelector('[data-lines]');
+  const addLine = (line) => {
+    const section = document.createElement('fieldset');
+    section.innerHTML = `<legend>Line item</legend><label>Description <input name="description" maxlength="300" required value="${esc(line?.description || '')}"></label><label>Quantity <input name="quantity" type="number" min="0.001" max="1000" step="0.001" required value="${line?.quantityMilli ? line.quantityMilli / 1000 : 1}"></label><label>Unit price in minor units (optional) <input name="price" type="number" min="0" step="1" value="${line?.unitPriceCents ?? ''}"></label><button type="button" class="btn secondary" data-remove>Remove line</button>`;
+    section.querySelector('[data-remove]').addEventListener('click', () => {
+      if (lineHost.children.length > 1) section.remove();
+    });
+    lineHost.append(section);
+  };
+  for (const line of quote?.lines || [null]) addLine(line);
+  form
+    .querySelector('[data-add]')
+    .addEventListener('click', () => addLine(null));
+  form
+    .querySelector('[data-cancel]')
+    .addEventListener('click', () => form.remove());
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]'),
+      message = form.querySelector('[role="status"]');
+    button.disabled = true;
+    const lineItems = Array.from(lineHost.children, (section) => {
+      const quantityMilli = Math.round(
+          Number(section.querySelector('[name="quantity"]').value) * 1000,
+        ),
+        price = section.querySelector('[name="price"]').value.trim();
+      return {
+        description: section.querySelector('[name="description"]').value,
+        quantityMilli,
+        unitPriceCents: price === '' ? null : Number(price),
+      };
+    });
+    const payload = { title: form.elements.title.value, lineItems };
+    try {
+      if (quote) {
+        const optional = {};
+        if (quote.currency) optional.currency = quote.currency;
+        if (quote.vat_rate_bps !== null && quote.vat_rate_bps !== undefined)
+          optional.vatRateBps = quote.vat_rate_bps;
+        if (quote.expires_on) optional.expiresOn = quote.expires_on;
+        await request('/quotes/' + quote.id, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...payload, ...optional }),
+        });
+      } else
+        await request('/customers/' + customer.id + '/quotes', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
       await load();
-    }catch(error){showMessage(message,error.message);button.disabled=false;}
+    } catch (error) {
+      showMessage(message, error.message);
+      button.disabled = false;
+    }
   });
   return form;
 }
 
-async function drawQuotes(){
-  const host=document.querySelector('#quote-list');if(!host)return;
-  const {quotes}=await request('/quotes');
-  if(!quotes.length){host.innerHTML='<p>No quote drafts yet.</p>';return;}
-  host.replaceChildren(...quotes.map(quote=>{
-    const card=document.createElement('article');card.className='feature';
-    const amount=quote.subtotalCents===null?'Unpriced':quote.currency?new Intl.NumberFormat('en-ZA',{style:'currency',currency:quote.currency}).format((quote.totalCents??quote.subtotalCents)/100):'Calculated amount · currency unset';
-    card.innerHTML=`<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button><p role="status"></p><div></div>`;
-    card.querySelector('[data-edit]').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const full=await request('/quotes/'+quote.id);card.querySelector('div').replaceChildren(draftForm(null,full));}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
-    card.querySelector('[data-pdf]').addEventListener('click',async event=>{
-      const button=event.currentTarget,message=card.querySelector('[role="status"]');button.disabled=true;
-      try{
-        const response=await fetch('/api/company/admin/quotes/'+quote.id+'/draft.pdf');
-        if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'PDF download failed.');}
-        const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download=quote.reference+'.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showMessage(message,'Internal draft PDF downloaded. It is not an offer.');
-      }catch(error){showMessage(message,error.message);}finally{button.disabled=false;}
-    });
-    return card;
-  }));
-}
-
-function drawOverview(data,stats){
-  if(data.role==='technical'){
-    summary.innerHTML=`<p><strong>${stats.total||0}</strong> assigned enquiries · <strong>${data.assignedEnquiries}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>`;return;
+async function drawQuotes() {
+  const host = document.querySelector('#quote-list');
+  if (!host) return;
+  const { quotes } = await request('/quotes');
+  if (!quotes.length) {
+    host.innerHTML = '<p>No quote drafts yet.</p>';
+    return;
   }
-  const quoteCounts=Object.fromEntries(data.quotes.map(item=>[item.status,item.count]));
-  const recent=data.recentActivity?.length?data.recentActivity.slice(0,8).map(item=>`<li>${esc(item.action)} · ${esc(item.entityType)} #${esc(item.entityId)} · ${esc(item.createdAt)}</li>`).join(''):'<li>No activity recorded.</li>';
-  const canRetryNotifications=['admin','super_admin'].includes(data.role);
-  const notifications=data.pendingNotificationRows?.length?data.pendingNotificationRows.map(item=>{
-    const uncertain=item.status==='uncertain',retryable=canRetryNotifications&&(uncertain||item.status==='failed');
-    const detail=uncertain?' · delivery may have reached the recipient; retry can create a duplicate':item.status==='pending'?' · waiting for SMTP delivery':'';
-    return `<li>${esc(item.reference)} · ${esc(item.status)} · ${esc(item.createdAt)}${detail}${retryable?` <button class="btn secondary" type="button" data-notification-retry="${esc(item.id)}" data-duplicate-risk="${uncertain}">${uncertain?'Review and queue retry':'Queue retry'}</button>`:''}<span role="status" data-notification-retry-status></span></li>`;
-  }).join(''):'<li>No queued notification records.</li>';
-  summary.innerHTML=`<p><strong>${stats.total||0}</strong> enquiries · <strong>${stats.new||0}</strong> new · <strong>${stats.inProgress||0}</strong> in progress · <strong>${stats.waiting||0}</strong> waiting · <strong>${stats.converted||0}</strong> converted · <strong>${stats.closed||0}</strong> closed</p><p><strong>${data.customerCount}</strong> CRM prospects/customers · <strong>${quoteCounts.draft||0}</strong> quote drafts · <strong>${data.pendingNotifications}</strong> queued/sending notices · <strong>${data.failedNotifications}</strong> failed · <strong>${data.uncertainNotifications}</strong> uncertain · <strong>${data.outstandingActions}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>${data.role==='management_readonly'?'':`<h2>Notification queue</h2><ul>${notifications}</ul><h2>Recent activity</h2><ul>${recent}</ul>`}`;
-  for(const button of summary.querySelectorAll('[data-notification-retry]'))button.addEventListener('click',async event=>{
-    const control=event.currentTarget,uncertain=control.dataset.duplicateRisk==='true';
-    if(uncertain&&!window.confirm('The alert may already have reached the recipient. Queueing it again can send a duplicate. Continue?'))return;
-    control.disabled=true;
-    try{
-      await request('/notifications/'+encodeURIComponent(control.dataset.notificationRetry)+'/retry',{method:'POST',body:JSON.stringify(uncertain?{acknowledgePossibleDuplicate:true}:{})});
-      await load();
-    }catch(error){showMessage(control.parentElement.querySelector('[data-notification-retry-status]'),error.message);control.disabled=false;}
+  host.replaceChildren(
+    ...quotes.map((quote) => {
+      const card = document.createElement('article');
+      card.className = 'feature';
+      const amount =
+        quote.subtotalCents === null
+          ? 'Unpriced'
+          : quote.currency
+            ? new Intl.NumberFormat('en-ZA', {
+                style: 'currency',
+                currency: quote.currency,
+              }).format((quote.totalCents ?? quote.subtotalCents) / 100)
+            : 'Calculated amount · currency unset';
+      card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button><p role="status"></p><div></div>`;
+      card
+        .querySelector('[data-edit]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            const full = await request('/quotes/' + quote.id);
+            card.querySelector('div').replaceChildren(draftForm(null, full));
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      card
+        .querySelector('[data-pdf]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            message = card.querySelector('[role="status"]');
+          button.disabled = true;
+          try {
+            const response = await fetch(
+              '/api/company/admin/quotes/' + quote.id + '/draft.pdf',
+            );
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}));
+              throw Error(data.error || 'PDF download failed.');
+            }
+            const url = URL.createObjectURL(await response.blob()),
+              link = document.createElement('a');
+            link.href = url;
+            link.download = quote.reference + '.pdf';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showMessage(
+              message,
+              'Internal draft PDF downloaded. It is not an offer.',
+            );
+          } catch (error) {
+            showMessage(message, error.message);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      return card;
+    }),
+  );
+}
+
+function drawOverview(data, stats) {
+  if (data.role === 'technical') {
+    summary.innerHTML = `<p><strong>${stats.total || 0}</strong> assigned enquiries · <strong>${data.assignedEnquiries}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>`;
+    return;
+  }
+  const quoteCounts = Object.fromEntries(
+    data.quotes.map((item) => [item.status, item.count]),
+  );
+  const recent = data.recentActivity?.length
+    ? data.recentActivity
+        .slice(0, 8)
+        .map(
+          (item) =>
+            `<li>${esc(item.action)} · ${esc(item.entityType)} #${esc(item.entityId)} · ${esc(item.createdAt)}</li>`,
+        )
+        .join('')
+    : '<li>No activity recorded.</li>';
+  const canRetryNotifications = ['admin', 'super_admin'].includes(data.role);
+  const notifications = data.pendingNotificationRows?.length
+    ? data.pendingNotificationRows
+        .map((item) => {
+          const uncertain = item.status === 'uncertain',
+            retryable =
+              canRetryNotifications && (uncertain || item.status === 'failed');
+          const detail = uncertain
+            ? ' · delivery may have reached the recipient; retry can create a duplicate'
+            : item.status === 'pending'
+              ? ' · waiting for SMTP delivery'
+              : '';
+          return `<li>${esc(item.reference)} · ${esc(item.status)} · ${esc(item.createdAt)}${detail}${retryable ? ` <button class="btn secondary" type="button" data-notification-retry="${esc(item.id)}" data-duplicate-risk="${uncertain}">${uncertain ? 'Review and queue retry' : 'Queue retry'}</button>` : ''}<span role="status" data-notification-retry-status></span></li>`;
+        })
+        .join('')
+    : '<li>No queued notification records.</li>';
+  summary.innerHTML = `<p><strong>${stats.total || 0}</strong> enquiries · <strong>${stats.new || 0}</strong> new · <strong>${stats.inProgress || 0}</strong> in progress · <strong>${stats.waiting || 0}</strong> waiting · <strong>${stats.converted || 0}</strong> converted · <strong>${stats.closed || 0}</strong> closed</p><p><strong>${data.customerCount}</strong> CRM prospects/customers · <strong>${quoteCounts.draft || 0}</strong> quote drafts · <strong>${data.pendingNotifications}</strong> queued/sending notices · <strong>${data.failedNotifications}</strong> failed · <strong>${data.uncertainNotifications}</strong> uncertain · <strong>${data.outstandingActions}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>${data.role === 'management_readonly' ? '' : `<h2>Notification queue</h2><ul>${notifications}</ul><h2>Recent activity</h2><ul>${recent}</ul>`}`;
+  for (const button of summary.querySelectorAll('[data-notification-retry]'))
+    button.addEventListener('click', async (event) => {
+      const control = event.currentTarget,
+        uncertain = control.dataset.duplicateRisk === 'true';
+      if (
+        uncertain &&
+        !window.confirm(
+          'The alert may already have reached the recipient. Queueing it again can send a duplicate. Continue?',
+        )
+      )
+        return;
+      control.disabled = true;
+      try {
+        await request(
+          '/notifications/' +
+            encodeURIComponent(control.dataset.notificationRetry) +
+            '/retry',
+          {
+            method: 'POST',
+            body: JSON.stringify(
+              uncertain ? { acknowledgePossibleDuplicate: true } : {},
+            ),
+          },
+        );
+        await load();
+      } catch (error) {
+        showMessage(
+          control.parentElement.querySelector(
+            '[data-notification-retry-status]',
+          ),
+          error.message,
+        );
+        control.disabled = false;
+      }
+    });
+}
+
+async function drawCustomers(query = '') {
+  const host = document.querySelector('#customer-list');
+  if (!host) return;
+  const data = await request(
+    '/customers' + (query ? '?q=' + encodeURIComponent(query) : ''),
+  );
+  if (!data.customers.length) {
+    host.innerHTML = `<p>${query ? 'No CRM records match this search.' : 'No CRM records yet. Convert an enquiry to create a prospect.'}</p>`;
+    return;
+  }
+  host.replaceChildren(
+    ...data.customers.map((customer) => {
+      const row = document.createElement('article');
+      row.className = 'feature';
+      row.innerHTML = `<h3>${esc(customer.name)}</h3><p>${esc(customer.business)} · ${esc(customer.status)} · from ${esc(customer.enquiryReference)}</p><p>${esc(customer.email)} ${customer.phone ? `· ${esc(customer.phone)}` : ''}</p><details><summary>Customer profile and internal notes</summary><p>${esc(customer.service)}</p><label>Internal note <input maxlength="2000" aria-label="Note for ${esc(customer.name)}"></label> <button type="button" class="btn" data-note-save>Save note</button><p role="status" data-note-status></p><fieldset data-customer-edit><legend>Customer details</legend><label>Name <input name="name" maxlength="100" value="${esc(customer.name)}" required></label><label>Email <input name="email" type="email" maxlength="254" value="${esc(customer.email)}" required></label><label>Phone <input name="phone" maxlength="32" value="${esc(customer.phone)}"></label><label>Business <input name="business" maxlength="150" value="${esc(customer.business)}"></label><label>Customer status <select name="status"><option value="prospect">Prospect</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="button" class="btn secondary" data-customer-save>Save customer details</button><p role="status" data-customer-status></p></fieldset></details><details data-projects><summary>Projects</summary><button type="button" class="btn secondary" data-project-refresh>Refresh projects</button> <button type="button" class="btn secondary" data-project-new>New project</button><div data-project-list><p>Open Projects to load this customer's project list.</p></div><form data-project-form hidden><label>Project title <input name="title" maxlength="120" required></label><label>Description <textarea name="description" maxlength="2000" rows="3"></textarea></label><button type="submit" class="btn">Create project</button><p role="status"></p></form></details><details data-customer-quotes><summary>Quotes</summary><div data-customer-quote-list><p>Open Quotes to load this customer's quote list.</p></div></details><details data-customer-activity><summary>Recorded activity</summary><div data-customer-activity-list><p>Open Recorded activity to load this customer's audited changes.</p></div></details><button type="button" class="btn secondary" data-quote-new>New quote draft</button><div data-quote-form></div>`;
+      const detailFields = row.querySelector('[data-customer-edit]');
+      detailFields.elements.status.value = customer.status;
+      row
+        .querySelector('[data-note-save]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            note = row.querySelector('[aria-label^="Note for"]').value.trim(),
+            message = row.querySelector('[data-note-status]');
+          button.disabled = true;
+          try {
+            await request('/customers/' + customer.id, {
+              method: 'PATCH',
+              body: JSON.stringify({ note }),
+            });
+            showMessage(message, 'Note saved.');
+            row.querySelector('[aria-label^="Note for"]').value = '';
+          } catch (error) {
+            showMessage(message, error.message);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      row
+        .querySelector('[data-customer-save]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            message = row.querySelector('[data-customer-status]');
+          button.disabled = true;
+          try {
+            await request('/customers/' + customer.id, {
+              method: 'PATCH',
+              body: JSON.stringify(
+                Object.fromEntries(
+                  ['name', 'email', 'phone', 'business', 'status'].map(
+                    (key) => [key, detailFields.elements[key].value],
+                  ),
+                ),
+              ),
+            });
+            showMessage(message, 'Customer details saved and audited.');
+          } catch (error) {
+            showMessage(message, error.message);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      const projectDetails = row.querySelector('[data-projects]'),
+        projectList = row.querySelector('[data-project-list]'),
+        projectForm = row.querySelector('[data-project-form]');
+      const loadProjects = async () => {
+        const details = await request('/customers/' + customer.id);
+        if (!details.projects.length) {
+          projectList.innerHTML =
+            '<p>No projects are recorded for this customer.</p>';
+          return;
+        }
+        projectList.replaceChildren(
+          ...details.projects.map((project) => {
+            const card = document.createElement('article');
+            card.className = 'feature';
+            card.innerHTML = `<h4>${esc(project.reference)}</h4><label>Project title <input name="title" maxlength="120" value="${esc(project.title)}" aria-label="Project title for ${esc(project.reference)}"></label><label>Description <textarea name="description" maxlength="2000" aria-label="Project description for ${esc(project.reference)}">${esc(project.description)}</textarea></label><label>Status <select aria-label="Project status for ${esc(project.reference)}"><option value="planning">Planning</option><option value="active">Active</option><option value="on_hold">On hold</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label> <button type="button" class="btn secondary">Save project</button><p role="status"></p>`;
+            const select = card.querySelector('select');
+            select.value = project.status;
+            card
+              .querySelector('button')
+              .addEventListener('click', async (event) => {
+                const button = event.currentTarget,
+                  message = card.querySelector('[role="status"]');
+                button.disabled = true;
+                try {
+                  await request('/projects/' + project.id, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                      title: card.querySelector('[name="title"]').value,
+                      description: card.querySelector('[name="description"]')
+                        .value,
+                      status: select.value,
+                    }),
+                  });
+                  showMessage(message, 'Project updated.');
+                } catch (error) {
+                  showMessage(message, error.message);
+                } finally {
+                  button.disabled = false;
+                }
+              });
+            return card;
+          }),
+        );
+      };
+      row
+        .querySelector('[data-project-refresh]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await loadProjects();
+          } catch (error) {
+            showMessage(status, error.message);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      projectDetails.addEventListener('toggle', () => {
+        if (projectDetails.open)
+          void loadProjects().catch((error) =>
+            showMessage(status, error.message),
+          );
+      });
+      row.querySelector('[data-project-new]').addEventListener('click', () => {
+        projectForm.hidden = !projectForm.hidden;
+      });
+      projectForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = projectForm.querySelector('[type="submit"]'),
+          message = projectForm.querySelector('[role="status"]');
+        button.disabled = true;
+        try {
+          await request('/customers/' + customer.id + '/projects', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: projectForm.elements.title.value,
+              description: projectForm.elements.description.value,
+            }),
+          });
+          projectForm.reset();
+          projectForm.hidden = true;
+          await loadProjects();
+        } catch (error) {
+          showMessage(message, error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+      const quoteDetails = row.querySelector('[data-customer-quotes]'),
+        quoteList = row.querySelector('[data-customer-quote-list]');
+      quoteDetails.addEventListener('toggle', () => {
+        if (!quoteDetails.open) return;
+        void request('/customers/' + customer.id)
+          .then((details) => {
+            if (!details.quotes.length) {
+              quoteList.innerHTML =
+                '<p>No quotes are recorded for this customer.</p>';
+              return;
+            }
+            quoteList.replaceChildren(
+              ...details.quotes.map((quote) => {
+                const item = document.createElement('p');
+                item.textContent = `${quote.reference} · ${quote.title} · ${quote.status}`;
+                return item;
+              }),
+            );
+          })
+          .catch((error) => showMessage(status, error.message));
+      });
+      const activityDetails = row.querySelector('[data-customer-activity]'),
+        activityList = row.querySelector('[data-customer-activity-list]');
+      activityDetails.addEventListener('toggle', () => {
+        if (!activityDetails.open) return;
+        void request('/customers/' + customer.id)
+          .then((details) => {
+            if (!details.activity.length) {
+              activityList.innerHTML =
+                '<p>No audited activity is recorded for this customer.</p>';
+              return;
+            }
+            const items = details.activity.map((entry) => {
+                const item = document.createElement('li');
+                item.textContent = `${entry.action} · ${entry.actor || 'Former staff account'} · ${entry.createdAt}`;
+                return item;
+              }),
+              list = document.createElement('ul');
+            list.append(...items);
+            activityList.replaceChildren(list);
+          })
+          .catch((error) => showMessage(status, error.message));
+      });
+      row
+        .querySelector('[data-quote-new]')
+        .addEventListener('click', (event) => {
+          event.currentTarget.disabled = true;
+          row
+            .querySelector('[data-quote-form]')
+            .replaceChildren(draftForm(customer));
+        });
+      return row;
+    }),
+  );
+}
+
+async function drawStaff() {
+  const section = document.querySelector('#staff-section'),
+    host = document.querySelector('#staff-list');
+  section.hidden = false;
+  const data = await request('/staff');
+  host.replaceChildren(
+    ...data.staff.map((member) => {
+      const card = document.createElement('article');
+      card.className = 'feature';
+      card.innerHTML = `<h3>${esc(member.username)} · ${esc(member.role)} · ${esc(member.status)}</h3>${data.canChangeRoles ? `<label>Role <select aria-label="Role for ${esc(member.username)}"><option value="super_admin">Super administrator</option><option value="admin">Administrator</option><option value="project_manager">Project manager</option><option value="sales">Sales / Enquiries</option><option value="technical">Technical staff</option><option value="management_readonly">Read-only management</option></select></label> <button class="btn secondary" type="button" data-role>Save role</button>` : ''} <button class="btn secondary" type="button" data-status ${member.id === data.actorId ? 'disabled' : ''}>${member.status === 'active' ? 'Suspend account' : 'Reactivate account'}</button> <button class="btn secondary" type="button" data-revoke ${member.id === data.actorId || member.status === 'suspended' ? 'disabled' : ''}>Revoke sessions</button><p role="status"></p>`;
+      if (data.canChangeRoles) {
+        const select = card.querySelector('select');
+        select.value = member.role;
+        card
+          .querySelector('[data-role]')
+          .addEventListener('click', async (event) => {
+            const button = event.currentTarget,
+              message = card.querySelector('[role="status"]');
+            button.disabled = true;
+            try {
+              await request('/staff/' + member.id + '/role', {
+                method: 'PUT',
+                body: JSON.stringify({ role: select.value }),
+              });
+              showMessage(message, 'Staff role saved and audited.');
+            } catch (error) {
+              showMessage(message, error.message);
+            } finally {
+              button.disabled = false;
+            }
+          });
+      }
+      card
+        .querySelector('[data-status]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            message = card.querySelector('[role="status"]'),
+            status = member.status === 'active' ? 'suspended' : 'active';
+          button.disabled = true;
+          try {
+            const result = await request('/staff/' + member.id + '/status', {
+              method: 'PUT',
+              body: JSON.stringify({ status }),
+            });
+            showMessage(
+              message,
+              status === 'suspended'
+                ? `Account suspended; revoked ${result.revokedSessions} session(s).`
+                : 'Account reactivated.',
+            );
+            await drawStaff();
+          } catch (error) {
+            showMessage(message, error.message);
+            button.disabled = false;
+          }
+        });
+      card
+        .querySelector('[data-revoke]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            message = card.querySelector('[role="status"]');
+          button.disabled = true;
+          try {
+            const result = await request(
+              '/staff/' + member.id + '/sessions/revoke',
+              { method: 'POST', body: JSON.stringify({}) },
+            );
+            showMessage(
+              message,
+              `Revoked ${result.revokedSessions} session(s).`,
+            );
+          } catch (error) {
+            showMessage(message, error.message);
+            button.disabled = false;
+          }
+        });
+      return card;
+    }),
+  );
+}
+
+async function load() {
+  try {
+    const includeArchived =
+      document.querySelector('#enquiry-archived')?.checked;
+    const [data, overview] = await Promise.all([
+      request(includeArchived ? '?includeArchived=true' : ''),
+      request('/summary'),
+    ]);
+    drawOverview(overview, data.stats);
+    if (data.restricted) {
+      drawEnquiries(
+        [],
+        [],
+        'Enquiry details are restricted for this role. The overview above contains aggregate counts.',
+      );
+      document.querySelector('#enquiry-search').closest('label').hidden = true;
+      document.querySelector('#enquiry-status').closest('label').hidden = true;
+      document.querySelector('#enquiry-archived').closest('label').hidden =
+        true;
+      document.querySelector('#customer-list').closest('.section').hidden =
+        true;
+      document.querySelector('#quote-list').closest('.section').hidden = true;
+      status.textContent =
+        'Read-only management summary. Personal customer and enquiry details are restricted.';
+      return;
+    }
+    drawEnquiries(
+      data.enquiries,
+      data.assignees || [],
+      data.role === 'technical'
+        ? 'No enquiries are assigned to this account.'
+        : data.stats.total === 0
+          ? 'No enquiries have been received.'
+          : 'No matching enquiries.',
+    );
+    if (data.role === 'technical') {
+      document.querySelector('#enquiry-search').closest('label').hidden = true;
+      document.querySelector('#enquiry-status').closest('label').hidden = true;
+      document.querySelector('#enquiry-archived').closest('label').hidden =
+        true;
+      document.querySelector('#customer-list').closest('.section').hidden =
+        true;
+      document.querySelector('#quote-list').closest('.section').hidden = true;
+      status.textContent =
+        'Technical staff view is limited to enquiries assigned to this account.';
+      return;
+    }
+    await drawCustomers(
+      document.querySelector('#customer-search')?.value || '',
+    );
+    await drawQuotes();
+    if (['admin', 'super_admin'].includes(data.role)) await drawStaff();
+    status.textContent = 'Live data from the TitanByte database.';
+  } catch (error) {
+    if (error.status === 401) {
+      location.assign('/account/?next=admin');
+      return;
+    }
+    status.textContent =
+      error.status === 403
+        ? 'This account does not have a company staff role. Ask an authorised administrator to assign one.'
+        : error.message;
+  }
+}
+
+document
+  .querySelector('#customer-search')
+  ?.addEventListener('input', (event) => {
+    void drawCustomers(event.currentTarget.value).catch((error) =>
+      showMessage(status, error.message),
+    );
   });
+async function filterEnquiries() {
+  const query = document.querySelector('#enquiry-search').value.trim(),
+    state = document.querySelector('#enquiry-status').value,
+    includeArchived = document.querySelector('#enquiry-archived').checked,
+    params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (state) params.set('status', state);
+  if (includeArchived) params.set('includeArchived', 'true');
+  try {
+    const data = await request('?' + params);
+    drawEnquiries(data.enquiries, data.assignees || []);
+  } catch (error) {
+    showMessage(status, error.message);
+  }
 }
-
-async function drawCustomers(query=''){
-  const host=document.querySelector('#customer-list');if(!host)return;
-  const data=await request('/customers'+(query?'?q='+encodeURIComponent(query):''));
-  if(!data.customers.length){host.innerHTML=`<p>${query?'No CRM records match this search.':'No CRM records yet. Convert an enquiry to create a prospect.'}</p>`;return;}
-  host.replaceChildren(...data.customers.map(customer=>{
-    const row=document.createElement('article');row.className='feature';
-    row.innerHTML=`<h3>${esc(customer.name)}</h3><p>${esc(customer.business)} · ${esc(customer.status)} · from ${esc(customer.enquiryReference)}</p><p>${esc(customer.email)} ${customer.phone?`· ${esc(customer.phone)}`:''}</p><details><summary>Customer profile and internal notes</summary><p>${esc(customer.service)}</p><label>Internal note <input maxlength="2000" aria-label="Note for ${esc(customer.name)}"></label> <button type="button" class="btn" data-note-save>Save note</button><p role="status" data-note-status></p><fieldset data-customer-edit><legend>Customer details</legend><label>Name <input name="name" maxlength="100" value="${esc(customer.name)}" required></label><label>Email <input name="email" type="email" maxlength="254" value="${esc(customer.email)}" required></label><label>Phone <input name="phone" maxlength="32" value="${esc(customer.phone)}"></label><label>Business <input name="business" maxlength="150" value="${esc(customer.business)}"></label><label>Customer status <select name="status"><option value="prospect">Prospect</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="button" class="btn secondary" data-customer-save>Save customer details</button><p role="status" data-customer-status></p></fieldset></details><details data-projects><summary>Projects</summary><button type="button" class="btn secondary" data-project-refresh>Refresh projects</button> <button type="button" class="btn secondary" data-project-new>New project</button><div data-project-list><p>Open Projects to load this customer's project list.</p></div><form data-project-form hidden><label>Project title <input name="title" maxlength="120" required></label><label>Description <textarea name="description" maxlength="2000" rows="3"></textarea></label><button type="submit" class="btn">Create project</button><p role="status"></p></form></details><details data-customer-quotes><summary>Quotes</summary><div data-customer-quote-list><p>Open Quotes to load this customer's quote list.</p></div></details><details data-customer-activity><summary>Recorded activity</summary><div data-customer-activity-list><p>Open Recorded activity to load this customer's audited changes.</p></div></details><button type="button" class="btn secondary" data-quote-new>New quote draft</button><div data-quote-form></div>`;
-    const detailFields=row.querySelector('[data-customer-edit]');detailFields.elements.status.value=customer.status;
-    row.querySelector('[data-note-save]').addEventListener('click',async event=>{const button=event.currentTarget,note=row.querySelector('[aria-label^="Note for"]').value.trim(),message=row.querySelector('[data-note-status]');button.disabled=true;try{await request('/customers/'+customer.id,{method:'PATCH',body:JSON.stringify({note})});showMessage(message,'Note saved.');row.querySelector('[aria-label^="Note for"]').value='';}catch(error){showMessage(message,error.message);}finally{button.disabled=false;}});
-    row.querySelector('[data-customer-save]').addEventListener('click',async event=>{const button=event.currentTarget,message=row.querySelector('[data-customer-status]');button.disabled=true;try{await request('/customers/'+customer.id,{method:'PATCH',body:JSON.stringify(Object.fromEntries(['name','email','phone','business','status'].map(key=>[key,detailFields.elements[key].value])))});showMessage(message,'Customer details saved and audited.');}catch(error){showMessage(message,error.message);}finally{button.disabled=false;}});
-    const projectDetails=row.querySelector('[data-projects]'),projectList=row.querySelector('[data-project-list]'),projectForm=row.querySelector('[data-project-form]');
-    const loadProjects=async()=>{
-      const details=await request('/customers/'+customer.id);
-      if(!details.projects.length){projectList.innerHTML='<p>No projects are recorded for this customer.</p>';return;}
-      projectList.replaceChildren(...details.projects.map(project=>{
-        const card=document.createElement('article');card.className='feature';
-        card.innerHTML=`<h4>${esc(project.reference)}</h4><label>Project title <input name="title" maxlength="120" value="${esc(project.title)}" aria-label="Project title for ${esc(project.reference)}"></label><label>Description <textarea name="description" maxlength="2000" aria-label="Project description for ${esc(project.reference)}">${esc(project.description)}</textarea></label><label>Status <select aria-label="Project status for ${esc(project.reference)}"><option value="planning">Planning</option><option value="active">Active</option><option value="on_hold">On hold</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label> <button type="button" class="btn secondary">Save project</button><p role="status"></p>`;
-        const select=card.querySelector('select');select.value=project.status;
-        card.querySelector('button').addEventListener('click',async event=>{const button=event.currentTarget,message=card.querySelector('[role="status"]');button.disabled=true;try{await request('/projects/'+project.id,{method:'PATCH',body:JSON.stringify({title:card.querySelector('[name="title"]').value,description:card.querySelector('[name="description"]').value,status:select.value})});showMessage(message,'Project updated.');}catch(error){showMessage(message,error.message);}finally{button.disabled=false;}});
-        return card;
-      }));
-    };
-    row.querySelector('[data-project-refresh]').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await loadProjects();}catch(error){showMessage(status,error.message);}finally{button.disabled=false;}});
-    projectDetails.addEventListener('toggle',()=>{if(projectDetails.open)void loadProjects().catch(error=>showMessage(status,error.message));});
-    row.querySelector('[data-project-new]').addEventListener('click',()=>{projectForm.hidden=!projectForm.hidden;});
-    projectForm.addEventListener('submit',async event=>{event.preventDefault();const button=projectForm.querySelector('[type="submit"]'),message=projectForm.querySelector('[role="status"]');button.disabled=true;try{await request('/customers/'+customer.id+'/projects',{method:'POST',body:JSON.stringify({title:projectForm.elements.title.value,description:projectForm.elements.description.value})});projectForm.reset();projectForm.hidden=true;await loadProjects();}catch(error){showMessage(message,error.message);}finally{button.disabled=false;}});
-    const quoteDetails=row.querySelector('[data-customer-quotes]'),quoteList=row.querySelector('[data-customer-quote-list]');
-    quoteDetails.addEventListener('toggle',()=>{if(!quoteDetails.open)return;void request('/customers/'+customer.id).then(details=>{if(!details.quotes.length){quoteList.innerHTML='<p>No quotes are recorded for this customer.</p>';return;}quoteList.replaceChildren(...details.quotes.map(quote=>{const item=document.createElement('p');item.textContent=`${quote.reference} · ${quote.title} · ${quote.status}`;return item;}));}).catch(error=>showMessage(status,error.message));});
-    const activityDetails=row.querySelector('[data-customer-activity]'),activityList=row.querySelector('[data-customer-activity-list]');
-    activityDetails.addEventListener('toggle',()=>{if(!activityDetails.open)return;void request('/customers/'+customer.id).then(details=>{if(!details.activity.length){activityList.innerHTML='<p>No audited activity is recorded for this customer.</p>';return;}const items=details.activity.map(entry=>{const item=document.createElement('li');item.textContent=`${entry.action} · ${entry.actor||'Former staff account'} · ${entry.createdAt}`;return item;}),list=document.createElement('ul');list.append(...items);activityList.replaceChildren(list);}).catch(error=>showMessage(status,error.message));});
-    row.querySelector('[data-quote-new]').addEventListener('click',event=>{event.currentTarget.disabled=true;row.querySelector('[data-quote-form]').replaceChildren(draftForm(customer));});
-    return row;
-  }));
-}
-
-async function drawStaff(){
-  const section=document.querySelector('#staff-section'),host=document.querySelector('#staff-list');
-  section.hidden=false;
-  const data=await request('/staff');
-  host.replaceChildren(...data.staff.map(member=>{
-    const card=document.createElement('article');card.className='feature';
-    card.innerHTML=`<h3>${esc(member.username)} · ${esc(member.role)} · ${esc(member.status)}</h3>${data.canChangeRoles?`<label>Role <select aria-label="Role for ${esc(member.username)}"><option value="super_admin">Super administrator</option><option value="admin">Administrator</option><option value="project_manager">Project manager</option><option value="sales">Sales / Enquiries</option><option value="technical">Technical staff</option><option value="management_readonly">Read-only management</option></select></label> <button class="btn secondary" type="button" data-role>Save role</button>`:''} <button class="btn secondary" type="button" data-status ${member.id===data.actorId?'disabled':''}>${member.status==='active'?'Suspend account':'Reactivate account'}</button> <button class="btn secondary" type="button" data-revoke ${member.id===data.actorId||member.status==='suspended'?'disabled':''}>Revoke sessions</button><p role="status"></p>`;
-    if(data.canChangeRoles){const select=card.querySelector('select');select.value=member.role;card.querySelector('[data-role]').addEventListener('click',async event=>{const button=event.currentTarget,message=card.querySelector('[role="status"]');button.disabled=true;try{await request('/staff/'+member.id+'/role',{method:'PUT',body:JSON.stringify({role:select.value})});showMessage(message,'Staff role saved and audited.');}catch(error){showMessage(message,error.message);}finally{button.disabled=false;}});}
-    card.querySelector('[data-status]').addEventListener('click',async event=>{const button=event.currentTarget,message=card.querySelector('[role="status"]'),status=member.status==='active'?'suspended':'active';button.disabled=true;try{const result=await request('/staff/'+member.id+'/status',{method:'PUT',body:JSON.stringify({status})});showMessage(message,status==='suspended'?`Account suspended; revoked ${result.revokedSessions} session(s).`:'Account reactivated.');await drawStaff();}catch(error){showMessage(message,error.message);button.disabled=false;}});
-    card.querySelector('[data-revoke]').addEventListener('click',async event=>{const button=event.currentTarget,message=card.querySelector('[role="status"]');button.disabled=true;try{const result=await request('/staff/'+member.id+'/sessions/revoke',{method:'POST',body:JSON.stringify({})});showMessage(message,`Revoked ${result.revokedSessions} session(s).`);}catch(error){showMessage(message,error.message);button.disabled=false;}});
-    return card;
-  }));
-}
-
-async function load(){
-  try{
-    const includeArchived=document.querySelector('#enquiry-archived')?.checked;
-    const [data,overview]=await Promise.all([request(includeArchived?'?includeArchived=true':''),request('/summary')]);drawOverview(overview,data.stats);
-    if(data.restricted){
-      drawEnquiries([] ,[], 'Enquiry details are restricted for this role. The overview above contains aggregate counts.');
-      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;document.querySelector('#enquiry-archived').closest('label').hidden=true;
-      document.querySelector('#customer-list').closest('.section').hidden=true;document.querySelector('#quote-list').closest('.section').hidden=true;
-      status.textContent='Read-only management summary. Personal customer and enquiry details are restricted.';return;
-    }
-    drawEnquiries(data.enquiries,data.assignees||[],data.role==='technical'?'No enquiries are assigned to this account.':data.stats.total===0?'No enquiries have been received.':'No matching enquiries.');
-    if(data.role==='technical'){
-      document.querySelector('#enquiry-search').closest('label').hidden=true;document.querySelector('#enquiry-status').closest('label').hidden=true;document.querySelector('#enquiry-archived').closest('label').hidden=true;
-      document.querySelector('#customer-list').closest('.section').hidden=true;document.querySelector('#quote-list').closest('.section').hidden=true;
-      status.textContent='Technical staff view is limited to enquiries assigned to this account.';return;
-    }
-    await drawCustomers(document.querySelector('#customer-search')?.value||'');await drawQuotes();
-    if(['admin','super_admin'].includes(data.role))await drawStaff();
-    status.textContent='Live data from the TitanByte database.';
-  }catch(error){if(error.status===401){location.assign('/account/?next=admin');return;}status.textContent=error.status===403?'This account does not have a company staff role. Ask an authorised administrator to assign one.':error.message;}
-}
-
-document.querySelector('#customer-search')?.addEventListener('input',event=>{void drawCustomers(event.currentTarget.value).catch(error=>showMessage(status,error.message));});
-async function filterEnquiries(){const query=document.querySelector('#enquiry-search').value.trim(),state=document.querySelector('#enquiry-status').value,includeArchived=document.querySelector('#enquiry-archived').checked,params=new URLSearchParams();if(query)params.set('q',query);if(state)params.set('status',state);if(includeArchived)params.set('includeArchived','true');try{const data=await request('?'+params);drawEnquiries(data.enquiries,data.assignees||[]);}catch(error){showMessage(status,error.message);}}
-document.querySelector('#enquiry-search')?.addEventListener('input',()=>void filterEnquiries());
-document.querySelector('#enquiry-status')?.addEventListener('change',()=>void filterEnquiries());
-document.querySelector('#enquiry-archived')?.addEventListener('change',()=>void filterEnquiries());
+document
+  .querySelector('#enquiry-search')
+  ?.addEventListener('input', () => void filterEnquiries());
+document
+  .querySelector('#enquiry-status')
+  ?.addEventListener('change', () => void filterEnquiries());
+document
+  .querySelector('#enquiry-archived')
+  ?.addEventListener('change', () => void filterEnquiries());
 void load();

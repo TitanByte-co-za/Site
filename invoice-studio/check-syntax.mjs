@@ -5,15 +5,22 @@ import { spawnSync } from 'node:child_process';
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(projectRoot, '..');
-const sourceRoots = [join(repositoryRoot, 'invoice-studio'), join(repositoryRoot, 'site')];
+const sourceRoots = [
+  join(repositoryRoot, 'invoice-studio'),
+  join(repositoryRoot, 'site'),
+];
 const ignoredDirectories = new Set(['node_modules', '.git']);
 const files = [];
 
 function collect(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!ignoredDirectories.has(entry.name)) collect(join(directory, entry.name));
-    } else if (entry.isFile() && ['.js', '.mjs'].includes(extname(entry.name))) {
+      if (!ignoredDirectories.has(entry.name))
+        collect(join(directory, entry.name));
+    } else if (
+      entry.isFile() &&
+      ['.js', '.mjs'].includes(extname(entry.name))
+    ) {
       files.push(join(directory, entry.name));
     }
   }
@@ -23,9 +30,14 @@ for (const root of sourceRoots) collect(root);
 
 const failures = [];
 for (const file of files.sort()) {
-  const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, ['--check', file], {
+    encoding: 'utf8',
+  });
   if (result.error || result.status !== 0) {
-    failures.push({ file, output: result.error?.message || result.stderr || result.stdout });
+    failures.push({
+      file,
+      output: result.error?.message || result.stderr || result.stdout,
+    });
   }
 }
 

@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { backup, DatabaseSync } from 'node:sqlite';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -10,968 +17,2629 @@ import { scryptSync } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync, strFromU8 } from 'fflate';
-import { plans, today, addDays, addMonths, allowance, transact, spendCredit } from './plans.mjs';
+import {
+  plans,
+  today,
+  addDays,
+  addMonths,
+  allowance,
+  transact,
+  spendCredit,
+} from './plans.mjs';
 import { recurringBatch, reminderBatch, deliver } from './automation.mjs';
 import { csv, xlsx } from './reports.mjs';
 import { totals, normalize } from './public/document.mjs';
 import { assignCompanyRole } from './company-operations.mjs';
-import { smtpSettings, createSmtpTransport, createMockMailTransport, renderEnquiryNotification, deliverCompanyOutbox } from './company-mail.mjs';
+import {
+  smtpSettings,
+  createSmtpTransport,
+  createMockMailTransport,
+  renderEnquiryNotification,
+  deliverCompanyOutbox,
+} from './company-mail.mjs';
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 
-test('internal quote PDF template escapes content and clearly labels an unapproved draft',()=>{
-  const html=renderCompanyQuoteDraftHtml({reference:'DRAFT-TB-20261202-ABCD1234',title:'<script>offer()</script>',customer_name:'<img src=x onerror=alert(1)>',customer_business:'Example Co',currency:null,vat_rate_bps:null,subtotal_cents:null,vat_cents:null,total_cents:null,expires_on:null,created_at:'2026-12-02T00:00:00.000Z',lines:[{description:'<svg onload=alert(1)>',quantity_milli:1500,unit_price_cents:250000}]});
-  assert.match(html,/INTERNAL DRAFT · NOT AN OFFER/);
-  assert.match(html,/must not be sent to a customer/);
-  assert.match(html,/&lt;script&gt;offer\(\)&lt;\/script&gt;/);
-  assert.match(html,/&lt;svg onload=alert\(1\)&gt;/);
-  assert.doesNotMatch(html,/<script>|<img|<svg/);
-  assert.match(html,/currency unset/);
+test('internal quote PDF template escapes content and clearly labels an unapproved draft', () => {
+  const html = renderCompanyQuoteDraftHtml({
+    reference: 'DRAFT-TB-20261202-ABCD1234',
+    title: '<script>offer()</script>',
+    customer_name: '<img src=x onerror=alert(1)>',
+    customer_business: 'Example Co',
+    currency: null,
+    vat_rate_bps: null,
+    subtotal_cents: null,
+    vat_cents: null,
+    total_cents: null,
+    expires_on: null,
+    created_at: '2026-12-02T00:00:00.000Z',
+    lines: [
+      {
+        description: '<svg onload=alert(1)>',
+        quantity_milli: 1500,
+        unit_price_cents: 250000,
+      },
+    ],
+  });
+  assert.match(html, /INTERNAL DRAFT · NOT AN OFFER/);
+  assert.match(html, /must not be sent to a customer/);
+  assert.match(html, /&lt;script&gt;offer\(\)&lt;\/script&gt;/);
+  assert.match(html, /&lt;svg onload=alert\(1\)&gt;/);
+  assert.doesNotMatch(html, /<script>|<img|<svg/);
+  assert.match(html, /currency unset/);
 });
 
-test('company mail outbox migration preserves queued rows and enables delivery state tracking',()=>{
-  const db=new DatabaseSync(':memory:');
-  try{
+test('company mail outbox migration preserves queued rows and enables delivery state tracking', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
     db.exec(`PRAGMA foreign_keys=ON;
       CREATE TABLE company_enquiries(id INTEGER PRIMARY KEY);
       INSERT INTO company_enquiries VALUES(7);
       CREATE TABLE company_notification_outbox(id INTEGER PRIMARY KEY,enquiry_id INTEGER NOT NULL REFERENCES company_enquiries(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('staff_enquiry_alert')),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sent','failed')),created_at TEXT NOT NULL,UNIQUE(enquiry_id,kind));
       INSERT INTO company_notification_outbox VALUES(9,7,'staff_enquiry_alert','pending','2026-12-02T00:00:00.000Z');`);
-    db.exec(readFileSync(new URL('./migrations/012-company-mail-outbox.sql',import.meta.url),'utf8'));
-    assert.deepEqual({...db.prepare('SELECT id,enquiry_id,kind,status,attempts,created_at,updated_at FROM company_notification_outbox').get()},
-      {id:9,enquiry_id:7,kind:'staff_enquiry_alert',status:'pending',attempts:0,created_at:'2026-12-02T00:00:00.000Z',updated_at:'2026-12-02T00:00:00.000Z'});
-    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
-  }finally{db.close();}
+    db.exec(
+      readFileSync(
+        new URL('./migrations/012-company-mail-outbox.sql', import.meta.url),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      {
+        ...db
+          .prepare(
+            'SELECT id,enquiry_id,kind,status,attempts,created_at,updated_at FROM company_notification_outbox',
+          )
+          .get(),
+      },
+      {
+        id: 9,
+        enquiry_id: 7,
+        kind: 'staff_enquiry_alert',
+        status: 'pending',
+        attempts: 0,
+        created_at: '2026-12-02T00:00:00.000Z',
+        updated_at: '2026-12-02T00:00:00.000Z',
+      },
+    );
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally {
+    db.close();
+  }
 });
 
-test('privacy request workflow is authenticated, account-scoped and deduplicates pending categories',async t=>{
-  const ctx=await start(t);
-  assert.equal((await ctx.call('/api/legal/privacy-requests')).status,401);
-  const first=await ctx.user('privacy-request-owner');
-  const other=await ctx.user('privacy-request-other');
-  assert.equal((await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'invented'}})).status,400);
-  const submitted=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'access'}});
-  assert.equal(submitted.status,201);
-  const duplicate=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie,body:{category:'access'}});
-  assert.equal(duplicate.status,200);
-  assert.equal(duplicate.data.id,submitted.data.id);
-  const ownerList=await ctx.call('/api/legal/privacy-requests',{cookie:first.cookie});
-  assert.equal(ownerList.data.requests.length,1);
-  assert.equal(ownerList.data.requests[0].category,'access');
-  assert.equal(ownerList.data.requests[0].stage,'pending');
-  const otherList=await ctx.call('/api/legal/privacy-requests',{cookie:other.cookie});
-  assert.equal(otherList.data.requests.length,0);
+test('privacy request workflow is authenticated, account-scoped and deduplicates pending categories', async (t) => {
+  const ctx = await start(t);
+  assert.equal((await ctx.call('/api/legal/privacy-requests')).status, 401);
+  const first = await ctx.user('privacy-request-owner');
+  const other = await ctx.user('privacy-request-other');
+  assert.equal(
+    (
+      await ctx.call('/api/legal/privacy-requests', {
+        cookie: first.cookie,
+        body: { category: 'invented' },
+      })
+    ).status,
+    400,
+  );
+  const submitted = await ctx.call('/api/legal/privacy-requests', {
+    cookie: first.cookie,
+    body: { category: 'access' },
+  });
+  assert.equal(submitted.status, 201);
+  const duplicate = await ctx.call('/api/legal/privacy-requests', {
+    cookie: first.cookie,
+    body: { category: 'access' },
+  });
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.data.id, submitted.data.id);
+  const ownerList = await ctx.call('/api/legal/privacy-requests', {
+    cookie: first.cookie,
+  });
+  assert.equal(ownerList.data.requests.length, 1);
+  assert.equal(ownerList.data.requests[0].category, 'access');
+  assert.equal(ownerList.data.requests[0].stage, 'pending');
+  const otherList = await ctx.call('/api/legal/privacy-requests', {
+    cookie: other.cookie,
+  });
+  assert.equal(otherList.data.requests.length, 0);
 });
 
-test('company API rejects cross-site PATCH mutations before route handling',async t=>{
-  const ctx=await start(t);
-  const admin=await ctx.user('patch-origin-admin');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,new Date().toISOString());
-  const response=await ctx.call('/api/company/admin/projects/1',{cookie:admin.cookie,method:'PATCH',body:{status:'active'},headers:{Origin:'https://attacker.example','Sec-Fetch-Site':'cross-site'}});
-  assert.equal(response.status,403);
-  assert.match(response.data.error,/site origin/i);
-  const sameOrigin=await ctx.call('/api/company/admin/projects/1',{cookie:admin.cookie,method:'PATCH',body:{status:'active'},headers:{Origin:ctx.origin,'Sec-Fetch-Site':'same-origin'}});
-  assert.equal(sameOrigin.status,404);
-  assert.match(sameOrigin.data.error,/project not found/i);
+test('company API rejects cross-site PATCH mutations before route handling', async (t) => {
+  const ctx = await start(t);
+  const admin = await ctx.user('patch-origin-admin');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)",
+    )
+    .run(admin.id, new Date().toISOString());
+  const response = await ctx.call('/api/company/admin/projects/1', {
+    cookie: admin.cookie,
+    method: 'PATCH',
+    body: { status: 'active' },
+    headers: {
+      Origin: 'https://attacker.example',
+      'Sec-Fetch-Site': 'cross-site',
+    },
+  });
+  assert.equal(response.status, 403);
+  assert.match(response.data.error, /site origin/i);
+  const sameOrigin = await ctx.call('/api/company/admin/projects/1', {
+    cookie: admin.cookie,
+    method: 'PATCH',
+    body: { status: 'active' },
+    headers: { Origin: ctx.origin, 'Sec-Fetch-Site': 'same-origin' },
+  });
+  assert.equal(sameOrigin.status, 404);
+  assert.match(sameOrigin.data.error, /project not found/i);
 });
 
-test('staff alert outbox retry is role-gated, audited, and acknowledges uncertain delivery',async t=>{
-  const ctx=await start(t,{enquiryEnabled:true});
-  const admin=await ctx.user('outbox-retry-admin'),sales=await ctx.user('outbox-retry-sales');
-  const now=new Date().toISOString();
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,now);
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(sales.id,now);
-  const submitted=await ctx.call('/api/company/enquiries',{body:{name:'Synthetic Outbox Contact',email:'outbox@example.test',service:'Web Development',goal:'Build something new',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'}});
-  assert.equal(submitted.status,201);
-  const outboxId=ctx.db.prepare('SELECT id FROM company_notification_outbox WHERE enquiry_id=?').get(submitted.data.id).id;
-  const path='/api/company/admin/notifications/'+outboxId+'/retry';
-  assert.equal((await ctx.call(path,{body:{}})).status,401);
-  assert.equal((await ctx.call(path,{cookie:sales.cookie,body:{}})).status,403);
-  assert.equal((await ctx.call(path,{cookie:admin.cookie,body:{unexpected:true}})).status,400);
+test('staff alert outbox retry is role-gated, audited, and acknowledges uncertain delivery', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  const admin = await ctx.user('outbox-retry-admin'),
+    sales = await ctx.user('outbox-retry-sales');
+  const now = new Date().toISOString();
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)",
+    )
+    .run(admin.id, now);
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(sales.id, now);
+  const submitted = await ctx.call('/api/company/enquiries', {
+    body: {
+      name: 'Synthetic Outbox Contact',
+      email: 'outbox@example.test',
+      service: 'Web Development',
+      goal: 'Build something new',
+      privacyAcknowledged: true,
+      privacyNoticeVersion: 'test-notice-1',
+    },
+  });
+  assert.equal(submitted.status, 201);
+  const outboxId = ctx.db
+    .prepare('SELECT id FROM company_notification_outbox WHERE enquiry_id=?')
+    .get(submitted.data.id).id;
+  const path = '/api/company/admin/notifications/' + outboxId + '/retry';
+  assert.equal((await ctx.call(path, { body: {} })).status, 401);
+  assert.equal(
+    (await ctx.call(path, { cookie: sales.cookie, body: {} })).status,
+    403,
+  );
+  assert.equal(
+    (await ctx.call(path, { cookie: admin.cookie, body: { unexpected: true } }))
+      .status,
+    400,
+  );
 
-  ctx.db.prepare("UPDATE company_notification_outbox SET status='failed',attempts=1,last_error_category='recipient_rejected' WHERE id=?").run(outboxId);
-  const crossSite=await ctx.call(path,{cookie:admin.cookie,body:{},headers:{Origin:'https://attacker.example','Sec-Fetch-Site':'cross-site'}});
-  assert.equal(crossSite.status,403);
-  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'failed');
-  const retried=await ctx.call(path,{cookie:admin.cookie,body:{}});
-  assert.equal(retried.status,202);
-  assert.deepEqual(retried.data,{id:outboxId,status:'pending',queueOnly:true,duplicateRiskAccepted:false});
-  assert.deepEqual({...ctx.db.prepare('SELECT status,attempts,last_error_category FROM company_notification_outbox WHERE id=?').get(outboxId)},{status:'pending',attempts:1,last_error_category:null});
-  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.retry_queued' AND entity_id=?").get(admin.id,outboxId).n,1);
-  assert.equal((await ctx.call(path,{cookie:admin.cookie,body:{}})).status,409);
+  ctx.db
+    .prepare(
+      "UPDATE company_notification_outbox SET status='failed',attempts=1,last_error_category='recipient_rejected' WHERE id=?",
+    )
+    .run(outboxId);
+  const crossSite = await ctx.call(path, {
+    cookie: admin.cookie,
+    body: {},
+    headers: {
+      Origin: 'https://attacker.example',
+      'Sec-Fetch-Site': 'cross-site',
+    },
+  });
+  assert.equal(crossSite.status, 403);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+      .get(outboxId).status,
+    'failed',
+  );
+  const retried = await ctx.call(path, { cookie: admin.cookie, body: {} });
+  assert.equal(retried.status, 202);
+  assert.deepEqual(retried.data, {
+    id: outboxId,
+    status: 'pending',
+    queueOnly: true,
+    duplicateRiskAccepted: false,
+  });
+  assert.deepEqual(
+    {
+      ...ctx.db
+        .prepare(
+          'SELECT status,attempts,last_error_category FROM company_notification_outbox WHERE id=?',
+        )
+        .get(outboxId),
+    },
+    { status: 'pending', attempts: 1, last_error_category: null },
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.retry_queued' AND entity_id=?",
+      )
+      .get(admin.id, outboxId).n,
+    1,
+  );
+  assert.equal(
+    (await ctx.call(path, { cookie: admin.cookie, body: {} })).status,
+    409,
+  );
 
-  ctx.db.prepare("UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?").run(outboxId);
-  const unacknowledged=await ctx.call(path,{cookie:admin.cookie,body:{}});
-  assert.equal(unacknowledged.status,409);
-  assert.match(unacknowledged.data.error,/possible duplicate/i);
-  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'uncertain');
-  const competing=await Promise.all([
-    ctx.call(path,{cookie:admin.cookie,body:{acknowledgePossibleDuplicate:true}}),
-    ctx.call(path,{cookie:admin.cookie,body:{acknowledgePossibleDuplicate:true}})
+  ctx.db
+    .prepare(
+      "UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?",
+    )
+    .run(outboxId);
+  const unacknowledged = await ctx.call(path, {
+    cookie: admin.cookie,
+    body: {},
+  });
+  assert.equal(unacknowledged.status, 409);
+  assert.match(unacknowledged.data.error, /possible duplicate/i);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+      .get(outboxId).status,
+    'uncertain',
+  );
+  const competing = await Promise.all([
+    ctx.call(path, {
+      cookie: admin.cookie,
+      body: { acknowledgePossibleDuplicate: true },
+    }),
+    ctx.call(path, {
+      cookie: admin.cookie,
+      body: { acknowledgePossibleDuplicate: true },
+    }),
   ]);
-  assert.deepEqual(competing.map(result=>result.status).sort(),[202,409]);
-  assert.equal(competing.find(result=>result.status===202).data.duplicateRiskAccepted,true);
-  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.uncertain_retry_acknowledged' AND entity_id=?").get(admin.id,outboxId).n,1);
-  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+  assert.deepEqual(competing.map((result) => result.status).sort(), [202, 409]);
+  assert.equal(
+    competing.find((result) => result.status === 202).data
+      .duplicateRiskAccepted,
+    true,
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.uncertain_retry_acknowledged' AND entity_id=?",
+      )
+      .get(admin.id, outboxId).n,
+    1,
+  );
+  assert.equal(
+    ctx.db
+      .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+      .get(outboxId).status,
+    'pending',
+  );
 
-  const {chromium}=await import('playwright');
-  const {existsSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const context=await browser.newContext();
-    await context.addCookies([{name:'tb_session',value:admin.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
-    const page=await context.newPage();
-    ctx.db.prepare("UPDATE company_notification_outbox SET status='failed',last_error_category='recipient_rejected' WHERE id=?").run(outboxId);
-    await page.goto(ctx.origin+'/admin/');
-    const failedRetry=page.getByRole('button',{name:'Queue retry'});
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const context = await browser.newContext();
+    await context.addCookies([
+      {
+        name: 'tb_session',
+        value: admin.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    const page = await context.newPage();
+    ctx.db
+      .prepare(
+        "UPDATE company_notification_outbox SET status='failed',last_error_category='recipient_rejected' WHERE id=?",
+      )
+      .run(outboxId);
+    await page.goto(ctx.origin + '/admin/');
+    const failedRetry = page.getByRole('button', { name: 'Queue retry' });
     await failedRetry.waitFor();
     await failedRetry.click();
-    await page.locator('[data-notification-retry]').waitFor({state:'detached'});
-    assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+    await page
+      .locator('[data-notification-retry]')
+      .waitFor({ state: 'detached' });
+    assert.equal(
+      ctx.db
+        .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+        .get(outboxId).status,
+      'pending',
+    );
 
-    ctx.db.prepare("UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?").run(outboxId);
+    ctx.db
+      .prepare(
+        "UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?",
+      )
+      .run(outboxId);
     await page.reload();
-    const uncertainRetry=page.getByRole('button',{name:'Review and queue retry'});
+    const uncertainRetry = page.getByRole('button', {
+      name: 'Review and queue retry',
+    });
     await uncertainRetry.waitFor();
-    let warning='';
-    page.once('dialog',async dialog=>{warning=dialog.message();await dialog.accept();});
+    let warning = '';
+    page.once('dialog', async (dialog) => {
+      warning = dialog.message();
+      await dialog.accept();
+    });
     await uncertainRetry.click();
-    await page.locator('[data-notification-retry]').waitFor({state:'detached'});
-    assert.match(warning,/may (?:already )?have reached the recipient.*duplicate/i);
-    assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+    await page
+      .locator('[data-notification-retry]')
+      .waitFor({ state: 'detached' });
+    assert.match(
+      warning,
+      /may (?:already )?have reached the recipient.*duplicate/i,
+    );
+    assert.equal(
+      ctx.db
+        .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+        .get(outboxId).status,
+      'pending',
+    );
 
-    const salesContext=await browser.newContext();
-    await salesContext.addCookies([{name:'tb_session',value:sales.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
-    const salesPage=await salesContext.newPage();
-    await salesPage.goto(ctx.origin+'/admin/');
+    const salesContext = await browser.newContext();
+    await salesContext.addCookies([
+      {
+        name: 'tb_session',
+        value: sales.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    const salesPage = await salesContext.newPage();
+    await salesPage.goto(ctx.origin + '/admin/');
     await salesPage.locator('#admin-summary li').first().waitFor();
-    assert.equal(await salesPage.locator('[data-notification-retry]').count(),0);
+    assert.equal(
+      await salesPage.locator('[data-notification-retry]').count(),
+      0,
+    );
     await salesContext.close();
-  }finally{await browser.close();}
-});
-
-test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
-  const ctx=await start(t);
-  const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff'),customer=await ctx.user('suspension-customer');
-  const now=new Date().toISOString();
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,now);
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(superUser.id,now);
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(staff.id,now);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:staff.cookie,method:'PUT',body:{status:'suspended'}})).status,403);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'paused'}})).status,400);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+customer.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}})).status,404);
-  assert.equal((await ctx.call('/api/session',{cookie:customer.cookie})).data.username,customer.username);
-  const suspended=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}});
-  assert.equal(suspended.status,200);
-  assert.equal(suspended.data.revokedSessions,1);
-  const suspensionMetadata=ctx.db.prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?').get(staff.id);
-  assert.ok(suspensionMetadata.disabled_at);
-  assert.equal(suspensionMetadata.disabled_by,admin.id);
-  assert.equal((await ctx.call('/api/session',{cookie:staff.cookie})).data.username,null);
-  assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,401);
-  assert.equal((await ctx.call('/api/company/admin/staff',{cookie:admin.cookie})).data.staff.find(member=>member.id===staff.id).status,'suspended');
-  assert.equal((await ctx.call('/api/company/admin/staff/'+superUser.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'suspended'}})).status,409);
-  const reactivated=await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}});
-  assert.equal(reactivated.status,200);
-  assert.deepEqual({...ctx.db.prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?').get(staff.id)},{disabled_at:null,disabled_by:null});
-  assert.equal((await ctx.call('/api/auth/login',{body:{username:staff.username,password:login.password}})).status,200);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+staff.id+'/status',{cookie:admin.cookie,method:'PUT',body:{status:'active'}})).data.changed,false);
-  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE entity_id=? AND action IN ('staff.suspended','staff.reactivated')").get(staff.id).n,2);
-});
-
-const day=today();
-const body={document:{type:'Invoice',issued:day,due:day,to:'Client',items:[{description:'Consulting',quantity:1,price:100}],blocks:[{kind:'parties'},{kind:'items'}]},issue:true};
-const login={username:'legacy-user',password:'stable-password-1'};
-
-test('public legal pages disclose draft status and unverified supplier particulars',async t=>{
-  const ctx=await start(t);
-  for(const path of ['/legal/','/legal/privacy/','/legal/terms/','/legal/cookies/','/legal/accessibility/']){
-    const response=await fetch(ctx.origin+path);
-    assert.equal(response.status,200,path);
-    assert.match(await response.text(),/Draft for review\./,path);
+  } finally {
+    await browser.close();
   }
-  const terms=await fetch(ctx.origin+'/legal/terms/').then(response=>response.text());
-  assert.match(terms,/Verified supplier particulars are not included in this draft/);
 });
 
-test('public name controls explicitly use text types for their autocomplete tokens',async t=>{
-  const ctx=await start(t);
-  const {chromium}=await import('playwright');
-  const {existsSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const page=await browser.newPage();
-    for(const [path,selectors] of [
-      ['/account/',['input[name="username"][autocomplete="username"]','input[name="name"][autocomplete="name"]']],
-      ['/contact/',['input[name="Name"][autocomplete="name"]','input[name="Business"][autocomplete="organization"]']]
-    ]){
-      await page.goto(ctx.origin+path);
-      for(const selector of selectors) assert.equal(await page.locator(selector).getAttribute('type'),'text',`${path} ${selector}`);
+test('staff account suspension revokes sessions, is audited and protects the last active super administrator', async (t) => {
+  const ctx = await start(t);
+  const admin = await ctx.user('suspension-admin'),
+    superUser = await ctx.user('suspension-super'),
+    staff = await ctx.user('suspension-staff'),
+    customer = await ctx.user('suspension-customer');
+  const now = new Date().toISOString();
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)",
+    )
+    .run(admin.id, now);
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+    )
+    .run(superUser.id, now);
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(staff.id, now);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + staff.id + '/status', {
+        cookie: staff.cookie,
+        method: 'PUT',
+        body: { status: 'suspended' },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + staff.id + '/status', {
+        cookie: admin.cookie,
+        method: 'PUT',
+        body: { status: 'paused' },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + customer.id + '/status', {
+        cookie: admin.cookie,
+        method: 'PUT',
+        body: { status: 'suspended' },
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: customer.cookie })).data.username,
+    customer.username,
+  );
+  const suspended = await ctx.call(
+    '/api/company/admin/staff/' + staff.id + '/status',
+    { cookie: admin.cookie, method: 'PUT', body: { status: 'suspended' } },
+  );
+  assert.equal(suspended.status, 200);
+  assert.equal(suspended.data.revokedSessions, 1);
+  const suspensionMetadata = ctx.db
+    .prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?')
+    .get(staff.id);
+  assert.ok(suspensionMetadata.disabled_at);
+  assert.equal(suspensionMetadata.disabled_by, admin.id);
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: staff.cookie })).data.username,
+    null,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/auth/login', {
+        body: { username: staff.username, password: login.password },
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff', { cookie: admin.cookie })
+    ).data.staff.find((member) => member.id === staff.id).status,
+    'suspended',
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + superUser.id + '/status', {
+        cookie: admin.cookie,
+        method: 'PUT',
+        body: { status: 'suspended' },
+      })
+    ).status,
+    409,
+  );
+  const reactivated = await ctx.call(
+    '/api/company/admin/staff/' + staff.id + '/status',
+    { cookie: admin.cookie, method: 'PUT', body: { status: 'active' } },
+  );
+  assert.equal(reactivated.status, 200);
+  assert.deepEqual(
+    {
+      ...ctx.db
+        .prepare('SELECT disabled_at,disabled_by FROM users WHERE id=?')
+        .get(staff.id),
+    },
+    { disabled_at: null, disabled_by: null },
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/auth/login', {
+        body: { username: staff.username, password: login.password },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + staff.id + '/status', {
+        cookie: admin.cookie,
+        method: 'PUT',
+        body: { status: 'active' },
+      })
+    ).data.changed,
+    false,
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE entity_id=? AND action IN ('staff.suspended','staff.reactivated')",
+      )
+      .get(staff.id).n,
+    2,
+  );
+});
+
+const day = today();
+const body = {
+  document: {
+    type: 'Invoice',
+    issued: day,
+    due: day,
+    to: 'Client',
+    items: [{ description: 'Consulting', quantity: 1, price: 100 }],
+    blocks: [{ kind: 'parties' }, { kind: 'items' }],
+  },
+  issue: true,
+};
+const login = { username: 'legacy-user', password: 'stable-password-1' };
+
+test('public legal pages disclose draft status and unverified supplier particulars', async (t) => {
+  const ctx = await start(t);
+  for (const path of [
+    '/legal/',
+    '/legal/privacy/',
+    '/legal/terms/',
+    '/legal/cookies/',
+    '/legal/accessibility/',
+  ]) {
+    const response = await fetch(ctx.origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(await response.text(), /Draft for review\./, path);
+  }
+  const terms = await fetch(ctx.origin + '/legal/terms/').then((response) =>
+    response.text(),
+  );
+  assert.match(
+    terms,
+    /Verified supplier particulars are not included in this draft/,
+  );
+});
+
+test('public name controls explicitly use text types for their autocomplete tokens', async (t) => {
+  const ctx = await start(t);
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const page = await browser.newPage();
+    for (const [path, selectors] of [
+      [
+        '/account/',
+        [
+          'input[name="username"][autocomplete="username"]',
+          'input[name="name"][autocomplete="name"]',
+        ],
+      ],
+      [
+        '/contact/',
+        [
+          'input[name="Name"][autocomplete="name"]',
+          'input[name="Business"][autocomplete="organization"]',
+        ],
+      ],
+    ]) {
+      await page.goto(ctx.origin + path);
+      for (const selector of selectors)
+        assert.equal(
+          await page.locator(selector).getAttribute('type'),
+          'text',
+          `${path} ${selector}`,
+        );
     }
-  }finally{await browser.close();}
+  } finally {
+    await browser.close();
+  }
 });
 
-test('SQLite online backup restores the migrated schema and synthetic operational data',async t=>{
-  const directory=mkdtempSync(join(tmpdir(),'tb-restore-drill-'));
-  const restoredData=join(directory,'restored-data');
+test('SQLite online backup restores the migrated schema and synthetic operational data', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'tb-restore-drill-'));
+  const restoredData = join(directory, 'restored-data');
   mkdirSync(restoredData);
-  const ctx=await start(t,{enquiryEnabled:true});
-  const owner=await ctx.user('backup-drill-owner');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(owner.id,new Date().toISOString());
-  const enquiry=await ctx.call('/api/company/enquiries',{body:{
-    name:'Synthetic Backup Visitor',email:'backup@example.test',phone:'',service:'Web Development',goal:'Build something new',
-    business:'Synthetic Backup Ltd',budget:'',requirements:'Fixture used only for a disposable local restore test.',
-    privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'
-  }});
-  assert.equal(enquiry.status,201,JSON.stringify(enquiry.data));
-  assert.equal(ctx.db.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
-  const backupPath=join(restoredData,'studio.sqlite');
-  await backup(ctx.db,backupPath);
-  const restored=new DatabaseSync(backupPath);
-  try{
-    assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
-    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(),[]);
-    assert.equal(restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,15);
-    assert.equal(restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id).username,owner.username);
-    assert.equal(restored.prepare('SELECT reference FROM company_enquiries WHERE id=?').get(enquiry.data.id).reference,enquiry.data.reference);
-  }finally{restored.close();}
+  const ctx = await start(t, { enquiryEnabled: true });
+  const owner = await ctx.user('backup-drill-owner');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(owner.id, new Date().toISOString());
+  const enquiry = await ctx.call('/api/company/enquiries', {
+    body: {
+      name: 'Synthetic Backup Visitor',
+      email: 'backup@example.test',
+      phone: '',
+      service: 'Web Development',
+      goal: 'Build something new',
+      business: 'Synthetic Backup Ltd',
+      budget: '',
+      requirements: 'Fixture used only for a disposable local restore test.',
+      privacyAcknowledged: true,
+      privacyNoticeVersion: 'test-notice-1',
+    },
+  });
+  assert.equal(enquiry.status, 201, JSON.stringify(enquiry.data));
+  assert.equal(ctx.db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+  const backupPath = join(restoredData, 'studio.sqlite');
+  await backup(ctx.db, backupPath);
+  const restored = new DatabaseSync(backupPath);
+  try {
+    assert.equal(
+      restored.prepare('PRAGMA integrity_check').get().integrity_check,
+      'ok',
+    );
+    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
+    assert.equal(
+      restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
+      15,
+    );
+    assert.equal(
+      restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
+        .username,
+      owner.username,
+    );
+    assert.equal(
+      restored
+        .prepare('SELECT reference FROM company_enquiries WHERE id=?')
+        .get(enquiry.data.id).reference,
+      enquiry.data.reference,
+    );
+  } finally {
+    restored.close();
+  }
   await ctx.stop();
-  const recovered=await start(t,{enquiryEnabled:true,dataDir:restoredData});
-  const loginResult=await recovered.call('/api/auth/login',{body:{username:owner.username,password:login.password}});
-  assert.equal(loginResult.status,200);
-  const session=await recovered.call('/api/session',{cookie:owner.cookie});
-  assert.equal(session.status,200);
-  assert.equal(session.data.username,owner.username);
-  const queue=await recovered.call('/api/company/admin',{cookie:owner.cookie});
-  assert.equal(queue.status,200);
-  assert.equal(queue.data.enquiries[0].reference,enquiry.data.reference);
-  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const recovered = await start(t, {
+    enquiryEnabled: true,
+    dataDir: restoredData,
+  });
+  const loginResult = await recovered.call('/api/auth/login', {
+    body: { username: owner.username, password: login.password },
+  });
+  assert.equal(loginResult.status, 200);
+  const session = await recovered.call('/api/session', {
+    cookie: owner.cookie,
+  });
+  assert.equal(session.status, 200);
+  assert.equal(session.data.username, owner.username);
+  const queue = await recovered.call('/api/company/admin', {
+    cookie: owner.cookie,
+  });
+  assert.equal(queue.status, 200);
+  assert.equal(queue.data.enquiries[0].reference, enquiry.data.reference);
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
 });
 
-test('browser: contact enquiry controls remain keyboard reachable through optional details',async t=>{
-  const ctx=await start(t);
-  const {chromium}=await import('playwright');
-  const {existsSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const page=await browser.newPage({viewport:{width:390,height:844}});
-    await page.goto(ctx.origin+'/contact/');
+test('browser: contact enquiry controls remain keyboard reachable through optional details', async (t) => {
+  const ctx = await start(t);
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    await page.goto(ctx.origin + '/contact/');
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(()=>document.activeElement.matches('.skip')),true,'first Tab should focus the skip link');
-    let summaryFocused=false;
-    for(let i=0;i<30;i++){
+    assert.equal(
+      await page.evaluate(() => document.activeElement.matches('.skip')),
+      true,
+      'first Tab should focus the skip link',
+    );
+    let summaryFocused = false;
+    for (let i = 0; i < 30; i++) {
       await page.keyboard.press('Tab');
-      if(await page.locator('details.plan-details > summary').evaluate(element=>element===document.activeElement)){
-        summaryFocused=true;
+      if (
+        await page
+          .locator('details.plan-details > summary')
+          .evaluate((element) => element === document.activeElement)
+      ) {
+        summaryFocused = true;
         break;
       }
     }
-    assert.equal(summaryFocused,true,'Tab sequence should reach the optional-details disclosure');
+    assert.equal(
+      summaryFocused,
+      true,
+      'Tab sequence should reach the optional-details disclosure',
+    );
     await page.keyboard.press('Enter');
-    await page.locator('input[name="Business"]').waitFor({state:'visible'});
+    await page.locator('input[name="Business"]').waitFor({ state: 'visible' });
     await page.waitForTimeout(150);
-    const expected=[['Business','input'],['Budget','select'],['Requirements','textarea']];
-    for(const [name,tag] of expected){
+    const expected = [
+      ['Business', 'input'],
+      ['Budget', 'select'],
+      ['Requirements', 'textarea'],
+    ];
+    for (const [name, tag] of expected) {
       await page.keyboard.press('Tab');
-      assert.deepEqual(await page.evaluate(()=>({name:document.activeElement.name,tag:document.activeElement.tagName.toLowerCase()})),{name,tag},`${name} should follow in keyboard order`);
-      assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineWidth),'3px',`${name} should show its focus indicator`);
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          name: document.activeElement.name,
+          tag: document.activeElement.tagName.toLowerCase(),
+        })),
+        { name, tag },
+        `${name} should follow in keyboard order`,
+      );
+      assert.equal(
+        await page.evaluate(
+          () => getComputedStyle(document.activeElement).outlineWidth,
+        ),
+        '3px',
+        `${name} should show its focus indicator`,
+      );
     }
-    assert.equal(await page.locator('input[name="website"]').evaluate(element=>element.tabIndex),-1,'honeypot must remain out of the tab order');
-  }finally{await browser.close();}
+    assert.equal(
+      await page
+        .locator('input[name="website"]')
+        .evaluate((element) => element.tabIndex),
+      -1,
+      'honeypot must remain out of the tab order',
+    );
+  } finally {
+    await browser.close();
+  }
 });
 
-test('staff enquiry queue renders visitor markup as text without executing it',async t=>{
-  const ctx=await start(t,{enquiryEnabled:true});
-  const staff=await ctx.user('xss-review-admin');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(staff.id,new Date().toISOString());
-  const hostileName='<svg onload=alert(1)> Synthetic Visitor';
-  const submitted=await ctx.call('/api/company/enquiries',{body:{name:hostileName,email:'xss@example.test',service:'Web Development',goal:'Build something new',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'}});
-  assert.equal(submitted.status,201);
-  const converted=await ctx.call('/api/company/admin/enquiries/'+submitted.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'converted'}});
-  assert.equal(converted.status,200);
-  const {chromium}=await import('playwright');
-  const {existsSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const context=await browser.newContext();
-    await context.addCookies([{name:'tb_session',value:staff.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
-    const page=await context.newPage();
-    const dialogs=[];
-    page.on('dialog',async dialog=>{dialogs.push(dialog.type());await dialog.dismiss();});
-    await page.goto(ctx.origin+'/admin/');
+test('staff enquiry queue renders visitor markup as text without executing it', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  const staff = await ctx.user('xss-review-admin');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+    )
+    .run(staff.id, new Date().toISOString());
+  const hostileName = '<svg onload=alert(1)> Synthetic Visitor';
+  const submitted = await ctx.call('/api/company/enquiries', {
+    body: {
+      name: hostileName,
+      email: 'xss@example.test',
+      service: 'Web Development',
+      goal: 'Build something new',
+      privacyAcknowledged: true,
+      privacyNoticeVersion: 'test-notice-1',
+    },
+  });
+  assert.equal(submitted.status, 201);
+  const converted = await ctx.call(
+    '/api/company/admin/enquiries/' + submitted.data.id,
+    { cookie: staff.cookie, method: 'PATCH', body: { status: 'converted' } },
+  );
+  assert.equal(converted.status, 200);
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const context = await browser.newContext();
+    await context.addCookies([
+      {
+        name: 'tb_session',
+        value: staff.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    const page = await context.newPage();
+    const dialogs = [];
+    page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.type());
+      await dialog.dismiss();
+    });
+    await page.goto(ctx.origin + '/admin/');
     await page.locator('#enquiry-list h3').waitFor();
-    const heading=page.locator('#enquiry-list h3').filter({hasText:'Synthetic Visitor'});
-    assert.equal(await heading.innerText(),submitted.data.reference+' · '+hostileName);
-    assert.equal(await page.locator('#enquiry-list svg').count(),0);
-    const customerHeading=page.locator('#customer-list h3').filter({hasText:'Synthetic Visitor'});
+    const heading = page
+      .locator('#enquiry-list h3')
+      .filter({ hasText: 'Synthetic Visitor' });
+    assert.equal(
+      await heading.innerText(),
+      submitted.data.reference + ' · ' + hostileName,
+    );
+    assert.equal(await page.locator('#enquiry-list svg').count(), 0);
+    const customerHeading = page
+      .locator('#customer-list h3')
+      .filter({ hasText: 'Synthetic Visitor' });
     await customerHeading.waitFor();
-    assert.equal(await customerHeading.innerText(),hostileName);
-    assert.equal(await page.locator('#customer-list svg').count(),0);
-    assert.deepEqual(dialogs,[]);
-  }finally{await browser.close();}
+    assert.equal(await customerHeading.innerText(), hostileName);
+    assert.equal(await page.locator('#customer-list svg').count(), 0);
+    assert.deepEqual(dialogs, []);
+  } finally {
+    await browser.close();
+  }
 });
 
-async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false,dataDir:providedDataDir=null}={}){
-  const data=providedDataDir||mkdtempSync(join(tmpdir(),'tb-studio-'));
-  if(providedDataDir)mkdirSync(data,{recursive:true});
-  if(process.platform!=='win32') chmodSync(data,0o755);
+async function start(
+  t,
+  {
+    brokenPdf = false,
+    worker = false,
+    legacy = false,
+    enquiryEnabled = false,
+    dataDir: providedDataDir = null,
+  } = {},
+) {
+  const data = providedDataDir || mkdtempSync(join(tmpdir(), 'tb-studio-'));
+  if (providedDataDir) mkdirSync(data, { recursive: true });
+  if (process.platform !== 'win32') chmodSync(data, 0o755);
   let db;
-  const placeholder=createServer().listen(0,'127.0.0.1');
-  await once(placeholder,'listening');
-  const port=placeholder.address().port;
-  await new Promise(resolve=>placeholder.close(resolve));
-  const dbPath=join(data,'studio.sqlite');
-  if(legacy){
-    const before=new DatabaseSync(dbPath);
-    before.exec('CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT); CREATE TABLE sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER); CREATE TABLE credits(uid INTEGER,day TEXT,used INTEGER,PRIMARY KEY(uid,day)); CREATE TABLE profiles(uid INTEGER PRIMARY KEY,name TEXT,email TEXT,phone TEXT,character TEXT);');
-    const salt='existing-user-salt';
-    before.prepare('INSERT INTO users VALUES (1,?,?,?)').run(login.username,salt,scryptSync(login.password,salt,32).toString('hex'));
-    before.prepare('INSERT INTO profiles VALUES (1,?,?,?,?)').run('Before Migration','legacy@example.test','','{}');
+  const placeholder = createServer().listen(0, '127.0.0.1');
+  await once(placeholder, 'listening');
+  const port = placeholder.address().port;
+  await new Promise((resolve) => placeholder.close(resolve));
+  const dbPath = join(data, 'studio.sqlite');
+  if (legacy) {
+    const before = new DatabaseSync(dbPath);
+    before.exec(
+      'CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT); CREATE TABLE sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER); CREATE TABLE credits(uid INTEGER,day TEXT,used INTEGER,PRIMARY KEY(uid,day)); CREATE TABLE profiles(uid INTEGER PRIMARY KEY,name TEXT,email TEXT,phone TEXT,character TEXT);',
+    );
+    const salt = 'existing-user-salt';
+    before
+      .prepare('INSERT INTO users VALUES (1,?,?,?)')
+      .run(
+        login.username,
+        salt,
+        scryptSync(login.password, salt, 32).toString('hex'),
+      );
+    before
+      .prepare('INSERT INTO profiles VALUES (1,?,?,?,?)')
+      .run('Before Migration', 'legacy@example.test', '', '{}');
     before.prepare('INSERT INTO credits VALUES (1,?,1)').run(day);
     before.close();
-    if(process.platform!=='win32') chmodSync(dbPath,0o644);
+    if (process.platform !== 'win32') chmodSync(dbPath, 0o644);
   }
-  const server=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,NODE_ENV:'test',
-    PORT:String(port),HOST:'127.0.0.1',DATA_DIR:data,STUDIO_JOB_INTERVAL_MS:worker?'1000':'0',CHROMIUM_PATH:brokenPdf?join(data,'missing'):process.env.CHROMIUM_PATH||'',
-    ENQUIRY_INTAKE_ENABLED:enquiryEnabled?'true':'false',ENQUIRY_PRIVACY_NOTICE_VERSION:enquiryEnabled?'test-notice-1':'',ENQUIRY_RETENTION_DAYS:enquiryEnabled?'30':'',COMPANY_OUTBOX_ENABLED:'false'},
-    stdio:['ignore','pipe','pipe']});
-  const closed=once(server,'exit');
-  let stopped=false;
-  async function stop(){
-    if(stopped)return;
-    stopped=true;
+  const server = spawn(process.execPath, ['server.mjs'], {
+    cwd: import.meta.dirname,
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      DATA_DIR: data,
+      STUDIO_JOB_INTERVAL_MS: worker ? '1000' : '0',
+      CHROMIUM_PATH: brokenPdf
+        ? join(data, 'missing')
+        : process.env.CHROMIUM_PATH || '',
+      ENQUIRY_INTAKE_ENABLED: enquiryEnabled ? 'true' : 'false',
+      ENQUIRY_PRIVACY_NOTICE_VERSION: enquiryEnabled ? 'test-notice-1' : '',
+      ENQUIRY_RETENTION_DAYS: enquiryEnabled ? '30' : '',
+      COMPANY_OUTBOX_ENABLED: 'false',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const closed = once(server, 'exit');
+  let stopped = false;
+  async function stop() {
+    if (stopped) return;
+    stopped = true;
     db?.close();
     server.kill();
-    const exited=await Promise.race([closed.then(()=>true),delay(1000).then(()=>false)]);
-    if(!exited){
+    const exited = await Promise.race([
+      closed.then(() => true),
+      delay(1000).then(() => false),
+    ]);
+    if (!exited) {
       server.kill('SIGKILL');
       await closed;
     }
-    for(let i=0;i<15;i++){
-      try{rmSync(data,{recursive:true,force:true});break;}
-      catch(error){if(i===14) throw error;await delay(100);}
+    for (let i = 0; i < 15; i++) {
+      try {
+        rmSync(data, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        if (i === 14) throw error;
+        await delay(100);
+      }
     }
   }
   t.after(stop);
-  let startup='';
-  server.stdout.on('data',data=>{startup+=data;});
-  server.stderr.on('data',data=>{startup+=data;});
-  const origin='http://127.0.0.1:'+port;
-  for(let attempt=0;attempt<250;attempt++){
-    if(server.exitCode!==null) throw Error(startup);
-    try{if((await fetch(origin+'/api/session')).ok) break;}
-    catch{}
-    if(attempt===249) throw Error(startup);
+  let startup = '';
+  server.stdout.on('data', (data) => {
+    startup += data;
+  });
+  server.stderr.on('data', (data) => {
+    startup += data;
+  });
+  const origin = 'http://127.0.0.1:' + port;
+  for (let attempt = 0; attempt < 250; attempt++) {
+    if (server.exitCode !== null) throw Error(startup);
+    try {
+      if ((await fetch(origin + '/api/session')).ok) break;
+    } catch {}
+    if (attempt === 249) throw Error(startup);
     await delay(40);
   }
-  db=new DatabaseSync(dbPath);
+  db = new DatabaseSync(dbPath);
   db.exec('PRAGMA busy_timeout=5000');
-  if(process.platform!=='win32'){
-    assert.equal(statSync(data).mode&0o777,0o700,'database directory should be private to its owner');
-    assert.equal(statSync(dbPath).mode&0o777,0o600,'SQLite database should be private to its owner');
+  if (process.platform !== 'win32') {
+    assert.equal(
+      statSync(data).mode & 0o777,
+      0o700,
+      'database directory should be private to its owner',
+    );
+    assert.equal(
+      statSync(dbPath).mode & 0o777,
+      0o600,
+      'SQLite database should be private to its owner',
+    );
   }
 
-  async function call(path,{cookie,body,method='POST',headers={}}={}){
-    const response=await fetch(origin+path,{method:body===undefined?'GET':method,
-      headers:{...headers,...cookie?{Cookie:cookie}:{},...body===undefined?{}:{'Content-Type':'application/json'}},
-      body:body===undefined?undefined:JSON.stringify(body)});
-    const data=response.headers.get('content-type')?.includes('application/json')?await response.json():Buffer.from(await response.arrayBuffer());
-    return {status:response.status,data,headers:response.headers,cookie:response.headers.get('set-cookie')?.split(';')[0]};
+  async function call(
+    path,
+    { cookie, body, method = 'POST', headers = {} } = {},
+  ) {
+    const response = await fetch(origin + path, {
+      method: body === undefined ? 'GET' : method,
+      headers: {
+        ...headers,
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = response.headers
+      .get('content-type')
+      ?.includes('application/json')
+      ? await response.json()
+      : Buffer.from(await response.arrayBuffer());
+    return {
+      status: response.status,
+      data,
+      headers: response.headers,
+      cookie: response.headers.get('set-cookie')?.split(';')[0],
+    };
   }
-  async function user(username){
-    const registered=await call('/api/auth/register',{body:{...login,username}});
-    assert.equal(registered.status,200);
-    return {cookie:registered.cookie,id:db.prepare('SELECT id FROM users WHERE username=?').get(username).id,username};
+  async function user(username) {
+    const registered = await call('/api/auth/register', {
+      body: { ...login, username },
+    });
+    assert.equal(registered.status, 200);
+    return {
+      cookie: registered.cookie,
+      id: db.prepare('SELECT id FROM users WHERE username=?').get(username).id,
+      username,
+    };
   }
-  function plan(user,key,starts=day,interval='month'){
-    if(key==='free') return db.prepare('DELETE FROM subscriptions WHERE uid=?').run(user.id);
-    db.prepare('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?,?)').run(user.id,key,interval,starts,addMonths(starts,interval==='year'?12:1));
+  function plan(user, key, starts = day, interval = 'month') {
+    if (key === 'free')
+      return db.prepare('DELETE FROM subscriptions WHERE uid=?').run(user.id);
+    db.prepare('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?,?)').run(
+      user.id,
+      key,
+      interval,
+      starts,
+      addMonths(starts, interval === 'year' ? 12 : 1),
+    );
   }
-  return {origin,call,db,user,plan,data,stop};
+  return { origin, call, db, user, plan, data, stop };
 }
 
-test('company enquiries require configured privacy acceptance and are visible only to authorised staff',async t=>{
-  const ctx=await start(t,{enquiryEnabled:true});
-  assert.equal((await ctx.call('/api/company/admin/quotes/1/draft.pdf')).status,401);
-  const config=await ctx.call('/api/company/enquiries/config');
-  assert.deepEqual(config.data,{enabled:true,privacyNoticeVersion:'test-notice-1'});
-  const adminPage=await ctx.call('/admin/');
-  assert.equal(adminPage.status,200);
-  assert.match(adminPage.headers.get('content-security-policy'),/script-src 'self'/);
-  assert.equal((await ctx.call('/contact/')).headers.get('x-frame-options'),'DENY');
-  const submission={name:'Test Visitor',email:'visitor@example.test',phone:'',service:'Web Development',goal:'Build something new',business:'Example Co',budget:'Not yet determined',requirements:'Synthetic test only',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'};
-  assert.equal((await ctx.call('/api/company/enquiries',{body:{...submission,privacyAcknowledged:false}})).status,400);
-  const created=await ctx.call('/api/company/enquiries',{body:submission});
-  assert.equal(created.status,201,JSON.stringify(created.data));
-  assert.match(created.data.reference,/^TB-\d{8}-[A-F0-9]{8}$/);
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_notification_outbox').get().n,1);
-  assert.equal((await ctx.call('/api/company/enquiries',{body:{...submission,website:'spam-bot'}})).status,200);
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,1);
-  assert.equal((await ctx.call('/api/company/admin')).status,401);
-  const staff=await ctx.user('company-staff');
-  assert.equal((await ctx.call('/api/company/admin',{cookie:staff.cookie})).status,403);
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(staff.id,new Date().toISOString());
-  const queue=await ctx.call('/api/company/admin',{cookie:staff.cookie});
-  assert.equal(queue.status,200);
-  assert.equal(queue.data.stats.total,1);
-  assert.equal(queue.data.enquiries[0].email,'visitor@example.test');
-  assert.equal((await ctx.call('/api/company/admin?q=TB-',{cookie:staff.cookie})).data.enquiries.length,1);
-  assert.equal((await ctx.call('/api/company/admin?status=invalid',{cookie:staff.cookie})).status,400);
-  const updated=await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'in_progress',note:'Synthetic internal note'}});
-  assert.equal(updated.status,200);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id+'/notes',{cookie:staff.cookie})).data.notes[0].note,'Synthetic internal note');
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_audit_log').get().n,1);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'invented'}})).status,400);
-  const converted=await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'converted'}});
-  assert.equal(converted.status,200);
+test('company enquiries require configured privacy acceptance and are visible only to authorised staff', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  assert.equal(
+    (await ctx.call('/api/company/admin/quotes/1/draft.pdf')).status,
+    401,
+  );
+  const config = await ctx.call('/api/company/enquiries/config');
+  assert.deepEqual(config.data, {
+    enabled: true,
+    privacyNoticeVersion: 'test-notice-1',
+  });
+  const adminPage = await ctx.call('/admin/');
+  assert.equal(adminPage.status, 200);
+  assert.match(
+    adminPage.headers.get('content-security-policy'),
+    /script-src 'self'/,
+  );
+  assert.equal(
+    (await ctx.call('/contact/')).headers.get('x-frame-options'),
+    'DENY',
+  );
+  const submission = {
+    name: 'Test Visitor',
+    email: 'visitor@example.test',
+    phone: '',
+    service: 'Web Development',
+    goal: 'Build something new',
+    business: 'Example Co',
+    budget: 'Not yet determined',
+    requirements: 'Synthetic test only',
+    privacyAcknowledged: true,
+    privacyNoticeVersion: 'test-notice-1',
+  };
+  assert.equal(
+    (
+      await ctx.call('/api/company/enquiries', {
+        body: { ...submission, privacyAcknowledged: false },
+      })
+    ).status,
+    400,
+  );
+  const created = await ctx.call('/api/company/enquiries', {
+    body: submission,
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.match(created.data.reference, /^TB-\d{8}-[A-F0-9]{8}$/);
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_notification_outbox').get()
+      .n,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/enquiries', {
+        body: { ...submission, website: 'spam-bot' },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,
+    1,
+  );
+  assert.equal((await ctx.call('/api/company/admin')).status, 401);
+  const staff = await ctx.user('company-staff');
+  assert.equal(
+    (await ctx.call('/api/company/admin', { cookie: staff.cookie })).status,
+    403,
+  );
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(staff.id, new Date().toISOString());
+  const queue = await ctx.call('/api/company/admin', { cookie: staff.cookie });
+  assert.equal(queue.status, 200);
+  assert.equal(queue.data.stats.total, 1);
+  assert.equal(queue.data.enquiries[0].email, 'visitor@example.test');
+  assert.equal(
+    (await ctx.call('/api/company/admin?q=TB-', { cookie: staff.cookie })).data
+      .enquiries.length,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin?status=invalid', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    400,
+  );
+  const updated = await ctx.call(
+    '/api/company/admin/enquiries/' + created.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { status: 'in_progress', note: 'Synthetic internal note' },
+    },
+  );
+  assert.equal(updated.status, 200);
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/enquiries/' + created.data.id + '/notes',
+        { cookie: staff.cookie },
+      )
+    ).data.notes[0].note,
+    'Synthetic internal note',
+  );
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_audit_log').get().n,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/enquiries/' + created.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { status: 'invented' },
+      })
+    ).status,
+    400,
+  );
+  const converted = await ctx.call(
+    '/api/company/admin/enquiries/' + created.data.id,
+    { cookie: staff.cookie, method: 'PATCH', body: { status: 'converted' } },
+  );
+  assert.equal(converted.status, 200);
   assert.ok(converted.data.customerId);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'new'}})).status,409);
-  const customers=await ctx.call('/api/company/admin/customers?q=Example',{cookie:staff.cookie});
-  assert.equal(customers.data.customers.length,1);
-  const profile=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie});
-  assert.equal(profile.data.customer.enquiryReference,created.data.reference);
-  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/projects',{cookie:staff.cookie,method:'POST',body:{title:'AB'}})).status,400);
-  const project=await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/projects',{cookie:staff.cookie,method:'POST',body:{title:'Website discovery',description:'Synthetic project record'}});
-  assert.equal(project.status,201,JSON.stringify(project.data));
-  assert.match(project.data.reference,/^PROJ-TB-\d{8}-[A-F0-9]{8}$/);
-  assert.equal(project.data.expiresAt,ctx.db.prepare('SELECT expires_at FROM company_customers WHERE id=?').get(converted.data.customerId).expires_at);
-  const activeProject=await ctx.call('/api/company/admin/projects/'+project.data.id,{cookie:staff.cookie,method:'PATCH',body:{status:'active',description:'Updated synthetic project'}});
-  assert.equal(activeProject.data.status,'active');
-  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.projects[0].description,'Updated synthetic project');
-  const projectReader=await ctx.user('company-project-reader');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)").run(projectReader.id,new Date().toISOString());
-  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/projects',{cookie:projectReader.cookie,method:'POST',body:{title:'Blocked project'}})).status,403);
-  assert.equal((await ctx.call('/api/company/admin/projects/'+project.data.id,{cookie:projectReader.cookie,method:'PATCH',body:{status:'completed'}})).status,403);
-  const edited=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie,method:'PATCH',body:{status:'active',note:'Synthetic CRM note'}});
-  assert.equal(edited.data.status,'active');
-  assert.equal((await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie})).data.notes[0].note,'Synthetic CRM note');
-  assert.equal((await ctx.call('/api/company/admin/summary',{cookie:staff.cookie})).data.customerCount,1);
-  const draft=await ctx.call('/api/company/admin/customers/'+converted.data.customerId+'/quotes',{cookie:staff.cookie,body:{title:'Website discovery',lineItems:[{description:'Discovery workshop',quantityMilli:1000,unitPriceCents:null}]}});
-  assert.equal(draft.status,201,JSON.stringify(draft.data));
-  assert.equal(draft.data.status,'draft');
-  assert.equal(draft.data.subtotalCents,null);
-  assert.equal(draft.data.totalCents,null);
-  const profileWithQuote=await ctx.call('/api/company/admin/customers/'+converted.data.customerId,{cookie:staff.cookie});
-  assert.equal(profileWithQuote.data.quotes[0].reference,draft.data.reference);
-  assert.ok(profileWithQuote.data.activity.some(event=>event.action==='quote.draft_created'));
-  const priced=await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:staff.cookie,method:'PATCH',body:{lineItems:[{description:'Discovery workshop',quantityMilli:1500,unitPriceCents:250000},{description:'Support',quantityMilli:500,unitPriceCents:50000}]}});
-  assert.equal(priced.data.subtotalCents,400000);
-  assert.equal(priced.data.totalCents,null);
-  assert.equal((await ctx.call('/api/company/admin/quotes',{cookie:staff.cookie})).data.quotes.length,1);
-  const summary=await ctx.call('/api/company/admin/summary',{cookie:staff.cookie});
-  assert.equal(summary.data.pendingNotifications,1);
-  assert.equal(summary.data.pendingNotificationRows[0].reference,created.data.reference);
-  assert.equal(summary.data.quotes.find(row=>row.status==='draft').count,1);
-  assert.equal(summary.data.outstandingActions,1);
-  const expiry=new Date(Date.now()+86400000).toISOString();
-  const other=ctx.db.prepare("INSERT INTO company_enquiries(reference,name,email,service,goal,privacy_notice_version,created_at,updated_at,expires_at) VALUES('TB-OTHER-00000000','Other Visitor','other@example.test','Other','Build something new','test-notice-1',?,?,?)").run(new Date().toISOString(),new Date().toISOString(),expiry);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:projectReader.cookie,method:'PATCH',body:{archived:true}})).status,403);
-  assert.equal((await ctx.call('/api/company/admin?includeArchived=yes',{cookie:staff.cookie})).status,400);
-  const archived=await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:staff.cookie,method:'PATCH',body:{archived:true}});
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/enquiries/' + created.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { status: 'new' },
+      })
+    ).status,
+    409,
+  );
+  const customers = await ctx.call('/api/company/admin/customers?q=Example', {
+    cookie: staff.cookie,
+  });
+  assert.equal(customers.data.customers.length, 1);
+  const profile = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId,
+    { cookie: staff.cookie },
+  );
+  assert.equal(profile.data.customer.enquiryReference, created.data.reference);
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/customers/' +
+          converted.data.customerId +
+          '/projects',
+        { cookie: staff.cookie, method: 'POST', body: { title: 'AB' } },
+      )
+    ).status,
+    400,
+  );
+  const project = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/projects',
+    {
+      cookie: staff.cookie,
+      method: 'POST',
+      body: {
+        title: 'Website discovery',
+        description: 'Synthetic project record',
+      },
+    },
+  );
+  assert.equal(project.status, 201, JSON.stringify(project.data));
+  assert.match(project.data.reference, /^PROJ-TB-\d{8}-[A-F0-9]{8}$/);
+  assert.equal(
+    project.data.expiresAt,
+    ctx.db
+      .prepare('SELECT expires_at FROM company_customers WHERE id=?')
+      .get(converted.data.customerId).expires_at,
+  );
+  const activeProject = await ctx.call(
+    '/api/company/admin/projects/' + project.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { status: 'active', description: 'Updated synthetic project' },
+    },
+  );
+  assert.equal(activeProject.data.status, 'active');
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/customers/' + converted.data.customerId,
+        { cookie: staff.cookie },
+      )
+    ).data.projects[0].description,
+    'Updated synthetic project',
+  );
+  const projectReader = await ctx.user('company-project-reader');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)",
+    )
+    .run(projectReader.id, new Date().toISOString());
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/customers/' +
+          converted.data.customerId +
+          '/projects',
+        {
+          cookie: projectReader.cookie,
+          method: 'POST',
+          body: { title: 'Blocked project' },
+        },
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/projects/' + project.data.id, {
+        cookie: projectReader.cookie,
+        method: 'PATCH',
+        body: { status: 'completed' },
+      })
+    ).status,
+    403,
+  );
+  const edited = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { status: 'active', note: 'Synthetic CRM note' },
+    },
+  );
+  assert.equal(edited.data.status, 'active');
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/customers/' + converted.data.customerId,
+        { cookie: staff.cookie },
+      )
+    ).data.notes[0].note,
+    'Synthetic CRM note',
+  );
+  assert.equal(
+    (await ctx.call('/api/company/admin/summary', { cookie: staff.cookie }))
+      .data.customerCount,
+    1,
+  );
+  const draft = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
+    {
+      cookie: staff.cookie,
+      body: {
+        title: 'Website discovery',
+        lineItems: [
+          {
+            description: 'Discovery workshop',
+            quantityMilli: 1000,
+            unitPriceCents: null,
+          },
+        ],
+      },
+    },
+  );
+  assert.equal(draft.status, 201, JSON.stringify(draft.data));
+  assert.equal(draft.data.status, 'draft');
+  assert.equal(draft.data.subtotalCents, null);
+  assert.equal(draft.data.totalCents, null);
+  const profileWithQuote = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId,
+    { cookie: staff.cookie },
+  );
+  assert.equal(profileWithQuote.data.quotes[0].reference, draft.data.reference);
+  assert.ok(
+    profileWithQuote.data.activity.some(
+      (event) => event.action === 'quote.draft_created',
+    ),
+  );
+  const priced = await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+    cookie: staff.cookie,
+    method: 'PATCH',
+    body: {
+      lineItems: [
+        {
+          description: 'Discovery workshop',
+          quantityMilli: 1500,
+          unitPriceCents: 250000,
+        },
+        { description: 'Support', quantityMilli: 500, unitPriceCents: 50000 },
+      ],
+    },
+  });
+  assert.equal(priced.data.subtotalCents, 400000);
+  assert.equal(priced.data.totalCents, null);
+  assert.equal(
+    (await ctx.call('/api/company/admin/quotes', { cookie: staff.cookie })).data
+      .quotes.length,
+    1,
+  );
+  const summary = await ctx.call('/api/company/admin/summary', {
+    cookie: staff.cookie,
+  });
+  assert.equal(summary.data.pendingNotifications, 1);
+  assert.equal(
+    summary.data.pendingNotificationRows[0].reference,
+    created.data.reference,
+  );
+  assert.equal(
+    summary.data.quotes.find((row) => row.status === 'draft').count,
+    1,
+  );
+  assert.equal(summary.data.outstandingActions, 1);
+  const expiry = new Date(Date.now() + 86400000).toISOString();
+  const other = ctx.db
+    .prepare(
+      "INSERT INTO company_enquiries(reference,name,email,service,goal,privacy_notice_version,created_at,updated_at,expires_at) VALUES('TB-OTHER-00000000','Other Visitor','other@example.test','Other','Build something new','test-notice-1',?,?,?)",
+    )
+    .run(new Date().toISOString(), new Date().toISOString(), expiry);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/enquiries/' + other.lastInsertRowid, {
+        cookie: projectReader.cookie,
+        method: 'PATCH',
+        body: { archived: true },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin?includeArchived=yes', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    400,
+  );
+  const archived = await ctx.call(
+    '/api/company/admin/enquiries/' + other.lastInsertRowid,
+    { cookie: staff.cookie, method: 'PATCH', body: { archived: true } },
+  );
   assert.ok(archived.data.archivedAt);
-  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000',{cookie:staff.cookie})).data.enquiries.length,0);
-  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000&includeArchived=true',{cookie:staff.cookie})).data.enquiries[0].archivedAt,archived.data.archivedAt);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid,{cookie:staff.cookie,method:'PATCH',body:{archived:false}})).data.archivedAt,null);
-  assert.equal((await ctx.call('/api/company/admin?q=TB-OTHER-00000000',{cookie:staff.cookie})).data.enquiries.length,1);
-  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE entity_type='enquiry' AND action IN ('enquiry.archived','enquiry.restored')").get().n,2);
-  assert.equal(smtpSettings({}),null);
-  const smtpEnv={SMTP_HOST:'smtp.example.test',SMTP_PORT:'587',SMTP_SECURE:'false',SMTP_USER:'test-user',SMTP_PASSWORD:'test-only-secret',COMPANY_EMAIL_FROM:'TitanByte <noreply@example.test>',COMPANY_NOTIFICATION_TO:'ops@example.test'};
-  const settings=smtpSettings(smtpEnv);
-  assert.equal(settings.port,587);
-  const transporter=createSmtpTransport(smtpEnv);assert.ok(transporter);transporter.close();
-  const template=renderEnquiryNotification({reference:'TB-<unsafe>',service:'<script>alert(1)</script>'},'https://titanbyte.co.za');
-  assert.match(template.html,/&lt;script&gt;/);assert.doesNotMatch(template.html,/<script>/);
-  const preview=createMockMailTransport(),messages=[],sendMail=preview.sendMail.bind(preview);
-  preview.sendMail=async message=>{const info=await sendMail(message);messages.push(info.message.toString());return info;};
-  const delivery=await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:preview,limit:1});
-  assert.equal(delivery.sent,1);
-  assert.equal(ctx.db.prepare('SELECT status,attempts FROM company_notification_outbox WHERE enquiry_id=?').get(created.data.id).status,'sent');
-  assert.match(messages[0],new RegExp(created.data.reference));
-  assert.doesNotMatch(messages[0],/visitor@example\.test/);
-  const another=ctx.db.prepare("INSERT INTO company_notification_outbox(enquiry_id,kind,created_at,updated_at) VALUES(?,'staff_enquiry_alert',?,?)").run(other.lastInsertRowid,new Date().toISOString(),new Date().toISOString());
-  const uncertain=await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:{sendMail:async()=>{throw Object.assign(Error('SMTP test failure'),{code:'ECONNECTION'});}}});
-  assert.equal(uncertain.uncertain,1);
-  assert.equal(ctx.db.prepare('SELECT status,last_error_category FROM company_notification_outbox WHERE id=?').get(another.lastInsertRowid).status,'uncertain');
-  assert.equal((await deliverCompanyOutbox(ctx.db,{from:settings.from,to:settings.to,origin:'https://titanbyte.co.za',transport:preview})).sent,0);
-  const mailSummary=await ctx.call('/api/company/admin/summary',{cookie:staff.cookie});
-  assert.equal(mailSummary.data.uncertainNotifications,1);
-  assert.equal(mailSummary.data.pendingNotificationRows.find(row=>row.id===another.lastInsertRowid).status,'uncertain');
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin?q=TB-OTHER-00000000', {
+        cookie: staff.cookie,
+      })
+    ).data.enquiries.length,
+    0,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin?q=TB-OTHER-00000000&includeArchived=true',
+        { cookie: staff.cookie },
+      )
+    ).data.enquiries[0].archivedAt,
+    archived.data.archivedAt,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/enquiries/' + other.lastInsertRowid, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { archived: false },
+      })
+    ).data.archivedAt,
+    null,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin?q=TB-OTHER-00000000', {
+        cookie: staff.cookie,
+      })
+    ).data.enquiries.length,
+    1,
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE entity_type='enquiry' AND action IN ('enquiry.archived','enquiry.restored')",
+      )
+      .get().n,
+    2,
+  );
+  assert.equal(smtpSettings({}), null);
+  const smtpEnv = {
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_PORT: '587',
+    SMTP_SECURE: 'false',
+    SMTP_USER: 'test-user',
+    SMTP_PASSWORD: 'test-only-secret',
+    COMPANY_EMAIL_FROM: 'TitanByte <noreply@example.test>',
+    COMPANY_NOTIFICATION_TO: 'ops@example.test',
+  };
+  const settings = smtpSettings(smtpEnv);
+  assert.equal(settings.port, 587);
+  const transporter = createSmtpTransport(smtpEnv);
+  assert.ok(transporter);
+  transporter.close();
+  const template = renderEnquiryNotification(
+    { reference: 'TB-<unsafe>', service: '<script>alert(1)</script>' },
+    'https://titanbyte.co.za',
+  );
+  assert.match(template.html, /&lt;script&gt;/);
+  assert.doesNotMatch(template.html, /<script>/);
+  const preview = createMockMailTransport(),
+    messages = [],
+    sendMail = preview.sendMail.bind(preview);
+  preview.sendMail = async (message) => {
+    const info = await sendMail(message);
+    messages.push(info.message.toString());
+    return info;
+  };
+  const delivery = await deliverCompanyOutbox(ctx.db, {
+    from: settings.from,
+    to: settings.to,
+    origin: 'https://titanbyte.co.za',
+    transport: preview,
+    limit: 1,
+  });
+  assert.equal(delivery.sent, 1);
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT status,attempts FROM company_notification_outbox WHERE enquiry_id=?',
+      )
+      .get(created.data.id).status,
+    'sent',
+  );
+  assert.match(messages[0], new RegExp(created.data.reference));
+  assert.doesNotMatch(messages[0], /visitor@example\.test/);
+  const another = ctx.db
+    .prepare(
+      "INSERT INTO company_notification_outbox(enquiry_id,kind,created_at,updated_at) VALUES(?,'staff_enquiry_alert',?,?)",
+    )
+    .run(
+      other.lastInsertRowid,
+      new Date().toISOString(),
+      new Date().toISOString(),
+    );
+  const uncertain = await deliverCompanyOutbox(ctx.db, {
+    from: settings.from,
+    to: settings.to,
+    origin: 'https://titanbyte.co.za',
+    transport: {
+      sendMail: async () => {
+        throw Object.assign(Error('SMTP test failure'), {
+          code: 'ECONNECTION',
+        });
+      },
+    },
+  });
+  assert.equal(uncertain.uncertain, 1);
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT status,last_error_category FROM company_notification_outbox WHERE id=?',
+      )
+      .get(another.lastInsertRowid).status,
+    'uncertain',
+  );
+  assert.equal(
+    (
+      await deliverCompanyOutbox(ctx.db, {
+        from: settings.from,
+        to: settings.to,
+        origin: 'https://titanbyte.co.za',
+        transport: preview,
+      })
+    ).sent,
+    0,
+  );
+  const mailSummary = await ctx.call('/api/company/admin/summary', {
+    cookie: staff.cookie,
+  });
+  assert.equal(mailSummary.data.uncertainNotifications, 1);
+  assert.equal(
+    mailSummary.data.pendingNotificationRows.find(
+      (row) => row.id === another.lastInsertRowid,
+    ).status,
+    'uncertain',
+  );
   preview.close();
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,2);
-  const calculated=await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:staff.cookie,method:'PATCH',body:{currency:'ZAR',vatRateBps:1500}});
-  assert.equal(calculated.data.subtotalCents,400000);
-  assert.equal(calculated.data.vatCents,60000);
-  assert.equal(calculated.data.totalCents,460000);
-  assert.equal(calculated.data.approved,false);
-  assert.equal(calculated.data.termsVersion,null);
-  assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id+'/send',{cookie:staff.cookie})).status,404);
-  const readonly=await ctx.user('company-reader');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)").run(readonly.id,new Date().toISOString());
-  const readonlyQueue=await ctx.call('/api/company/admin',{cookie:readonly.cookie});
-  assert.equal(readonlyQueue.status,200);
-  assert.equal(readonlyQueue.data.restricted,true);
-  assert.equal(readonlyQueue.data.enquiries.length,0);
-  const readonlySummary=await ctx.call('/api/company/admin/summary',{cookie:readonly.cookie});
-  assert.equal(readonlySummary.status,200);
-  assert.equal(Object.hasOwn(readonlySummary.data,'recentActivity'),false);
-  assert.equal(Object.hasOwn(readonlySummary.data,'pendingNotificationRows'),false);
-  assert.equal((await ctx.call('/api/company/admin/customers',{cookie:readonly.cookie})).status,403);
-  assert.equal((await ctx.call('/api/company/admin/quotes',{cookie:readonly.cookie})).status,403);
-  assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id+'/draft.pdf',{cookie:readonly.cookie})).status,403);
-  assert.equal((await ctx.call('/api/company/admin/quotes/'+draft.data.id,{cookie:readonly.cookie,method:'PATCH',body:{title:'Blocked edit'}})).status,403);
-  const technician=await ctx.user('company-technician');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)").run(technician.id,new Date().toISOString());
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id,{cookie:staff.cookie,method:'PATCH',body:{assignedTo:technician.id}})).status,200);
-  assert.equal((await ctx.call('/api/company/admin',{cookie:technician.cookie})).data.enquiries.length,1);
-  assert.equal((await ctx.call('/api/company/admin/summary',{cookie:technician.cookie})).data.assignedEnquiries,0);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id+'/notes',{cookie:technician.cookie})).status,200);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+other.lastInsertRowid+'/notes',{cookie:technician.cookie})).status,404);
-  assert.equal((await ctx.call('/api/company/admin/enquiries/'+created.data.id+'/notes',{cookie:readonly.cookie})).status,403);
-  const root=await ctx.user('company-root');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(root.id,new Date().toISOString());
-  assert.equal((await ctx.call('/api/company/admin/staff',{cookie:root.cookie})).data.canChangeRoles,true);
-  assert.equal((await ctx.call('/api/company/admin/staff',{cookie:staff.cookie})).status,403);
-  const rootTwo=await ctx.user('company-root-two');
-  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(rootTwo.id,new Date().toISOString());
-  const competing=await Promise.all([
-    ctx.call('/api/company/admin/staff/'+rootTwo.id+'/role',{cookie:root.cookie,method:'PUT',body:{role:'admin'}}),
-    ctx.call('/api/company/admin/staff/'+root.id+'/role',{cookie:rootTwo.cookie,method:'PUT',body:{role:'admin'}})
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,
+    2,
+  );
+  const calculated = await ctx.call(
+    '/api/company/admin/quotes/' + draft.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { currency: 'ZAR', vatRateBps: 1500 },
+    },
+  );
+  assert.equal(calculated.data.subtotalCents, 400000);
+  assert.equal(calculated.data.vatCents, 60000);
+  assert.equal(calculated.data.totalCents, 460000);
+  assert.equal(calculated.data.approved, false);
+  assert.equal(calculated.data.termsVersion, null);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id + '/send', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    404,
+  );
+  const readonly = await ctx.user('company-reader');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)",
+    )
+    .run(readonly.id, new Date().toISOString());
+  const readonlyQueue = await ctx.call('/api/company/admin', {
+    cookie: readonly.cookie,
+  });
+  assert.equal(readonlyQueue.status, 200);
+  assert.equal(readonlyQueue.data.restricted, true);
+  assert.equal(readonlyQueue.data.enquiries.length, 0);
+  const readonlySummary = await ctx.call('/api/company/admin/summary', {
+    cookie: readonly.cookie,
+  });
+  assert.equal(readonlySummary.status, 200);
+  assert.equal(Object.hasOwn(readonlySummary.data, 'recentActivity'), false);
+  assert.equal(
+    Object.hasOwn(readonlySummary.data, 'pendingNotificationRows'),
+    false,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/customers', {
+        cookie: readonly.cookie,
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await ctx.call('/api/company/admin/quotes', { cookie: readonly.cookie }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/quotes/' + draft.data.id + '/draft.pdf',
+        { cookie: readonly.cookie },
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: readonly.cookie,
+        method: 'PATCH',
+        body: { title: 'Blocked edit' },
+      })
+    ).status,
+    403,
+  );
+  const technician = await ctx.user('company-technician');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)",
+    )
+    .run(technician.id, new Date().toISOString());
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/enquiries/' + created.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { assignedTo: technician.id },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await ctx.call('/api/company/admin', { cookie: technician.cookie })).data
+      .enquiries.length,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/summary', {
+        cookie: technician.cookie,
+      })
+    ).data.assignedEnquiries,
+    0,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/enquiries/' + created.data.id + '/notes',
+        { cookie: technician.cookie },
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/enquiries/' + other.lastInsertRowid + '/notes',
+        { cookie: technician.cookie },
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/enquiries/' + created.data.id + '/notes',
+        { cookie: readonly.cookie },
+      )
+    ).status,
+    403,
+  );
+  const root = await ctx.user('company-root');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+    )
+    .run(root.id, new Date().toISOString());
+  assert.equal(
+    (await ctx.call('/api/company/admin/staff', { cookie: root.cookie })).data
+      .canChangeRoles,
+    true,
+  );
+  assert.equal(
+    (await ctx.call('/api/company/admin/staff', { cookie: staff.cookie }))
+      .status,
+    403,
+  );
+  const rootTwo = await ctx.user('company-root-two');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+    )
+    .run(rootTwo.id, new Date().toISOString());
+  const competing = await Promise.all([
+    ctx.call('/api/company/admin/staff/' + rootTwo.id + '/role', {
+      cookie: root.cookie,
+      method: 'PUT',
+      body: { role: 'admin' },
+    }),
+    ctx.call('/api/company/admin/staff/' + root.id + '/role', {
+      cookie: rootTwo.cookie,
+      method: 'PUT',
+      body: { role: 'admin' },
+    }),
   ]);
-  assert.deepEqual(competing.map(result=>result.status).sort(),[200,403]);
-  const activeRootId=ctx.db.prepare("SELECT uid FROM company_roles WHERE role='super_admin'").get().uid;
-  const activeRoot=activeRootId===root.id?root:rootTwo;
-  const revocable=await ctx.user('revocable-staff');
-  const offline=await ctx.user('offline-bootstrap');
-  assignCompanyRole(ctx.db,offline.id,'technical');
-  assert.equal(ctx.db.prepare('SELECT source FROM company_role_history WHERE target_uid=?').get(offline.id).source,'offline_bootstrap');
-  assert.equal((await ctx.call('/api/company/admin/staff/'+revocable.id+'/role',{cookie:staff.cookie,method:'PUT',body:{role:'technical'}})).status,403);
-  const changedRole=await ctx.call('/api/company/admin/staff/'+revocable.id+'/role',{cookie:activeRoot.cookie,method:'PUT',body:{role:'technical'}});
-  assert.deepEqual(changedRole.data,{id:revocable.id,role:'technical',changed:true});
-  assert.equal(ctx.db.prepare('SELECT new_role FROM company_role_history WHERE target_uid=?').get(revocable.id).new_role,'technical');
-  assert.equal((await ctx.call('/api/company/admin/staff/'+activeRoot.id+'/role',{cookie:activeRoot.cookie,method:'PUT',body:{role:'admin'}})).status,409);
-  assert.throws(()=>assignCompanyRole(ctx.db,activeRoot.id,'admin'),/last super administrator cannot be removed/);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+activeRoot.id+'/sessions/revoke',{cookie:activeRoot.cookie,body:{}})).status,409);
-  assert.equal((await ctx.call('/api/company/admin/staff/'+revocable.id+'/sessions/revoke',{cookie:staff.cookie,body:{}})).status,403);
-  const revoked=await ctx.call('/api/company/admin/staff/'+revocable.id+'/sessions/revoke',{cookie:activeRoot.cookie,body:{}});
-  assert.deepEqual(revoked.data,{id:revocable.id,revokedSessions:1});
-  assert.equal((await ctx.call('/api/session',{cookie:revocable.cookie})).data.username,null);
-  for(let i=0;i<3;i++)assert.equal((await ctx.call('/api/company/enquiries',{body:{...submission,requirements:'invalid '+i,privacyNoticeVersion:'wrong'}})).status,400);
-  assert.equal((await ctx.call('/api/company/enquiries',{body:submission})).status,429);
+  assert.deepEqual(competing.map((result) => result.status).sort(), [200, 403]);
+  const activeRootId = ctx.db
+    .prepare("SELECT uid FROM company_roles WHERE role='super_admin'")
+    .get().uid;
+  const activeRoot = activeRootId === root.id ? root : rootTwo;
+  const revocable = await ctx.user('revocable-staff');
+  const offline = await ctx.user('offline-bootstrap');
+  assignCompanyRole(ctx.db, offline.id, 'technical');
+  assert.equal(
+    ctx.db
+      .prepare('SELECT source FROM company_role_history WHERE target_uid=?')
+      .get(offline.id).source,
+    'offline_bootstrap',
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + revocable.id + '/role', {
+        cookie: staff.cookie,
+        method: 'PUT',
+        body: { role: 'technical' },
+      })
+    ).status,
+    403,
+  );
+  const changedRole = await ctx.call(
+    '/api/company/admin/staff/' + revocable.id + '/role',
+    { cookie: activeRoot.cookie, method: 'PUT', body: { role: 'technical' } },
+  );
+  assert.deepEqual(changedRole.data, {
+    id: revocable.id,
+    role: 'technical',
+    changed: true,
+  });
+  assert.equal(
+    ctx.db
+      .prepare('SELECT new_role FROM company_role_history WHERE target_uid=?')
+      .get(revocable.id).new_role,
+    'technical',
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + activeRoot.id + '/role', {
+        cookie: activeRoot.cookie,
+        method: 'PUT',
+        body: { role: 'admin' },
+      })
+    ).status,
+    409,
+  );
+  assert.throws(
+    () => assignCompanyRole(ctx.db, activeRoot.id, 'admin'),
+    /last super administrator cannot be removed/,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/staff/' + activeRoot.id + '/sessions/revoke',
+        { cookie: activeRoot.cookie, body: {} },
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/staff/' + revocable.id + '/sessions/revoke',
+        { cookie: staff.cookie, body: {} },
+      )
+    ).status,
+    403,
+  );
+  const revoked = await ctx.call(
+    '/api/company/admin/staff/' + revocable.id + '/sessions/revoke',
+    { cookie: activeRoot.cookie, body: {} },
+  );
+  assert.deepEqual(revoked.data, { id: revocable.id, revokedSessions: 1 });
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: revocable.cookie })).data
+      .username,
+    null,
+  );
+  for (let i = 0; i < 3; i++)
+    assert.equal(
+      (
+        await ctx.call('/api/company/enquiries', {
+          body: {
+            ...submission,
+            requirements: 'invalid ' + i,
+            privacyNoticeVersion: 'wrong',
+          },
+        })
+      ).status,
+      400,
+    );
+  assert.equal(
+    (await ctx.call('/api/company/enquiries', { body: submission })).status,
+    429,
+  );
 });
 
-test('company enquiry intake is disabled unless explicitly configured',async t=>{
-  const ctx=await start(t);
-  const health=await ctx.call('/healthz');
-  assert.equal(health.status,200);
-  assert.deepEqual(health.data,{status:'ok'});
-  assert.equal(health.headers.get('cache-control'),'no-store');
-  assert.equal((await ctx.call('/api/company/enquiries/config')).data.enabled,false);
-  assert.equal((await ctx.call('/api/company/enquiries',{body:{}})).status,503);
+test('company enquiry intake is disabled unless explicitly configured', async (t) => {
+  const ctx = await start(t);
+  const health = await ctx.call('/healthz');
+  assert.equal(health.status, 200);
+  assert.deepEqual(health.data, { status: 'ok' });
+  assert.equal(health.headers.get('cache-control'), 'no-store');
+  assert.equal(
+    (await ctx.call('/api/company/enquiries/config')).data.enabled,
+    false,
+  );
+  assert.equal(
+    (await ctx.call('/api/company/enquiries', { body: {} })).status,
+    503,
+  );
 });
 
-test('browser: staff converts an enquiry and creates an unapproved quote draft',async t=>{
-  const ctx=await start(t,{enquiryEnabled:true});
-  const {chromium}=await import('playwright');
-  const {existsSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const staff=await ctx.user('admin-ui-user');
-    ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)").run(staff.id,new Date().toISOString());
-    const tech=await ctx.user('admin-ui-tech');
-    ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)").run(tech.id,new Date().toISOString());
-    const context=await browser.newContext({viewport:{width:1280,height:900}});
-    const page=await context.newPage();page.setDefaultTimeout(7000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(ctx.origin+'/contact/');
+test('browser: staff converts an enquiry and creates an unapproved quote draft', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const staff = await ctx.user('admin-ui-user');
+    ctx.db
+      .prepare(
+        "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+      )
+      .run(staff.id, new Date().toISOString());
+    const tech = await ctx.user('admin-ui-tech');
+    ctx.db
+      .prepare(
+        "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)",
+      )
+      .run(tech.id, new Date().toISOString());
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(ctx.origin + '/contact/');
     await page.getByLabel('Your name').fill('UI Prospect');
     await page.getByLabel('Choose a service').selectOption('Web Development');
-    await page.getByLabel('Choose a project goal').selectOption('Build something new');
+    await page
+      .getByLabel('Choose a project goal')
+      .selectOption('Build something new');
     await page.getByLabel('Email address').fill('ui-prospect@example.test');
     await page.locator('input[name="privacyAcknowledged"]').check();
-    const contactSubmit=page.locator('#enquiry-form [type="submit"]');
-    await page.waitForFunction(()=>!document.querySelector('#enquiry-form [type="submit"]').disabled);
-    assert.match(await contactSubmit.innerText(),/Send enquiry/);
+    const contactSubmit = page.locator('#enquiry-form [type="submit"]');
+    await page.waitForFunction(
+      () => !document.querySelector('#enquiry-form [type="submit"]').disabled,
+    );
+    assert.match(await contactSubmit.innerText(), /Send enquiry/);
     await contactSubmit.click();
     await page.getByText(/Your enquiry reference is TB-/).waitFor();
-    assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,1);
-    await context.addCookies([{name:'tb_session',value:staff.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
-    await page.goto(ctx.origin+'/admin/');
+    assert.equal(
+      ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,
+      1,
+    );
+    await context.addCookies([
+      {
+        name: 'tb_session',
+        value: staff.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    await page.goto(ctx.origin + '/admin/');
     await page.getByText('Live data from the TitanByte database.').waitFor();
-    await page.locator('#staff-section').waitFor({state:'visible'});
-    assert.equal(await page.locator('#staff-list article').filter({hasText:'admin-ui-user'}).locator('[data-revoke]').isDisabled(),true);
-    const enquiry=page.locator('#enquiry-list article').first();
-    await enquiry.getByLabel(/Assignee for/).selectOption({label:'admin-ui-tech'});
+    await page.locator('#staff-section').waitFor({ state: 'visible' });
+    assert.equal(
+      await page
+        .locator('#staff-list article')
+        .filter({ hasText: 'admin-ui-user' })
+        .locator('[data-revoke]')
+        .isDisabled(),
+      true,
+    );
+    const enquiry = page.locator('#enquiry-list article').first();
+    await enquiry
+      .getByLabel(/Assignee for/)
+      .selectOption({ label: 'admin-ui-tech' });
     await enquiry.getByLabel(/Status for/).selectOption('converted');
-    await enquiry.getByRole('button',{name:'Save update'}).click();
-    await page.locator('#customer-list h3').filter({hasText:'UI Prospect'}).waitFor();
+    await enquiry.getByRole('button', { name: 'Save update' }).click();
+    await page
+      .locator('#customer-list h3')
+      .filter({ hasText: 'UI Prospect' })
+      .waitFor();
     await page.getByLabel('Include archived enquiries').check();
-    const archivedRow=page.locator('#enquiry-list article').first();
+    const archivedRow = page.locator('#enquiry-list article').first();
     await archivedRow.locator('[data-archive]').click();
-    await archivedRow.getByRole('button',{name:'Restore from archive'}).waitFor();
-    const customerRefresh=page.waitForResponse(response=>response.request().method()==='GET'&&response.url().includes('/api/company/admin/customers'));
+    await archivedRow
+      .getByRole('button', { name: 'Restore from archive' })
+      .waitFor();
+    const customerRefresh = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/api/company/admin/customers'),
+    );
     await archivedRow.locator('[data-archive]').click();
-    await archivedRow.getByRole('button',{name:'Archive'}).waitFor();
+    await archivedRow.getByRole('button', { name: 'Archive' }).waitFor();
     await customerRefresh;
-    const customer=page.locator('#customer-list article').filter({hasText:'UI Prospect'});
+    const customer = page
+      .locator('#customer-list article')
+      .filter({ hasText: 'UI Prospect' });
     await customer.locator('details').first().locator('summary').click();
-    await customer.locator('[data-customer-edit] [name="business"]').fill('UI Prospect Updated');
-    await customer.getByRole('button',{name:'Save customer details'}).click();
-    await customer.locator('[data-customer-status]').getByText('Customer details saved and audited.').waitFor();
-    const projects=customer.locator('[data-projects]');
+    await customer
+      .locator('[data-customer-edit] [name="business"]')
+      .fill('UI Prospect Updated');
+    await customer
+      .getByRole('button', { name: 'Save customer details' })
+      .click();
+    await customer
+      .locator('[data-customer-status]')
+      .getByText('Customer details saved and audited.')
+      .waitFor();
+    const projects = customer.locator('[data-projects]');
     await projects.locator('summary').click();
-    await projects.getByRole('button',{name:'New project'}).click();
-    const projectForm=projects.locator('[data-project-form]');
+    await projects.getByRole('button', { name: 'New project' }).click();
+    const projectForm = projects.locator('[data-project-form]');
     await projectForm.getByLabel('Project title').fill('UI discovery project');
-    await projectForm.locator('textarea[name="description"]').fill('Synthetic browser test project');
-    await projectForm.getByRole('button',{name:'Create project'}).click();
+    await projectForm
+      .locator('textarea[name="description"]')
+      .fill('Synthetic browser test project');
+    await projectForm.getByRole('button', { name: 'Create project' }).click();
     await projects.locator('article').first().waitFor();
-    const projectCard=projects.locator('article').first();
+    const projectCard = projects.locator('article').first();
     await projectCard.locator('[name="title"]').fill('UI discovery updated');
-    await projectCard.locator('[name="description"]').fill('Updated from the staff dashboard');
+    await projectCard
+      .locator('[name="description"]')
+      .fill('Updated from the staff dashboard');
     await projectCard.locator('select').selectOption('active');
-    await projectCard.getByRole('button',{name:'Save project'}).click();
-    await projectCard.getByRole('status').getByText('Project updated.').waitFor();
-    await customer.getByRole('button',{name:'New quote draft'}).click();
-    const form=customer.locator('form');
+    await projectCard.getByRole('button', { name: 'Save project' }).click();
+    await projectCard
+      .getByRole('status')
+      .getByText('Project updated.')
+      .waitFor();
+    await customer.getByRole('button', { name: 'New quote draft' }).click();
+    const form = customer.locator('form');
     await form.getByLabel('Draft title').fill('Internal website estimate');
     await form.locator('input[name="description"]').fill('Initial discovery');
     await form.getByLabel('Quantity').fill('1.5');
-    await form.getByLabel('Unit price in minor units (optional)').fill('250000');
-    await form.getByRole('button',{name:'Save draft'}).click();
-    await page.locator('#quote-list').getByText('Internal website estimate').waitFor();
+    await form
+      .getByLabel('Unit price in minor units (optional)')
+      .fill('250000');
+    await form.getByRole('button', { name: 'Save draft' }).click();
+    await page
+      .locator('#quote-list')
+      .getByText('Internal website estimate')
+      .waitFor();
     await customer.locator('[data-customer-quotes] summary').click();
-    await customer.locator('[data-customer-quote-list]').getByText(/Internal website estimate/).waitFor();
+    await customer
+      .locator('[data-customer-quote-list]')
+      .getByText(/Internal website estimate/)
+      .waitFor();
     await customer.locator('[data-customer-activity] summary').click();
-    await customer.locator('[data-customer-activity-list]').getByText(/quote.draft_created/).waitFor();
-    assert.match(await page.locator('#quote-list').innerText(),/not approved and cannot be sent/);
-    const quoteCard=page.locator('#quote-list article').first();
-    await quoteCard.getByRole('button',{name:'Edit draft'}).click();
-    const edit=quoteCard.locator('form');
-    await edit.getByRole('button',{name:'Add line item'}).click();
+    await customer
+      .locator('[data-customer-activity-list]')
+      .getByText(/quote.draft_created/)
+      .waitFor();
+    assert.match(
+      await page.locator('#quote-list').innerText(),
+      /not approved and cannot be sent/,
+    );
+    const quoteCard = page.locator('#quote-list article').first();
+    await quoteCard.getByRole('button', { name: 'Edit draft' }).click();
+    const edit = quoteCard.locator('form');
+    await edit.getByRole('button', { name: 'Add line item' }).click();
     await edit.getByLabel('Description').nth(1).fill('Optional maintenance');
     await edit.getByLabel('Quantity').nth(1).fill('2');
-    await edit.getByLabel('Unit price in minor units (optional)').nth(1).fill('50000');
-    await edit.getByRole('button',{name:'Save draft'}).click();
-    await page.locator('#quote-list').getByText('Internal website estimate').waitFor();
-    const pdfCard=page.locator('#quote-list article').first(),creditsBefore=ctx.db.prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?').get(staff.id).n;
-    const pdfDownload=page.waitForEvent('download');
-    await pdfCard.getByRole('button',{name:'Download internal draft PDF'}).click();
-    const downloaded=await pdfDownload;
-    assert.match(downloaded.suggestedFilename(),/^DRAFT-TB-[A-F0-9-]+\.pdf$/);
-    assert.equal(readFileSync(await downloaded.path()).subarray(0,5).toString(),'%PDF-');
-    assert.equal(ctx.db.prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?').get(staff.id).n,creditsBefore);
-    assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE action='quote.draft_pdf_generated'").get().n,1);
-    let techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
-    await techCard.getByRole('button',{name:'Suspend account'}).click();
-    await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/suspended/).waitFor();
-    const enquiryId=ctx.db.prepare('SELECT id FROM company_enquiries LIMIT 1').get().id;
-    assert.equal((await ctx.call('/api/company/admin/enquiries/'+enquiryId,{cookie:staff.cookie,method:'PATCH',body:{assignedTo:tech.id}})).status,400);
-    assert.equal((await ctx.call('/api/company/admin/enquiries/'+enquiryId,{cookie:staff.cookie,method:'PATCH',body:{note:'Synthetic follow-up while assignee is suspended'}})).status,200);
-    techCard=page.locator('#staff-list article').filter({hasText:'admin-ui-tech'});
-    await techCard.getByRole('button',{name:'Reactivate account'}).click();
-    await page.locator('#staff-list article').filter({hasText:'admin-ui-tech'}).getByText(/active/).waitFor();
-    await page.setViewportSize({width:390,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Admin page should not overflow a 390px viewport.');
-    assert.deepEqual(errors,[]);
+    await edit
+      .getByLabel('Unit price in minor units (optional)')
+      .nth(1)
+      .fill('50000');
+    await edit.getByRole('button', { name: 'Save draft' }).click();
+    await page
+      .locator('#quote-list')
+      .getByText('Internal website estimate')
+      .waitFor();
+    const pdfCard = page.locator('#quote-list article').first(),
+      creditsBefore = ctx.db
+        .prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?')
+        .get(staff.id).n;
+    const pdfDownload = page.waitForEvent('download');
+    await pdfCard
+      .getByRole('button', { name: 'Download internal draft PDF' })
+      .click();
+    const downloaded = await pdfDownload;
+    assert.match(downloaded.suggestedFilename(), /^DRAFT-TB-[A-F0-9-]+\.pdf$/);
+    assert.equal(
+      readFileSync(await downloaded.path())
+        .subarray(0, 5)
+        .toString(),
+      '%PDF-',
+    );
+    assert.equal(
+      ctx.db
+        .prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?')
+        .get(staff.id).n,
+      creditsBefore,
+    );
+    assert.equal(
+      ctx.db
+        .prepare(
+          "SELECT COUNT(*) n FROM company_audit_log WHERE action='quote.draft_pdf_generated'",
+        )
+        .get().n,
+      1,
+    );
+    let techCard = page
+      .locator('#staff-list article')
+      .filter({ hasText: 'admin-ui-tech' });
+    await techCard.getByRole('button', { name: 'Suspend account' }).click();
+    await page
+      .locator('#staff-list article')
+      .filter({ hasText: 'admin-ui-tech' })
+      .getByText(/suspended/)
+      .waitFor();
+    const enquiryId = ctx.db
+      .prepare('SELECT id FROM company_enquiries LIMIT 1')
+      .get().id;
+    assert.equal(
+      (
+        await ctx.call('/api/company/admin/enquiries/' + enquiryId, {
+          cookie: staff.cookie,
+          method: 'PATCH',
+          body: { assignedTo: tech.id },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await ctx.call('/api/company/admin/enquiries/' + enquiryId, {
+          cookie: staff.cookie,
+          method: 'PATCH',
+          body: { note: 'Synthetic follow-up while assignee is suspended' },
+        })
+      ).status,
+      200,
+    );
+    techCard = page
+      .locator('#staff-list article')
+      .filter({ hasText: 'admin-ui-tech' });
+    await techCard.getByRole('button', { name: 'Reactivate account' }).click();
+    await page
+      .locator('#staff-list article')
+      .filter({ hasText: 'admin-ui-tech' })
+      .getByText(/active/)
+      .waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      'Admin page should not overflow a 390px viewport.',
+    );
+    assert.deepEqual(errors, []);
     await context.close();
-  }finally{await browser.close();}
+  } finally {
+    await browser.close();
+  }
 });
-const route='/api/studio';
-const api=(ctx,user,path,body,method)=>ctx.call(route+path,{cookie:user.cookie,body,method});
-const business=async(ctx,user,name)=>{
-  const result=await api(ctx,user,'/businesses',{name,address:'1 Main Road',vat:true,vatId:'4123456789',rate:15});
-  assert.equal(result.status,201,JSON.stringify(result.data));
-  return '/businesses/'+result.data.id;
+const route = '/api/studio';
+const api = (ctx, user, path, body, method) =>
+  ctx.call(route + path, { cookie: user.cookie, body, method });
+const business = async (ctx, user, name) => {
+  const result = await api(ctx, user, '/businesses', {
+    name,
+    address: '1 Main Road',
+    vat: true,
+    vatId: '4123456789',
+    rate: 15,
+  });
+  assert.equal(result.status, 201, JSON.stringify(result.data));
+  return '/businesses/' + result.data.id;
 };
-const doc=async(ctx,user,path,overrides={})=>{
-  const result=await api(ctx,user,path+'/documents',{...body,...overrides});
-  assert.equal(result.status,200,JSON.stringify(result.data));
+const doc = async (ctx, user, path, overrides = {}) => {
+  const result = await api(ctx, user, path + '/documents', {
+    ...body,
+    ...overrides,
+  });
+  assert.equal(result.status, 200, JSON.stringify(result.data));
   return result.data;
 };
 
-test('integer decimal arithmetic and inclusive, zero-rated and exempt VAT',()=>{
-  const input=normalize({vat:true,rate:15,taxMode:'inclusive',items:[{quantity:1,price:115},{quantity:1,price:25,tax:'zero'},{quantity:1,price:10,tax:'exempt'}]});
-  assert.deepEqual(totals(input),{lines:[11500,2500,1000],subtotal:13500,tax:1500,total:15000});
-  assert.equal(totals(normalize({items:[{quantity:1.005,price:1}]})).total,101);
+test('integer decimal arithmetic and inclusive, zero-rated and exempt VAT', () => {
+  const input = normalize({
+    vat: true,
+    rate: 15,
+    taxMode: 'inclusive',
+    items: [
+      { quantity: 1, price: 115 },
+      { quantity: 1, price: 25, tax: 'zero' },
+      { quantity: 1, price: 10, tax: 'exempt' },
+    ],
+  });
+  assert.deepEqual(totals(input), {
+    lines: [11500, 2500, 1000],
+    subtotal: 13500,
+    tax: 1500,
+    total: 15000,
+  });
+  assert.equal(
+    totals(normalize({ items: [{ quantity: 1.005, price: 1 }] })).total,
+    101,
+  );
 });
-test('CSV and Excel encode hostile spreadsheet text without formulas',()=>{
-  assert.match(csv([[' =1','@SUM(A1)']]),/' =1/);
-  const files=unzipSync(xlsx([['=1','> &'],[1]]));
-  const sheet=strFromU8(files['xl/worksheets/sheet1.xml']);
-  assert.match(sheet,/<c t="inlineStr"><is><t xml:space="preserve">=1/);
-  assert.doesNotMatch(sheet,/<f>/);
+test('CSV and Excel encode hostile spreadsheet text without formulas', () => {
+  assert.match(csv([[' =1', '@SUM(A1)']]), /' =1/);
+  const files = unzipSync(xlsx([['=1', '> &'], [1]]));
+  const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
+  assert.match(sheet, /<c t="inlineStr"><is><t xml:space="preserve">=1/);
+  assert.doesNotMatch(sheet, /<f>/);
 });
-test('workspace entitlements, payments, VAT, scheduling, history and account boundaries',async t=>{
-  const ctx=await start(t,{worker:true,legacy:true});
-  const {db}=ctx;
-  const free=await ctx.user('free-account');
-  const starter=await ctx.user('starter-account');
-  const pro=await ctx.user('pro-account');
-  const elite=await ctx.user('elite-account');
-  const signed=await ctx.call('/api/auth/login',{body:login});
-  assert.equal(signed.status,200);
-  assert.equal((await ctx.call('/api/profile',{cookie:signed.cookie})).data.name,'Before Migration');
-  assert.equal(signed.data.daily,0);
-  ctx.plan(starter,'starter');
-  ctx.plan(pro,'pro');
-  ctx.plan(elite,'elite');
-  const sp=await business(ctx,starter,'Starter Co');
-  const pp=await business(ctx,pro,'Pro Co');
-  const ep=await business(ctx,elite,'Elite Co');
-  assert.equal((await api(ctx,free,'/businesses',{name:'Forbidden'})).status,403);
-  assert.equal((await api(ctx,free,pp+'/documents')).status,403);
-  assert.equal((await api(ctx,pro,ep+'/documents')).status,404);
-  assert.equal((await api(ctx,starter,sp+'/recurring')).status,403);
-  assert.equal((await api(ctx,starter,sp+'/analytics')).status,403);
-  assert.equal((await api(ctx,pro,pp+'/vat')).status,403);
-  assert.equal((await api(ctx,pro,pp+'/exports/audit')).status,403);
-  assert.equal((await api(ctx,pro,'/businesses',{name:'Second'})).status,409);
-  assert.equal((await api(ctx,elite,ep+'/vat')).status,200);
-  for(let i=1;i<5;i++) await business(ctx,elite,'Elite '+i);
-  assert.equal((await api(ctx,elite,'/businesses',{name:'Sixth'})).status,409);
-  for(let i=0;i<15;i++) assert.equal((await api(ctx,starter,sp+'/customers',{name:'Client '+i})).status,200);
-  assert.equal((await api(ctx,starter,sp+'/customers',{name:'Over limit'})).status,409);
-  const customer=(await api(ctx,pro,pp+'/customers',{name:'Original address',billing:'10 First Street',email:'client@example.test'})).data;
-  const issue=await doc(ctx,pro,pp,{customerId:customer.id});
-  assert.equal(issue.total,11500);
-  assert.equal((await api(ctx,pro,pp+'/customers/'+customer.id,{name:'New address',billing:'20 Second Street',email:customer.email},'PUT')).status,200);
-  const saved=(await api(ctx,pro,pp+'/documents/'+issue.id)).data;
-  assert.match(saved.document.toDetails,/First Street/);
-  const payments=pp+'/documents/'+issue.id+'/payment';
-  assert.equal((await api(ctx,pro,payments,{amount:'25.00',method:'EFT'})).data.balance,9000);
-  assert.equal((await api(ctx,pro,pp+'/documents/'+issue.id+'/credit',{reason:'Adjustment',amount:'10.00',vat:'1.30'})).status,200);
-  assert.equal((await api(ctx,pro,pp+'/documents/'+issue.id)).data.balance,8000);
-  const starterInvoice=await doc(ctx,starter,sp);
-  assert.equal((await api(ctx,starter,sp+'/documents/'+starterInvoice.id+'/payment',{reference:'EFT'})).data.balance,0);
-  const quote=await doc(ctx,pro,pp,{kind:'Quote'});
-  const converted=await api(ctx,pro,pp+'/documents/'+quote.id+'/action',{action:'convert'});
-  assert.equal(converted.data.kind,'Invoice');
-  assert.equal((await api(ctx,pro,pp+'/documents/'+quote.id+'/action',{action:'convert'})).status,409);
-  const analytics=(await api(ctx,pro,pp+'/analytics?period=today')).data;
-  assert.deepEqual([analytics.invoiced,analytics.received,analytics.outstanding],[11500,2500,8000]);
-  const statement=(await api(ctx,pro,pp+'/customers/'+customer.id+'/statement?period=today')).data;
-  assert.equal(statement.closing,8000);
-  const report=await api(ctx,pro,pp+'/exports/invoices?format=xlsx');
-  assert.equal(report.status,200);
+test('workspace entitlements, payments, VAT, scheduling, history and account boundaries', async (t) => {
+  const ctx = await start(t, { worker: true, legacy: true });
+  const { db } = ctx;
+  const free = await ctx.user('free-account');
+  const starter = await ctx.user('starter-account');
+  const pro = await ctx.user('pro-account');
+  const elite = await ctx.user('elite-account');
+  const signed = await ctx.call('/api/auth/login', { body: login });
+  assert.equal(signed.status, 200);
+  assert.equal(
+    (await ctx.call('/api/profile', { cookie: signed.cookie })).data.name,
+    'Before Migration',
+  );
+  assert.equal(signed.data.daily, 0);
+  ctx.plan(starter, 'starter');
+  ctx.plan(pro, 'pro');
+  ctx.plan(elite, 'elite');
+  const sp = await business(ctx, starter, 'Starter Co');
+  const pp = await business(ctx, pro, 'Pro Co');
+  const ep = await business(ctx, elite, 'Elite Co');
+  assert.equal(
+    (await api(ctx, free, '/businesses', { name: 'Forbidden' })).status,
+    403,
+  );
+  assert.equal((await api(ctx, free, pp + '/documents')).status, 403);
+  assert.equal((await api(ctx, pro, ep + '/documents')).status, 404);
+  assert.equal((await api(ctx, starter, sp + '/recurring')).status, 403);
+  assert.equal((await api(ctx, starter, sp + '/analytics')).status, 403);
+  assert.equal((await api(ctx, pro, pp + '/vat')).status, 403);
+  assert.equal((await api(ctx, pro, pp + '/exports/audit')).status, 403);
+  assert.equal(
+    (await api(ctx, pro, '/businesses', { name: 'Second' })).status,
+    409,
+  );
+  assert.equal((await api(ctx, elite, ep + '/vat')).status, 200);
+  for (let i = 1; i < 5; i++) await business(ctx, elite, 'Elite ' + i);
+  assert.equal(
+    (await api(ctx, elite, '/businesses', { name: 'Sixth' })).status,
+    409,
+  );
+  for (let i = 0; i < 15; i++)
+    assert.equal(
+      (await api(ctx, starter, sp + '/customers', { name: 'Client ' + i }))
+        .status,
+      200,
+    );
+  assert.equal(
+    (await api(ctx, starter, sp + '/customers', { name: 'Over limit' })).status,
+    409,
+  );
+  const customer = (
+    await api(ctx, pro, pp + '/customers', {
+      name: 'Original address',
+      billing: '10 First Street',
+      email: 'client@example.test',
+    })
+  ).data;
+  const issue = await doc(ctx, pro, pp, { customerId: customer.id });
+  assert.equal(issue.total, 11500);
+  assert.equal(
+    (
+      await api(
+        ctx,
+        pro,
+        pp + '/customers/' + customer.id,
+        {
+          name: 'New address',
+          billing: '20 Second Street',
+          email: customer.email,
+        },
+        'PUT',
+      )
+    ).status,
+    200,
+  );
+  const saved = (await api(ctx, pro, pp + '/documents/' + issue.id)).data;
+  assert.match(saved.document.toDetails, /First Street/);
+  const payments = pp + '/documents/' + issue.id + '/payment';
+  assert.equal(
+    (await api(ctx, pro, payments, { amount: '25.00', method: 'EFT' })).data
+      .balance,
+    9000,
+  );
+  assert.equal(
+    (
+      await api(ctx, pro, pp + '/documents/' + issue.id + '/credit', {
+        reason: 'Adjustment',
+        amount: '10.00',
+        vat: '1.30',
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await api(ctx, pro, pp + '/documents/' + issue.id)).data.balance,
+    8000,
+  );
+  const starterInvoice = await doc(ctx, starter, sp);
+  assert.equal(
+    (
+      await api(
+        ctx,
+        starter,
+        sp + '/documents/' + starterInvoice.id + '/payment',
+        { reference: 'EFT' },
+      )
+    ).data.balance,
+    0,
+  );
+  const quote = await doc(ctx, pro, pp, { kind: 'Quote' });
+  const converted = await api(
+    ctx,
+    pro,
+    pp + '/documents/' + quote.id + '/action',
+    { action: 'convert' },
+  );
+  assert.equal(converted.data.kind, 'Invoice');
+  assert.equal(
+    (
+      await api(ctx, pro, pp + '/documents/' + quote.id + '/action', {
+        action: 'convert',
+      })
+    ).status,
+    409,
+  );
+  const analytics = (await api(ctx, pro, pp + '/analytics?period=today')).data;
+  assert.deepEqual(
+    [analytics.invoiced, analytics.received, analytics.outstanding],
+    [11500, 2500, 8000],
+  );
+  const statement = (
+    await api(
+      ctx,
+      pro,
+      pp + '/customers/' + customer.id + '/statement?period=today',
+    )
+  ).data;
+  assert.equal(statement.closing, 8000);
+  const report = await api(ctx, pro, pp + '/exports/invoices?format=xlsx');
+  assert.equal(report.status, 200);
   assert.ok(unzipSync(report.data)['xl/workbook.xml']);
-  const [parallelA,parallelB]=await Promise.all([doc(ctx,pro,pp),doc(ctx,pro,pp)]);
-  assert.notEqual(parallelA.number,parallelB.number);
-  assert.equal((await api(ctx,pro,payments,{amount:'80.00'})).status,200);
-  assert.equal((await api(ctx,pro,pp+'/reminders',{enabled:true,offsets:[0],template:'Invoice {{number}}'},'PUT')).status,200);
-  reminderBatch(db,day);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM email_jobs WHERE document_id=?').get(issue.id).n,0);
-  const slot=await api(ctx,pro,pp+'/recurring',{customerId:customer.id,documentId:issue.id,frequency:'monthly',start:day});
-  assert.equal(slot.status,200,JSON.stringify(slot.data));
+  const [parallelA, parallelB] = await Promise.all([
+    doc(ctx, pro, pp),
+    doc(ctx, pro, pp),
+  ]);
+  assert.notEqual(parallelA.number, parallelB.number);
+  assert.equal(
+    (await api(ctx, pro, payments, { amount: '80.00' })).status,
+    200,
+  );
+  assert.equal(
+    (
+      await api(
+        ctx,
+        pro,
+        pp + '/reminders',
+        { enabled: true, offsets: [0], template: 'Invoice {{number}}' },
+        'PUT',
+      )
+    ).status,
+    200,
+  );
+  reminderBatch(db, day);
+  assert.equal(
+    db
+      .prepare('SELECT COUNT(*) AS n FROM email_jobs WHERE document_id=?')
+      .get(issue.id).n,
+    0,
+  );
+  const slot = await api(ctx, pro, pp + '/recurring', {
+    customerId: customer.id,
+    documentId: issue.id,
+    frequency: 'monthly',
+    start: day,
+  });
+  assert.equal(slot.status, 200, JSON.stringify(slot.data));
   let job;
-  for(let retry=0;retry<30;retry++){
-    job=db.prepare('SELECT status,document_id FROM job_runs WHERE schedule_id=? AND occurrence=?').get(slot.data.id,day);
-    if(job) break;
+  for (let retry = 0; retry < 30; retry++) {
+    job = db
+      .prepare(
+        'SELECT status,document_id FROM job_runs WHERE schedule_id=? AND occurrence=?',
+      )
+      .get(slot.data.id, day);
+    if (job) break;
     await delay(150);
   }
-  assert.equal(job?.status,'generated');
-  recurringBatch(db,day);
-  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM job_runs WHERE schedule_id=?').get(slot.data.id).count,1);
-  assert.equal(allowance(db,pro.id).daily,0);
-  db.prepare('UPDATE recurring SET next_date=? WHERE id=?').run(addDays(day,-1),slot.data.id);
-  for(let i=0;i<100;i++) transact(db,()=>spendCredit(db,pro.id,'test'));
-  recurringBatch(db,day);
-  assert.equal(db.prepare('SELECT status FROM recurring WHERE id=?').get(slot.data.id).status,'failed');
-  assert.equal(allowance(db,pro.id).monthly,0);
-  ctx.plan(pro,'free');
-  assert.equal((await api(ctx,pro,pp+'/documents')).status,403);
-  const history=(await api(ctx,pro,'/history/documents')).data.records;
-  assert.equal(history.some(row=>row.id===issue.id),true);
-  assert.equal((await api(ctx,free,'/history/documents')).data.records.length,0);
-  assert.equal(allowance(db,1).daily,0);
+  assert.equal(job?.status, 'generated');
+  recurringBatch(db, day);
+  assert.equal(
+    db
+      .prepare('SELECT COUNT(*) AS count FROM job_runs WHERE schedule_id=?')
+      .get(slot.data.id).count,
+    1,
+  );
+  assert.equal(allowance(db, pro.id).daily, 0);
+  db.prepare('UPDATE recurring SET next_date=? WHERE id=?').run(
+    addDays(day, -1),
+    slot.data.id,
+  );
+  for (let i = 0; i < 100; i++)
+    transact(db, () => spendCredit(db, pro.id, 'test'));
+  recurringBatch(db, day);
+  assert.equal(
+    db.prepare('SELECT status FROM recurring WHERE id=?').get(slot.data.id)
+      .status,
+    'failed',
+  );
+  assert.equal(allowance(db, pro.id).monthly, 0);
+  ctx.plan(pro, 'free');
+  assert.equal((await api(ctx, pro, pp + '/documents')).status, 403);
+  const history = (await api(ctx, pro, '/history/documents')).data.records;
+  assert.equal(
+    history.some((row) => row.id === issue.id),
+    true,
+  );
+  assert.equal(
+    (await api(ctx, free, '/history/documents')).data.records.length,
+    0,
+  );
+  assert.equal(allowance(db, 1).daily, 0);
 });
-test('Johannesburg midnight, monthly replenishment, and boundary date anchoring',()=>{
-  assert.equal(today(new Date('2026-11-29T22:00:00Z')),'2026-11-30');
-  assert.equal(addMonths('2026-01-31',1),'2026-02-28');
+test('Johannesburg midnight, monthly replenishment, and boundary date anchoring', () => {
+  assert.equal(today(new Date('2026-11-29T22:00:00Z')), '2026-11-30');
+  assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
 
-  assert.equal(plans.elite.credits,300);
+  assert.equal(plans.elite.credits, 300);
   // Test a year billed subscription across two month allocations with a minimal isolated schema.
-  const store=new DatabaseSync(':memory:');
-  try{
-    store.exec('CREATE TABLE subscriptions(uid,plan,interval,starts,ends); CREATE TABLE credits(uid,day,used,PRIMARY KEY(uid,day)); CREATE TABLE credit_exports(uid,day,cycle,bucket,purpose,created);');
-    store.exec("INSERT INTO subscriptions VALUES (1,'pro','year','2026-01-31','2027-01-31')");
-    transact(store,()=>spendCredit(store,1,'test','2026-02-27'));
-    transact(store,()=>spendCredit(store,1,'test','2026-02-27'));
-    assert.equal(allowance(store,1,'2026-02-27').monthly,99);
-    assert.equal(allowance(store,1,'2026-02-28').monthly,100);
-    assert.equal(allowance(store,1,'2026-02-28').daily,1);
-  }finally{store.close();}
+  const store = new DatabaseSync(':memory:');
+  try {
+    store.exec(
+      'CREATE TABLE subscriptions(uid,plan,interval,starts,ends); CREATE TABLE credits(uid,day,used,PRIMARY KEY(uid,day)); CREATE TABLE credit_exports(uid,day,cycle,bucket,purpose,created);',
+    );
+    store.exec(
+      "INSERT INTO subscriptions VALUES (1,'pro','year','2026-01-31','2027-01-31')",
+    );
+    transact(store, () => spendCredit(store, 1, 'test', '2026-02-27'));
+    transact(store, () => spendCredit(store, 1, 'test', '2026-02-27'));
+    assert.equal(allowance(store, 1, '2026-02-27').monthly, 99);
+    assert.equal(allowance(store, 1, '2026-02-28').monthly, 100);
+    assert.equal(allowance(store, 1, '2026-02-28').daily, 1);
+  } finally {
+    store.close();
+  }
 });
-test('existing PDF generator and transaction-safe concurrent exports',async t=>{
-  const ctx=await start(t);
-  const user=await ctx.user('pdf-user');
-  const results=await Promise.all([1,2].map(()=>ctx.call('/api/pdf',{cookie:user.cookie,body:body.document})));
-  assert.deepEqual(results.map(row=>row.status).sort(),[200,429]);
-  const pdf=results.find(row=>row.status===200).data;
-  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+test('existing PDF generator and transaction-safe concurrent exports', async (t) => {
+  const ctx = await start(t);
+  const user = await ctx.user('pdf-user');
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      ctx.call('/api/pdf', { cookie: user.cookie, body: body.document }),
+    ),
+  );
+  assert.deepEqual(results.map((row) => row.status).sort(), [200, 429]);
+  const pdf = results.find((row) => row.status === 200).data;
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.ok(pdf.includes(Buffer.from('https://titanbyte.co.za/')));
-  assert.equal(allowance(ctx.db,user.id).daily,0);
-  const starter=await ctx.user('starter-pdf');
-  ctx.plan(starter,'starter');
-  const branded=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
-  assert.equal(branded.status,200);
+  assert.equal(allowance(ctx.db, user.id).daily, 0);
+  const starter = await ctx.user('starter-pdf');
+  ctx.plan(starter, 'starter');
+  const branded = await ctx.call('/api/pdf', {
+    cookie: starter.cookie,
+    body: body.document,
+  });
+  assert.equal(branded.status, 200);
   assert.ok(branded.data.includes(Buffer.from('https://titanbyte.co.za/')));
-  const starterSecond=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
-  assert.equal(starterSecond.status,200);
-  assert.equal(starterSecond.headers.get('x-monthly-credits'),'24');
-  ctx.plan(starter,'pro');
-  const unbranded=await ctx.call('/api/pdf',{cookie:starter.cookie,body:body.document});
-  assert.equal(unbranded.status,200);
-  assert.equal(unbranded.data.includes(Buffer.from('https://titanbyte.co.za/')),false);
-  assert.equal(unbranded.headers.get('x-monthly-credits'),'98');
+  const starterSecond = await ctx.call('/api/pdf', {
+    cookie: starter.cookie,
+    body: body.document,
+  });
+  assert.equal(starterSecond.status, 200);
+  assert.equal(starterSecond.headers.get('x-monthly-credits'), '24');
+  ctx.plan(starter, 'pro');
+  const unbranded = await ctx.call('/api/pdf', {
+    cookie: starter.cookie,
+    body: body.document,
+  });
+  assert.equal(unbranded.status, 200);
+  assert.equal(
+    unbranded.data.includes(Buffer.from('https://titanbyte.co.za/')),
+    false,
+  );
+  assert.equal(unbranded.headers.get('x-monthly-credits'), '98');
 });
-test('failed PDF rendering leaves credits unchanged',async t=>{
-  const ctx=await start(t,{brokenPdf:true});
-  const user=await ctx.user('broken-pdf-user');
-  assert.equal((await ctx.call('/api/pdf',{cookie:user.cookie,body:body.document})).status,500);
-  assert.equal(allowance(ctx.db,user.id).daily,1);
+test('failed PDF rendering leaves credits unchanged', async (t) => {
+  const ctx = await start(t, { brokenPdf: true });
+  const user = await ctx.user('broken-pdf-user');
+  assert.equal(
+    (await ctx.call('/api/pdf', { cookie: user.cookie, body: body.document }))
+      .status,
+    500,
+  );
+  assert.equal(allowance(ctx.db, user.id).daily, 1);
 });
 
-
-test('browser: public pricing, paid workspace, editor, payments and mobile',async t=>{
-  const ctx=await start(t);
-  const {chromium}=await import('playwright');
-  const {existsSync, mkdirSync}=await import('node:fs');
-  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||
-    (process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
-  try{
-    const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1450,height:930}});
+test('browser: public pricing, paid workspace, editor, payments and mobile', async (t) => {
+  const ctx = await start(t);
+  const { chromium } = await import('playwright');
+  const { existsSync, mkdirSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const page = await browser.newPage({
+      reducedMotion: 'reduce',
+      viewport: { width: 1450, height: 930 },
+    });
     page.setDefaultTimeout(7000);
-    const errors=[];
-    page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(ctx.origin+'/pricing/#invoice-studio-pricing');
-    await page.getByRole('heading',{name:'Pro · Best value'}).waitFor();
-    const prices=await page.locator('.studio-plan strong').allTextContents();
-    assert.deepEqual(prices,['R49/month','R29/month','R19/month','R0 forever']);
-    const studio='/tools/invoice-studio/';
-    const workspace=studio+'workspace.html?page=';
-    await page.goto(ctx.origin+workspace+'subscription');
-    await page.getByRole('button',{name:'Create an account',exact:true}).click();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(ctx.origin + '/pricing/#invoice-studio-pricing');
+    await page.getByRole('heading', { name: 'Pro · Best value' }).waitFor();
+    const prices = await page.locator('.studio-plan strong').allTextContents();
+    assert.deepEqual(prices, [
+      'R49/month',
+      'R29/month',
+      'R19/month',
+      'R0 forever',
+    ]);
+    const studio = '/tools/invoice-studio/';
+    const workspace = studio + 'workspace.html?page=';
+    await page.goto(ctx.origin + workspace + 'subscription');
+    await page
+      .getByRole('button', { name: 'Create an account', exact: true })
+      .click();
     await page.locator('#site-auth [name=username]').fill('ui-account');
     await page.locator('#site-auth [name=password]').fill('stable-password-1');
     await page.locator('#auth-action').click();
-    await page.getByRole('heading',{name:'Subscription',exact:true}).waitFor();
-    assert.match(await page.locator('#finance-main').innerText(),/current plan is Free/);
-    await page.goto(ctx.origin+studio);
-    await page.getByRole('button',{name:'Save to workspace'}).click();
-    await page.getByRole('heading',{name:'Available on Starter'}).waitFor();
-    const user=ctx.db.prepare("SELECT id FROM users WHERE username='ui-account'").get();
-    ctx.plan(user,'starter');
-    await page.goto(ctx.origin+workspace+'businesses');
-    await page.getByRole('button',{name:'New business'}).click();
+    await page
+      .getByRole('heading', { name: 'Subscription', exact: true })
+      .waitFor();
+    assert.match(
+      await page.locator('#finance-main').innerText(),
+      /current plan is Free/,
+    );
+    await page.goto(ctx.origin + studio);
+    await page.getByRole('button', { name: 'Save to workspace' }).click();
+    await page.getByRole('heading', { name: 'Available on Starter' }).waitFor();
+    const user = ctx.db
+      .prepare("SELECT id FROM users WHERE username='ui-account'")
+      .get();
+    ctx.plan(user, 'starter');
+    await page.goto(ctx.origin + workspace + 'businesses');
+    await page.getByRole('button', { name: 'New business' }).click();
     await page.getByLabel('Business name').fill('Karoo Studio');
-    await page.getByLabel('Address',{exact:true}).fill('1 Market Road');
-    await page.getByRole('button',{name:'Save',exact:true}).click();
-    await page.getByRole('cell',{name:'Karoo Studio'}).waitFor();
-    await page.goto(ctx.origin+workspace+'customers');
-    await page.getByRole('button',{name:'Add customer'}).click();
+    await page.getByLabel('Address', { exact: true }).fill('1 Market Road');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('cell', { name: 'Karoo Studio' }).waitFor();
+    await page.goto(ctx.origin + workspace + 'customers');
+    await page.getByRole('button', { name: 'Add customer' }).click();
     await page.getByLabel('Customer name').fill('Cape Workshop');
     await page.getByLabel('Billing address').fill('2 Main Road');
-    await page.getByRole('button',{name:'Save',exact:true}).click();
-    await page.getByRole('cell',{name:'Cape Workshop'}).waitFor();
-    await page.goto(ctx.origin+workspace+'catalogue');
-    await page.getByRole('button',{name:'Add item'}).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('cell', { name: 'Cape Workshop' }).waitFor();
+    await page.goto(ctx.origin + workspace + 'catalogue');
+    await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByLabel('Product or service name').fill('Consulting');
     await page.getByLabel('Unit price (ZAR)').fill('250');
-    await page.getByRole('button',{name:'Save',exact:true}).click();
-    await page.getByRole('cell',{name:'Consulting'}).waitFor();
-    await page.goto(ctx.origin+workspace+'quotations');
-    await page.getByRole('link',{name:'New quotation'}).click();
-    await page.locator('#attach-customer').selectOption({label:'Cape Workshop'}).catch(async error=>{
-      throw Error(error.message+'\n'+(await page.locator('#editor-library').innerText())+'\n'+(await page.locator('#status').textContent())+'\n'+errors.join(', '));
-    });
-    await page.locator('#insert-product').selectOption({label:'Consulting'});
-    assert.match(await page.locator('#paper').innerText(),/Cape Workshop/);
-    await page.getByRole('button',{name:'Save draft'}).click();
-    await page.getByText('Draft saved.',{exact:true}).waitFor();
-    page.on('dialog',dialog=>dialog.accept());
-    await page.getByRole('button',{name:'Issue document'}).click();
-    await page.getByRole('button',{name:'Convert to invoice'}).click();
-    await page.getByRole('button',{name:'Issue document'}).click();
-    await page.getByRole('button',{name:'Mark fully paid'}).waitFor();
-    ctx.plan(user,'pro');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('cell', { name: 'Consulting' }).waitFor();
+    await page.goto(ctx.origin + workspace + 'quotations');
+    await page.getByRole('link', { name: 'New quotation' }).click();
+    await page
+      .locator('#attach-customer')
+      .selectOption({ label: 'Cape Workshop' })
+      .catch(async (error) => {
+        throw Error(
+          error.message +
+            '\n' +
+            (await page.locator('#editor-library').innerText()) +
+            '\n' +
+            (await page.locator('#status').textContent()) +
+            '\n' +
+            errors.join(', '),
+        );
+      });
+    await page.locator('#insert-product').selectOption({ label: 'Consulting' });
+    assert.match(await page.locator('#paper').innerText(), /Cape Workshop/);
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.getByText('Draft saved.', { exact: true }).waitFor();
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Convert to invoice' }).click();
+    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Mark fully paid' }).waitFor();
+    ctx.plan(user, 'pro');
     await page.reload();
-    await page.getByRole('button',{name:'Record payment',exact:true}).click();
+    await page
+      .getByRole('button', { name: 'Record payment', exact: true })
+      .click();
     await page.getByLabel('Amount (ZAR)').fill('50');
-    await page.getByRole('button',{name:'Save',exact:true}).click();
-    await page.getByRole('heading',{name:/partially paid/}).waitFor();
-    await page.goto(ctx.origin+workspace+'overview');
-    await page.getByRole('heading',{name:'Payments received',exact:true}).waitFor();
-    assert.equal(await page.locator('select[name=period]').inputValue(),'month');
-    assert.equal(await page.locator('input[name=from]').isVisible(),false);
-    const finance=await page.locator('#finance-main').innerText();
-    assert.match(finance,/50[,.]00/);
-    ctx.plan(user,'elite');
-    await page.goto(ctx.origin+workspace+'businesses');
-    await page.getByRole('button',{name:'New business'}).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('heading', { name: /partially paid/ }).waitFor();
+    await page.goto(ctx.origin + workspace + 'overview');
+    await page
+      .getByRole('heading', { name: 'Payments received', exact: true })
+      .waitFor();
+    assert.equal(
+      await page.locator('select[name=period]').inputValue(),
+      'month',
+    );
+    assert.equal(await page.locator('input[name=from]').isVisible(), false);
+    const finance = await page.locator('#finance-main').innerText();
+    assert.match(finance, /50[,.]00/);
+    ctx.plan(user, 'elite');
+    await page.goto(ctx.origin + workspace + 'businesses');
+    await page.getByRole('button', { name: 'New business' }).click();
     await page.getByLabel('Business name').fill('Second Workspace');
-    await page.getByRole('button',{name:'Save',exact:true}).click();
-    await page.getByRole('cell',{name:'Second Workspace'}).waitFor();
-    await page.locator('#business-switch').selectOption({label:'Karoo Studio'});
-    await page.getByRole('cell',{name:'Karoo Studio'}).waitFor();
-    await page.goto(ctx.origin+workspace+'reports');
-    await page.getByText('VAT summary',{exact:true}).waitFor();
-    await page.setViewportSize({width:390,height:844});
-    await page.evaluate(()=>localStorage.setItem('titanbyte-theme','dark'));
-    await page.goto(ctx.origin+workspace+'subscription');
-    await page.getByRole('heading',{name:'Subscription',exact:true}).waitFor();
-    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    const screenshot=process.env.FINANCE_SCREENSHOT_DIR;
-    if(screenshot){
-      mkdirSync(screenshot,{recursive:true});
-      await page.screenshot({path:join(screenshot,'studio-subscription-mobile.png'),fullPage:true});
-      await page.setViewportSize({width:1450,height:930});
-      await page.goto(ctx.origin+workspace+'overview');
-      await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
-      await page.screenshot({path:join(screenshot,'studio-overview-desktop.png'),fullPage:true});
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('cell', { name: 'Second Workspace' }).waitFor();
+    await page
+      .locator('#business-switch')
+      .selectOption({ label: 'Karoo Studio' });
+    await page.getByRole('cell', { name: 'Karoo Studio' }).waitFor();
+    await page.goto(ctx.origin + workspace + 'reports');
+    await page.getByText('VAT summary', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => localStorage.setItem('titanbyte-theme', 'dark'));
+    await page.goto(ctx.origin + workspace + 'subscription');
+    await page
+      .getByRole('heading', { name: 'Subscription', exact: true })
+      .waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    const screenshot = process.env.FINANCE_SCREENSHOT_DIR;
+    if (screenshot) {
+      mkdirSync(screenshot, { recursive: true });
+      await page.screenshot({
+        path: join(screenshot, 'studio-subscription-mobile.png'),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1450, height: 930 });
+      await page.goto(ctx.origin + workspace + 'overview');
+      await page
+        .getByRole('heading', { name: 'Overview', exact: true })
+        .waitFor();
+      await page.screenshot({
+        path: join(screenshot, 'studio-overview-desktop.png'),
+        fullPage: true,
+      });
     }
-    assert.deepEqual(errors,[]);
-  }finally{await browser.close();}
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
 });
 
-
-test('reminder queue skips a paid invoice and records provider acceptance and rejection',async t=>{
-  const ctx=await start(t);
-  const pro=await ctx.user('email-fixture');
-  ctx.plan(pro,'pro');
-  const base=await business(ctx,pro,'Email Fixture');
-  const customer=(await api(ctx,pro,base+'/customers',{name:'Recipient',billing:'1 Test Way',email:'recipient@example.test'})).data;
-  const settled=await doc(ctx,pro,base,{customerId:customer.id});
-  const accepted=await doc(ctx,pro,base,{customerId:customer.id});
-  const failed=await doc(ctx,pro,base,{customerId:customer.id});
-  assert.equal((await api(ctx,pro,base+'/reminders',{enabled:true,offsets:[0],template:'{{number}} {{balance}} {{link}}'},'PUT')).status,200);
-  reminderBatch(ctx.db,day);
-  reminderBatch(ctx.db,day);
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS count FROM email_jobs').get().count,3);
-  assert.equal((await api(ctx,pro,base+'/documents/'+settled.id+'/payment',{})).status,200);
+test('reminder queue skips a paid invoice and records provider acceptance and rejection', async (t) => {
+  const ctx = await start(t);
+  const pro = await ctx.user('email-fixture');
+  ctx.plan(pro, 'pro');
+  const base = await business(ctx, pro, 'Email Fixture');
+  const customer = (
+    await api(ctx, pro, base + '/customers', {
+      name: 'Recipient',
+      billing: '1 Test Way',
+      email: 'recipient@example.test',
+    })
+  ).data;
+  const settled = await doc(ctx, pro, base, { customerId: customer.id });
+  const accepted = await doc(ctx, pro, base, { customerId: customer.id });
+  const failed = await doc(ctx, pro, base, { customerId: customer.id });
+  assert.equal(
+    (
+      await api(
+        ctx,
+        pro,
+        base + '/reminders',
+        {
+          enabled: true,
+          offsets: [0],
+          template: '{{number}} {{balance}} {{link}}',
+        },
+        'PUT',
+      )
+    ).status,
+    200,
+  );
+  reminderBatch(ctx.db, day);
+  reminderBatch(ctx.db, day);
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) AS count FROM email_jobs').get().count,
+    3,
+  );
+  assert.equal(
+    (await api(ctx, pro, base + '/documents/' + settled.id + '/payment', {}))
+      .status,
+    200,
+  );
   let publicLink;
-  const sent=[];
-  await deliver(ctx.db,{url:'https://mailer.example.test/send',token:'test-token',origin:ctx.origin,from:'invoice@example.test'},async(_url,options)=>{
-    const payload=JSON.parse(options.body);
-    sent.push(payload.subject);
-    assert.equal(payload.to,'recipient@example.test');
-    assert.match(options.headers['Idempotency-Key'],/^titanbyte-email-/);
-    publicLink??=payload.text.match(/https?:\/\/[^ ]+/)?.[0];
-    return new Response('',{status:payload.subject.endsWith(accepted.number)?200:400});
-  });
-  assert.deepEqual(sent,['Payment reminder for '+accepted.number,'Payment reminder for '+failed.number]);
-  assert.deepEqual(ctx.db.prepare('SELECT status FROM email_jobs ORDER BY id').all().map(row=>row.status),['skipped','accepted','failed']);
-  const reader=await fetch(publicLink);
-  assert.equal(reader.status,200);
-  assert.match(await reader.text(),new RegExp(accepted.number));
-  assert.equal(reader.headers.get('referrer-policy'),'no-referrer');
-  const adjustment=await api(ctx,pro,base+'/documents/'+settled.id+'/credit',{reason:'Credit after settlement',amount:'10.00',vat:'1.30'});
-  assert.equal(adjustment.status,200);
-  const adjusted=(await api(ctx,pro,base+'/documents/'+settled.id)).data;
-  assert.equal(adjusted.balance,0);
-  assert.equal(adjusted.total-adjusted.paid-adjusted.credited,-1000);
+  const sent = [];
+  await deliver(
+    ctx.db,
+    {
+      url: 'https://mailer.example.test/send',
+      token: 'test-token',
+      origin: ctx.origin,
+      from: 'invoice@example.test',
+    },
+    async (_url, options) => {
+      const payload = JSON.parse(options.body);
+      sent.push(payload.subject);
+      assert.equal(payload.to, 'recipient@example.test');
+      assert.match(options.headers['Idempotency-Key'], /^titanbyte-email-/);
+      publicLink ??= payload.text.match(/https?:\/\/[^ ]+/)?.[0];
+      return new Response('', {
+        status: payload.subject.endsWith(accepted.number) ? 200 : 400,
+      });
+    },
+  );
+  assert.deepEqual(sent, [
+    'Payment reminder for ' + accepted.number,
+    'Payment reminder for ' + failed.number,
+  ]);
+  assert.deepEqual(
+    ctx.db
+      .prepare('SELECT status FROM email_jobs ORDER BY id')
+      .all()
+      .map((row) => row.status),
+    ['skipped', 'accepted', 'failed'],
+  );
+  const reader = await fetch(publicLink);
+  assert.equal(reader.status, 200);
+  assert.match(await reader.text(), new RegExp(accepted.number));
+  assert.equal(reader.headers.get('referrer-policy'), 'no-referrer');
+  const adjustment = await api(
+    ctx,
+    pro,
+    base + '/documents/' + settled.id + '/credit',
+    { reason: 'Credit after settlement', amount: '10.00', vat: '1.30' },
+  );
+  assert.equal(adjustment.status, 200);
+  const adjusted = (await api(ctx, pro, base + '/documents/' + settled.id))
+    .data;
+  assert.equal(adjusted.balance, 0);
+  assert.equal(adjusted.total - adjusted.paid - adjusted.credited, -1000);
 });

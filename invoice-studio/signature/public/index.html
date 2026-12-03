@@ -1,11 +1,112 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Design a professional, clickable email signature with TitanByte’s visual editor and editable templates."><meta property="og:title" content="TitanByte Email Signature Studio"><meta property="og:description" content="Create and export your email signature with a visual editor."><title>Email Signature Studio | TitanByte</title><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="./studio.css"><script type="module" src="./app.mjs"></script></head><body>
-<header class="top"><div class="brand"><a href="/tools/" aria-label="TitanByte Tools"><img class="signature-brand-light" src="/assets/logo-primary-light.svg" alt="TitanByte"><img class="signature-brand-dark" src="/assets/logo-primary-dark.svg" alt="TitanByte"></a><span>Email Signature Studio</span></div><div class="filebar"><input id="title" aria-label="Project name" maxlength="80"><span id="saved" role="status">Local draft</span></div><div class="top-actions"><a id="account" hidden></a><button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">Redo</button><button id="save">Save</button><button id="projects">Projects</button><button id="theme" aria-pressed="false">Dark mode</button><button id="export" class="primary">Export</button></div></header>
-<main class="workspace">
-<aside class="library" aria-label="Design library"><div class="pane-head"><h1>Design library</h1><p>Choose a template or build your own.</p></div><nav id="library-tabs" aria-label="Design library tabs"><button data-tab="Templates">Templates</button><button data-tab="Elements">Elements</button><button data-tab="Identity">Identity</button></nav><div id="library-content"></div></aside>
-<section class="workarea" aria-label="Signature canvas"><header class="workbar"><div><strong>Canvas</strong><span id="dimensions"></span></div><div class="work-actions"><button id="grid" aria-pressed="false">Grid</button><label>Zoom <select id="zoom"><option value="fit">Fit</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><button id="preview">Preview</button></div></header><div id="stage"><div id="artboard"></div></div><div class="stage-footer"><span>Double-click text to edit. Shift-click to select multiple layers.</span><span id="selection-label"></span></div></section>
-<aside class="inspector" aria-label="Design properties"><nav id="right-tabs" aria-label="Inspector tabs"><button data-panel="Properties">Properties</button><button data-panel="Layers">Layers</button><button data-panel="Links">Links</button></nav><div id="inspector-content"></div></aside>
-</main>
-<input id="upload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" hidden><input id="import" type="file" accept=".tbsignature,.json" hidden>
-<footer class="signature-legal" aria-label="Legal and Trust"><a href="/legal/">Legal and Trust</a><a href="/legal/privacy/#email-signature-studio">Privacy</a><a href="/legal/terms/">Terms</a></footer>
-<dialog id="dialog"></dialog><div id="toast" role="status" hidden></div>
-</body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Design a professional, clickable email signature with TitanByte’s visual editor and editable templates."
+    />
+    <meta property="og:title" content="TitanByte Email Signature Studio" />
+    <meta
+      property="og:description"
+      content="Create and export your email signature with a visual editor."
+    />
+    <title>Email Signature Studio | TitanByte</title>
+    <link rel="icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="./studio.css" />
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <a href="/tools/" aria-label="TitanByte Tools"
+          ><img
+            class="signature-brand-light"
+            src="/assets/logo-primary-light.svg"
+            alt="TitanByte" /><img
+            class="signature-brand-dark"
+            src="/assets/logo-primary-dark.svg"
+            alt="TitanByte" /></a
+        ><span>Email Signature Studio</span>
+      </div>
+      <div class="filebar">
+        <input id="title" aria-label="Project name" maxlength="80" /><span
+          id="saved"
+          role="status"
+          >Local draft</span
+        >
+      </div>
+      <div class="top-actions">
+        <a id="account" hidden></a
+        ><button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">Undo</button
+        ><button id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+          Redo</button
+        ><button id="save">Save</button><button id="projects">Projects</button
+        ><button id="theme" aria-pressed="false">Dark mode</button
+        ><button id="export" class="primary">Export</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <aside class="library" aria-label="Design library">
+        <div class="pane-head">
+          <h1>Design library</h1>
+          <p>Choose a template or build your own.</p>
+        </div>
+        <nav id="library-tabs" aria-label="Design library tabs">
+          <button data-tab="Templates">Templates</button
+          ><button data-tab="Elements">Elements</button
+          ><button data-tab="Identity">Identity</button>
+        </nav>
+        <div id="library-content"></div>
+      </aside>
+      <section class="workarea" aria-label="Signature canvas">
+        <header class="workbar">
+          <div><strong>Canvas</strong><span id="dimensions"></span></div>
+          <div class="work-actions">
+            <button id="grid" aria-pressed="false">Grid</button
+            ><label
+              >Zoom
+              <select id="zoom">
+                <option value="fit">Fit</option>
+                <option value=".5">50%</option>
+                <option value=".75">75%</option>
+                <option value="1">100%</option>
+                <option value="1.5">150%</option>
+                <option value="2">200%</option>
+              </select></label
+            ><button id="preview">Preview</button>
+          </div>
+        </header>
+        <div id="stage"><div id="artboard"></div></div>
+        <div class="stage-footer">
+          <span
+            >Double-click text to edit. Shift-click to select multiple
+            layers.</span
+          ><span id="selection-label"></span>
+        </div>
+      </section>
+      <aside class="inspector" aria-label="Design properties">
+        <nav id="right-tabs" aria-label="Inspector tabs">
+          <button data-panel="Properties">Properties</button
+          ><button data-panel="Layers">Layers</button
+          ><button data-panel="Links">Links</button>
+        </nav>
+        <div id="inspector-content"></div>
+      </aside>
+    </main>
+    <input
+      id="upload"
+      type="file"
+      accept=".png,.jpg,.jpeg,.webp,.gif,.svg"
+      hidden
+    /><input id="import" type="file" accept=".tbsignature,.json" hidden />
+    <footer class="signature-legal" aria-label="Legal and Trust">
+      <a href="/legal/">Legal and Trust</a
+      ><a href="/legal/privacy/#email-signature-studio">Privacy</a
+      ><a href="/legal/terms/">Terms</a>
+    </footer>
+    <dialog id="dialog"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
