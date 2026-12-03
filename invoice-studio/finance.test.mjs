@@ -10,6 +10,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import {
@@ -880,6 +881,16 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
 
     await assert.rejects(
       createDatabaseBackup(sourcePath, join(dataDirectory, 'backups')),
+      /outside DATA_DIR/,
+    );
+    const dataAlias = join(directory, 'data-alias');
+    symlinkSync(
+      dataDirectory,
+      dataAlias,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    await assert.rejects(
+      createDatabaseBackup(sourcePath, join(dataAlias, 'alias-backups')),
       /outside DATA_DIR/,
     );
     await assert.rejects(
