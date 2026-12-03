@@ -6,17 +6,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { scryptSync } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync, strFromU8 } from 'fflate';
+import { fileURLToPath } from 'node:url';
 import {
   plans,
   today,
@@ -588,6 +590,62 @@ test('public legal pages disclose draft status and unverified supplier particula
     terms,
     /Verified supplier particulars are not included in this draft/,
   );
+});
+
+test('public routes load without static content security policy violations', async (t) => {
+  const ctx = await start(t);
+  const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../site');
+  const htmlFiles = [];
+  function collectHtml(directory) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = resolve(directory, entry.name);
+      if (entry.isDirectory()) collectHtml(path);
+      else if (entry.isFile() && extname(path).toLowerCase() === '.html')
+        htmlFiles.push(path);
+    }
+  }
+  collectHtml(siteRoot);
+
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+
+  try {
+    const page = await browser.newPage();
+    const violations = [];
+    page.on('console', (message) => {
+      if (/content security policy/i.test(message.text()))
+        violations.push(message.text());
+    });
+    for (const file of htmlFiles) {
+      const suffix = relative(siteRoot, file).split(sep).join('/');
+      const path =
+        suffix === 'index.html'
+          ? '/'
+          : suffix.endsWith('/index.html')
+            ? '/' + suffix.slice(0, -'index.html'.length)
+            : '/' + suffix;
+      const response = await fetch(ctx.origin + path);
+      assert.equal(response.status, 200, path);
+      const policy = response.headers.get('content-security-policy');
+      assert.match(policy, /default-src 'self'/, path);
+      assert.match(policy, /script-src 'self'/, path);
+      if (!policy.includes("'unsafe-inline'"))
+        assert.match(policy, /'sha256-/, path);
+      await page.goto(ctx.origin + path);
+    }
+    assert.deepEqual(violations, []);
+  } finally {
+    await browser.close();
+  }
 });
 
 test('public name controls explicitly use text types for their autocomplete tokens', async (t) => {

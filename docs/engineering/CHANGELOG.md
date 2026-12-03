@@ -18,6 +18,7 @@
 - Remove the incomplete Dockerfile-specific ignore override so Docker uses the root context rules for secrets, dependencies, test data and generated bundles.
 - Check the Docker build-context exclusion contract in CI, including secret patterns and prevention of an overriding ignore file.
 - Exclude the local `work/` scratch directory from Docker build context and guard the rule in CI.
+- Apply a restrictive same-origin CSP to public static pages, hash-authorize their checked-in inline scripts, and test all public routes for browser policy violations.
 - Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.

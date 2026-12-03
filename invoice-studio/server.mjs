@@ -1,7 +1,14 @@
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+} from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { migrate } from './migrate.mjs';
@@ -35,6 +42,43 @@ import { hashPassword } from './password-hash.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../site/', import.meta.url));
+function inlineScriptHashes(directory) {
+  const hashes = new Set();
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      for (const hash of inlineScriptHashes(path)) hashes.add(hash);
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.html')) {
+      const html = readFileSync(path, 'utf8');
+      for (const match of html.matchAll(
+        /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
+      )) {
+        if (/\bsrc\s*=/i.test(match[1])) continue;
+        const source = match[2].replace(/\r\n?/g, '\n');
+        hashes.add(
+          "'sha256-" +
+            createHash('sha256').update(source).digest('base64') +
+            "'",
+        );
+      }
+    }
+  }
+  return hashes;
+}
+
+const staticScriptHashes = [...inlineScriptHashes(site)].join(' ');
+const staticSitePolicy = [
+  "default-src 'self'",
+  `script-src 'self' ${staticScriptHashes}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 if (process.platform !== 'win32') process.umask(0o077);
 const dir = process.env.DATA_DIR || root + 'data';
 mkdirSync(dir, { recursive: true });
@@ -519,7 +563,7 @@ app.use(
         'X-Frame-Options': 'DENY',
       };
       if (!res.hasHeader('Content-Security-Policy'))
-        headers['Content-Security-Policy'] = "frame-ancestors 'none';";
+        headers['Content-Security-Policy'] = staticSitePolicy;
       res.set(headers);
     },
   }),
