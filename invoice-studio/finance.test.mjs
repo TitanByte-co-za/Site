@@ -1165,6 +1165,22 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     } finally {
       cliCopy.close();
     }
+    if (process.platform !== 'win32') {
+      const sourceSymlink = join(directory, 'source-symlink.sqlite');
+      symlinkSync(sourcePath, sourceSymlink, 'file');
+      await assert.rejects(
+        createDatabaseBackup(sourceSymlink, destinationDirectory),
+        /must be a regular file/,
+      );
+      rmSync(sourceSymlink);
+    }
+    const sourceHardlink = join(directory, 'source-hardlink.sqlite');
+    linkSync(sourcePath, sourceHardlink);
+    await assert.rejects(
+      createDatabaseBackup(sourceHardlink, destinationDirectory),
+      /exactly one hard link/,
+    );
+    rmSync(sourceHardlink);
 
     const invalidSourcePath = join(dataDirectory, 'invalid.sqlite');
     const invalidSource = new DatabaseSync(invalidSourcePath);

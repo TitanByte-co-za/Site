@@ -2,10 +2,10 @@ import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   realpathSync,
-  renameSync,
   unlinkSync,
 } from 'node:fs';
 import { DatabaseSync, backup } from 'node:sqlite';
@@ -67,6 +67,13 @@ export async function createDatabaseBackup(
   const destination = resolve(destinationDirectory);
   if (!existsSync(source))
     throw new Error('The configured SQLite database does not exist.');
+  const sourceStats = lstatSync(source);
+  if (sourceStats.isSymbolicLink() || !sourceStats.isFile())
+    throw new Error('The configured SQLite database must be a regular file.');
+  if (sourceStats.nlink !== 1)
+    throw new Error(
+      'The configured SQLite database must have exactly one hard link.',
+    );
   if (!Number.isFinite(createdAt.getTime()))
     throw new Error('Invalid backup timestamp.');
   const sourceDirectory = realpathSync(dirname(source));
@@ -93,6 +100,7 @@ export async function createDatabaseBackup(
     throw new Error('The backup destination must be a real directory.');
 
   const destinationRealPath = realpathSync(destination);
+  const destinationRealStats = lstatSync(destinationRealPath);
   if (
     publicRoots.some(
       (root) =>
@@ -102,9 +110,12 @@ export async function createDatabaseBackup(
     throw new Error('The backup destination must be outside public web roots.');
   if (isWithin(sourceDirectory, destinationRealPath))
     throw new Error('The backup destination must be outside DATA_DIR.');
-  if (process.platform !== 'win32' && (destinationStats.mode & 0o700) !== 0o700)
+  if (
+    process.platform !== 'win32' &&
+    (destinationRealStats.mode & 0o700) !== 0o700
+  )
     throw new Error('The backup destination must be accessible by its owner.');
-  if (process.platform !== 'win32' && (destinationStats.mode & 0o077) !== 0)
+  if (process.platform !== 'win32' && (destinationRealStats.mode & 0o077) !== 0)
     throw new Error(
       'The backup destination must not grant group or other access.',
     );
@@ -119,20 +130,85 @@ export async function createDatabaseBackup(
       'The generated backup path already exists. Retry the command.',
     );
 
-  const sourceDatabase = new DatabaseSync(source, { readOnly: true });
+  const sourceRealPath = realpathSync(source);
+  const sourceRealStats = lstatSync(sourceRealPath);
+  if (
+    process.platform !== 'win32' &&
+    (sourceRealStats.dev !== sourceStats.dev ||
+      sourceRealStats.ino !== sourceStats.ino)
+  )
+    throw new Error(
+      'The configured SQLite database changed during validation.',
+    );
+  const sourceDatabase = new DatabaseSync(sourceRealPath, { readOnly: true });
   let backupDatabase;
   try {
+    const openedSourceStats = lstatSync(sourceRealPath);
+    if (
+      process.platform !== 'win32' &&
+      (openedSourceStats.dev !== sourceStats.dev ||
+        openedSourceStats.ino !== sourceStats.ino)
+    )
+      throw new Error(
+        'The configured SQLite database changed while opening the snapshot.',
+      );
     sourceDatabase.exec('PRAGMA busy_timeout=5000;');
     assertDatabaseHealthy(sourceDatabase, 'The source database');
     await backup(sourceDatabase, temporaryPath);
 
+    if (process.platform !== 'win32') chmodSync(temporaryPath, 0o600);
     backupDatabase = new DatabaseSync(temporaryPath, { readOnly: true });
     assertDatabaseHealthy(backupDatabase, 'The backup');
     backupDatabase.close();
     backupDatabase = undefined;
 
-    if (process.platform !== 'win32') chmodSync(temporaryPath, 0o600);
-    renameSync(temporaryPath, finalPath);
+    const currentDestinationStats = lstatSync(destinationRealPath);
+    if (
+      currentDestinationStats.isSymbolicLink() ||
+      !currentDestinationStats.isDirectory() ||
+      (process.platform !== 'win32' &&
+        (currentDestinationStats.dev !== destinationRealStats.dev ||
+          currentDestinationStats.ino !== destinationRealStats.ino))
+    )
+      throw new Error(
+        'The backup destination changed during snapshot creation; backup not published.',
+      );
+    if (
+      process.platform !== 'win32' &&
+      ((currentDestinationStats.mode & 0o700) !== 0o700 ||
+        (currentDestinationStats.mode & 0o077) !== 0)
+    )
+      throw new Error(
+        'The backup destination permissions changed during snapshot creation; backup not published.',
+      );
+    const currentSourceStats = lstatSync(sourceRealPath);
+    if (
+      currentSourceStats.nlink !== 1 ||
+      (process.platform !== 'win32' &&
+        (currentSourceStats.dev !== sourceStats.dev ||
+          currentSourceStats.ino !== sourceStats.ino))
+    )
+      throw new Error(
+        'The configured SQLite database changed while creating the snapshot.',
+      );
+    const currentSourceEntry = lstatSync(source);
+    if (
+      currentSourceEntry.isSymbolicLink() ||
+      !currentSourceEntry.isFile() ||
+      currentSourceEntry.nlink !== 1 ||
+      (process.platform !== 'win32' &&
+        (currentSourceEntry.dev !== sourceStats.dev ||
+          currentSourceEntry.ino !== sourceStats.ino))
+    )
+      throw new Error(
+        'The configured SQLite database path changed during snapshot creation.',
+      );
+    linkSync(temporaryPath, finalPath);
+    try {
+      unlinkSync(temporaryPath);
+    } catch {
+      // The verified backup is published; the extra link is private.
+    }
     return finalPath;
   } catch (error) {
     if (backupDatabase) backupDatabase.close();
