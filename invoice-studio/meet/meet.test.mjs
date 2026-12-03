@@ -367,6 +367,19 @@ test('authenticated meeting lifecycle and membership isolation', async (t) => {
   });
   assert.equal(webhook.status, media ? 401 : 503);
 });
+
+test('signaling authorization limits requests by source IP', async (t) => {
+  const { origin } = await backend(t);
+  let lastStatus;
+  for (let i = 0; i < 121; i++) {
+    const response = await fetch(origin + '/meet/hooks/signal', {
+      headers: { 'X-Forwarded-Uri': '/rtc/v1' },
+    });
+    if (i < 120) assert.notEqual(response.status, 429);
+    lastStatus = response.status;
+  }
+  assert.equal(lastStatus, 429);
+});
 test(
   'real self-hosted media between independent browsers',
   {

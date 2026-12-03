@@ -1037,6 +1037,8 @@ export function installMeet(app, db, account, env = process.env) {
   // The public signaling ingress calls this before upgrading an RTC connection.
   app.get('/meet/hooks/signal', async (req, res) => {
     res.set('Cache-Control', 'no-store');
+    if (!limits.hit('signal:' + req.ip, { limit: 120, windowMs: 60000 }))
+      return res.sendStatus(429);
     if (!media) return res.sendStatus(503);
     let grants;
     try {
