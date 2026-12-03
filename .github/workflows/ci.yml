@@ -40,3 +40,5 @@ jobs:
         run: npm test --prefix invoice-studio
       - name: Audit dependencies
         run: npm audit --prefix invoice-studio
+      - name: Build production container
+        run: docker build --tag titanbyte-invoice-studio:ci .
