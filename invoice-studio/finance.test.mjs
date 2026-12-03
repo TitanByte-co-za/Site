@@ -4,6 +4,7 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -934,7 +935,7 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
 });
 
 test(
-  'POSIX startup rejects a symlinked database without changing its target permissions',
+  'POSIX startup rejects aliased database files without changing target permissions',
   { skip: process.platform === 'win32' },
   () => {
     const directory = mkdtempSync(join(tmpdir(), 'tb-symlink-db-'));
@@ -944,9 +945,8 @@ test(
     const target = new DatabaseSync(targetPath);
     target.close();
     chmodSync(targetPath, 0o644);
-    symlinkSync(targetPath, join(dataDirectory, 'studio.sqlite'));
-
-    try {
+    const databasePath = join(dataDirectory, 'studio.sqlite');
+    const assertDatabaseAliasRejected = () => {
       const result = spawnSync(process.execPath, ['server.mjs'], {
         cwd: import.meta.dirname,
         env: {
@@ -962,12 +962,17 @@ test(
       });
       assert.equal(result.error, undefined, result.error?.message);
       assert.notEqual(result.status, 0);
-      assert.match(result.stderr, /must not be a symbolic link/);
+      assert.match(result.stderr, /must be a regular file with one link/);
       assert.equal(statSync(targetPath).mode & 0o777, 0o644);
-      assert.equal(
-        lstatSync(join(dataDirectory, 'studio.sqlite')).isSymbolicLink(),
-        true,
-      );
+    };
+    symlinkSync(targetPath, databasePath);
+
+    try {
+      assertDatabaseAliasRejected();
+      rmSync(databasePath);
+      linkSync(targetPath, databasePath);
+      assert.equal(lstatSync(databasePath).nlink, 2);
+      assertDatabaseAliasRejected();
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
