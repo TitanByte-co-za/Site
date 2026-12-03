@@ -861,6 +861,23 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       cliCopy.close();
     }
 
+    const invalidSourcePath = join(dataDirectory, 'invalid.sqlite');
+    const invalidSource = new DatabaseSync(invalidSourcePath);
+    invalidSource.exec(`
+      PRAGMA foreign_keys=OFF;
+      CREATE TABLE parents(id INTEGER PRIMARY KEY);
+      CREATE TABLE children(parent_id INTEGER REFERENCES parents(id));
+      INSERT INTO children VALUES(404);
+    `);
+    invalidSource.close();
+    const rejectedDirectory = join(directory, 'rejected-backups');
+    mkdirSync(rejectedDirectory, { mode: 0o700 });
+    await assert.rejects(
+      createDatabaseBackup(invalidSourcePath, rejectedDirectory),
+      /foreign-key violations/,
+    );
+    assert.deepEqual(readdirSync(rejectedDirectory), []);
+
     await assert.rejects(
       createDatabaseBackup(sourcePath, join(dataDirectory, 'backups')),
       /outside DATA_DIR/,
