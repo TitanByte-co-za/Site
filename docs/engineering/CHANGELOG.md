@@ -7,7 +7,8 @@
 - Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Add a Playwright regression check for the account and contact name controls to keep their text type and autocomplete metadata aligned.
 - Add a mobile keyboard regression test for the contact form skip link, disclosure and optional detail controls, including focus visibility and honeypot exclusion.
-- Test SQLite online backup and reopening of a migrated WAL database with synthetic records, integrity checks and foreign-key validation; document the remaining full-restore limitations.
+- Test SQLite online backup through app restart with synthetic password login, preserved session, role enforcement and enquiry retrieval; document the production recovery requirements still outstanding.
+- Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
 - Replace illustrative dashboard mockup headings with styled labels on five pages, keeping the document heading outline sequential.

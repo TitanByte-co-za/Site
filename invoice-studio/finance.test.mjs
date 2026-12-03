@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { backup, DatabaseSync } from 'node:sqlite';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -213,10 +213,12 @@ test('public name controls explicitly use text types for their autocomplete toke
 });
 
 test('SQLite online backup restores the migrated schema and synthetic operational data',async t=>{
-  const ctx=await start(t,{enquiryEnabled:true});
   const directory=mkdtempSync(join(tmpdir(),'tb-restore-drill-'));
-  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const restoredData=join(directory,'restored-data');
+  mkdirSync(restoredData);
+  const ctx=await start(t,{enquiryEnabled:true});
   const owner=await ctx.user('backup-drill-owner');
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(owner.id,new Date().toISOString());
   const enquiry=await ctx.call('/api/company/enquiries',{body:{
     name:'Synthetic Backup Visitor',email:'backup@example.test',phone:'',service:'Web Development',goal:'Build something new',
     business:'Synthetic Backup Ltd',budget:'',requirements:'Fixture used only for a disposable local restore test.',
@@ -224,7 +226,7 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
   }});
   assert.equal(enquiry.status,201,JSON.stringify(enquiry.data));
   assert.equal(ctx.db.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
-  const backupPath=join(directory,'restored-check.sqlite');
+  const backupPath=join(restoredData,'studio.sqlite');
   await backup(ctx.db,backupPath);
   const restored=new DatabaseSync(backupPath);
   try{
@@ -234,6 +236,17 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
     assert.equal(restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id).username,owner.username);
     assert.equal(restored.prepare('SELECT reference FROM company_enquiries WHERE id=?').get(enquiry.data.id).reference,enquiry.data.reference);
   }finally{restored.close();}
+  await ctx.stop();
+  const recovered=await start(t,{enquiryEnabled:true,dataDir:restoredData});
+  const loginResult=await recovered.call('/api/auth/login',{body:{username:owner.username,password:login.password}});
+  assert.equal(loginResult.status,200);
+  const session=await recovered.call('/api/session',{cookie:owner.cookie});
+  assert.equal(session.status,200);
+  assert.equal(session.data.username,owner.username);
+  const queue=await recovered.call('/api/company/admin',{cookie:owner.cookie});
+  assert.equal(queue.status,200);
+  assert.equal(queue.data.enquiries[0].reference,enquiry.data.reference);
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
 });
 
 test('browser: contact enquiry controls remain keyboard reachable through optional details',async t=>{
@@ -301,8 +314,9 @@ test('staff enquiry queue renders visitor markup as text without executing it',a
   }finally{await browser.close();}
 });
 
-async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false}={}){
-  const data=mkdtempSync(join(tmpdir(),'tb-studio-'));
+async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled=false,dataDir:providedDataDir=null}={}){
+  const data=providedDataDir||mkdtempSync(join(tmpdir(),'tb-studio-'));
+  if(providedDataDir)mkdirSync(data,{recursive:true});
   if(process.platform!=='win32') chmodSync(data,0o755);
   let db;
   const placeholder=createServer().listen(0,'127.0.0.1');
@@ -325,7 +339,10 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
     ENQUIRY_INTAKE_ENABLED:enquiryEnabled?'true':'false',ENQUIRY_PRIVACY_NOTICE_VERSION:enquiryEnabled?'test-notice-1':'',ENQUIRY_RETENTION_DAYS:enquiryEnabled?'30':'',COMPANY_OUTBOX_ENABLED:'false'},
     stdio:['ignore','pipe','pipe']});
   const closed=once(server,'exit');
-  t.after(async()=>{
+  let stopped=false;
+  async function stop(){
+    if(stopped)return;
+    stopped=true;
     db?.close();
     server.kill();
     const exited=await Promise.race([closed.then(()=>true),delay(1000).then(()=>false)]);
@@ -337,16 +354,17 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
       try{rmSync(data,{recursive:true,force:true});break;}
       catch(error){if(i===14) throw error;await delay(100);}
     }
-  });
+  }
+  t.after(stop);
   let startup='';
   server.stdout.on('data',data=>{startup+=data;});
   server.stderr.on('data',data=>{startup+=data;});
   const origin='http://127.0.0.1:'+port;
-  for(let attempt=0;attempt<100;attempt++){
+  for(let attempt=0;attempt<250;attempt++){
     if(server.exitCode!==null) throw Error(startup);
     try{if((await fetch(origin+'/api/session')).ok) break;}
     catch{}
-    if(attempt===99) throw Error(startup);
+    if(attempt===249) throw Error(startup);
     await delay(40);
   }
   db=new DatabaseSync(dbPath);
@@ -372,7 +390,7 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
     if(key==='free') return db.prepare('DELETE FROM subscriptions WHERE uid=?').run(user.id);
     db.prepare('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?,?)').run(user.id,key,interval,starts,addMonths(starts,interval==='year'?12:1));
   }
-  return {origin,call,db,user,plan,data};
+  return {origin,call,db,user,plan,data,stop};
 }
 
 test('company enquiries require configured privacy acceptance and are visible only to authorised staff',async t=>{
