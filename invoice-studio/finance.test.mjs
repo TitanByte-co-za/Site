@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -210,6 +210,30 @@ test('public name controls explicitly use text types for their autocomplete toke
       for(const selector of selectors) assert.equal(await page.locator(selector).getAttribute('type'),'text',`${path} ${selector}`);
     }
   }finally{await browser.close();}
+});
+
+test('SQLite online backup restores the migrated schema and synthetic operational data',async t=>{
+  const ctx=await start(t,{enquiryEnabled:true});
+  const directory=mkdtempSync(join(tmpdir(),'tb-restore-drill-'));
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const owner=await ctx.user('backup-drill-owner');
+  const enquiry=await ctx.call('/api/company/enquiries',{body:{
+    name:'Synthetic Backup Visitor',email:'backup@example.test',phone:'',service:'Web Development',goal:'Build something new',
+    business:'Synthetic Backup Ltd',budget:'',requirements:'Fixture used only for a disposable local restore test.',
+    privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'
+  }});
+  assert.equal(enquiry.status,201,JSON.stringify(enquiry.data));
+  assert.equal(ctx.db.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
+  const backupPath=join(directory,'restored-check.sqlite');
+  await backup(ctx.db,backupPath);
+  const restored=new DatabaseSync(backupPath);
+  try{
+    assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(),[]);
+    assert.equal(restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,15);
+    assert.equal(restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id).username,owner.username);
+    assert.equal(restored.prepare('SELECT reference FROM company_enquiries WHERE id=?').get(enquiry.data.id).reference,enquiry.data.reference);
+  }finally{restored.close();}
 });
 
 test('browser: contact enquiry controls remain keyboard reachable through optional details',async t=>{

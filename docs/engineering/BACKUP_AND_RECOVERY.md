@@ -1,6 +1,6 @@
 # Backup and Recovery
 
-This procedure describes the current single-host SQLite source configuration. It is not evidence that production backups exist or that a restore has been tested. Agree backup retention, encryption, access roles, data region, recovery-point objective and recovery-time objective before production use.
+This procedure describes the current single-host SQLite source configuration. It is not evidence that production backups exist or that the application has been fully restored and started from a backup. Agree backup retention, encryption, access roles, data region, recovery-point objective and recovery-time objective before production use.
 
 ## Database and files
 
@@ -32,6 +32,6 @@ Backups need their own expiry and deletion policy. The application's hourly rete
 
 ## Current verification and limitations
 
-Automated tests use disposable SQLite databases and exercise ordered migrations, foreign keys, expiry inheritance, role checks and application flows. No production database, backup archive, restore drill, encryption-at-rest configuration, off-host copy or recovery timing has been verified in this engineering session. The current in-process scheduler and rate limits assume one application process; do not add replicas against the SQLite file without an approved architecture change.
+A local synthetic drill uses Node 24 SQLite online backup against the live WAL database, opens the copy, and checks `integrity_check`, `foreign_key_check`, all 15 migration records, and synthetic account/enquiry rows. This proves SQLite backup/reopen integrity for the test fixture only. The application was not restarted against the restored copy, and sign-in/document retrieval were not tested there. No production database, backup archive, encryption-at-rest configuration, off-host copy, restore permissions or recovery timing has been verified. The current in-process scheduler and rate limits assume one application process; do not add replicas against the SQLite file without an approved architecture change.
 
 See [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) for the existing detailed SQLite backup and restore notes, [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) for migrations and retention, and [BLOCKERS.md](BLOCKERS.md) for the outstanding policy and hosting decisions.
