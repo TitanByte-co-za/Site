@@ -1,7 +1,6 @@
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -16,6 +15,7 @@ import { renderDocument, watermark, normalize, esc } from './public/document.mjs
 import { installCompanyOperations } from './company-operations.mjs';
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 import { smtpSettings, createSmtpTransport, deliverCompanyOutbox } from './company-mail.mjs';
+import { hashPassword } from './password-hash.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const site=fileURLToPath(new URL('../site/',import.meta.url));
@@ -113,7 +113,6 @@ app.get('/api/session',(req,res)=>{
   res.json(user?{username:user.username,...sessionDetails(user.id)}:{username:null,limit:1});
 });
 const attempts=new Map();
-const hash=promisify(scrypt);
 app.post('/api/auth/:mode', async(req,res)=>{
   const {mode}=req.params;
   if(!['register','login'].includes(mode)) return res.sendStatus(404);
@@ -123,6 +122,7 @@ app.post('/api/auth/:mode', async(req,res)=>{
   if(entry.count>=15 || (!attempts.has(req.ip)&&attempts.size>=5000)) return res.status(429).json({error:'Try again in a few minutes.'});
   entry.count++;
   attempts.set(req.ip,entry);
+  const releaseAttempt=()=>{if(attempts.get(req.ip)===entry)entry.count--;};
   const username=typeof req.body?.username==='string'?req.body.username.trim().toLowerCase():'';
   const password=req.body?.password;
   if(!/^[a-z0-9._-]{3,40}$/.test(username)||typeof password!=='string'||password.length<10||password.length>128)
@@ -134,7 +134,8 @@ app.post('/api/auth/:mode', async(req,res)=>{
       return res.status(400).json({error:'Review and accept the current Terms of Use and Service.'});
     if(user) return res.status(409).json({error:'That username is already in use.'});
     const salt=randomBytes(16).toString('hex');
-    const key=await hash(password,salt,32);
+    const key=await hashPassword(password,salt,32);
+    if(!key){releaseAttempt();return res.set('Retry-After','1').status(503).json({error:'Authentication is temporarily busy. Try again shortly.'});}
     const result=transact(db,()=>{
       const inserted=db.prepare('INSERT OR IGNORE INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,key.toString('hex'));
       if(inserted.changes && registrationLegal.required) recordAcceptance(db,inserted.lastInsertRowid,'registration-checkbox');
@@ -143,7 +144,8 @@ app.post('/api/auth/:mode', async(req,res)=>{
     if(!result.changes) return res.status(409).json({error:'That username is already in use.'});
     user={id:result.lastInsertRowid};
   }else{
-    const key=await hash(password,user?.salt||'invalid-user',32);
+    const key=await hashPassword(password,user?.salt||'invalid-user',32);
+    if(!key){releaseAttempt();return res.set('Retry-After','1').status(503).json({error:'Authentication is temporarily busy. Try again shortly.'});}
     if(!user||user.disabled_at||!timingSafeEqual(key,Buffer.from(user.hash,'hex'))) return res.status(401).json({error:'Check your username and password.'});
   }
   const token=randomBytes(32).toString('hex');

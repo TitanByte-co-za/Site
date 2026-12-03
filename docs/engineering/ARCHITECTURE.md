@@ -14,7 +14,7 @@ Browser → Express 5 / Node 24 gateway
           └─ Playwright/Chromium PDF generation
 ```
 
-Corporate site and tools share an origin in the source. Company enquiry intake is disabled unless explicitly configured. SQLite, session state, in-process rate limits and expiry scheduler assume one persistent gateway. README/docs describe Docker/HTTPS and Meet deployment examples; no production topology is verified.
+Corporate site and tools share an origin in the source. Company enquiry intake is disabled unless explicitly configured. SQLite, session state, in-process rate limits, the shared four-job scrypt admission limit and expiry scheduler assume one persistent gateway. README/docs describe Docker/HTTPS and Meet deployment examples; no production topology is verified.
 
 ## Target direction (proposal, not approved)
 

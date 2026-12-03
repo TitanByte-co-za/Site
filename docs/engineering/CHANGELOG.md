@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Add a process-local cap of four concurrent scrypt jobs shared by account authentication and Meet password checks, with retryable overload responses and deterministic saturation/recovery coverage.
+- Add Linux test-server teardown escalation after graceful termination fails, and verify the complete Ubuntu 24.04/WSL suite.
 - Add browser controls and regression coverage for administrators to queue failed or explicitly acknowledged uncertain staff alerts for retry.
 - Add administrator-only, audited notification retry queueing with explicit duplicate-risk acknowledgement for uncertain delivery.
 - Add a source-based hosting comparison for the current Node/SQLite/Chromium workload, without selecting or provisioning a provider.

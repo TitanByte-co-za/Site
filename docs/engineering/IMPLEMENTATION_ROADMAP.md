@@ -2,7 +2,7 @@
 
 This plan is ordered by dependency and risk; dates require founder approval.
 
-1. **Engineering baseline:** CI (implemented locally on feature branch); confirm CI execution after an approved PR; rerun POSIX checks and Docker build in their target environment; retain local dependency/security evidence and add release evidence.
+1. **Engineering baseline:** CI (implemented locally on feature branch); confirm CI execution after an approved PR; Ubuntu 24.04/WSL full-suite verification now passes; build the Docker image in its target environment; retain local dependency/security evidence and add release evidence.
 2. **Management and deployment facts:** verify legal/company particulars, deployed source/host, data location, owner roles, DNS/mail configuration without changes, support and recovery targets.
 3. **Foundation for company operations:** agree data controller/processor roles, retention/deletion, admin bootstrap/MFA, notification provider and internal-vs-tenant data boundary.
 4. **Enquiries vertical slice:** validated server intake, abuse controls, durable storage, staff queue, status/assignment/audit, reversible archive, notification outbox and retention only after approved data/consent policy.

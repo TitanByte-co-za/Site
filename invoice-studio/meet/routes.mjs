@@ -1,16 +1,15 @@
 import { meetAllowance } from '../bundles.mjs';
 import express from 'express';
-import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism, totalmem } from 'node:os';
 import { configFrom, mediaService, allowedToShare, publication, TOKEN_SECONDS } from './config.mjs';
 import { createRateLimiter } from './rate-limit.mjs';
+import { hashPassword } from '../password-hash.mjs';
 
 const path=fileURLToPath(new URL('./public/',import.meta.url));
 const nonce=()=>randomBytes(18).toString('base64url');
 const digest=value=>createHash('sha256').update(value).digest('hex');
-const hash=promisify(scrypt);
 const DAY=86400000;
 const now=Date.now;
 const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -98,13 +97,17 @@ export function installMeet(app,db,account,env=process.env){
     if(value===undefined||value==='') return '';
     if(typeof value!=='string'||value.length<6||value.length>128) fail(400,'password','Use a password of 6 to 128 characters.');
     const salt=randomBytes(16).toString('hex');
-    return salt+':'+(await hash(value,salt,32)).toString('hex');
+    const derived=await hashPassword(value,salt,32);
+    if(!derived)fail(503,'busy','Meeting password checks are busy. Try again shortly.');
+    return salt+':'+derived.toString('hex');
   }
   async function passwordMatches(value,stored){
     if(!stored) return true;
     if(typeof value!=='string'||value.length>128) return false;
     const [salt,expected]=stored.split(':');
-    return timingSafeEqual(Buffer.from(expected,'hex'),await hash(value,salt,32));
+    const derived=await hashPassword(value,salt,32);
+    if(!derived)fail(503,'busy','Meeting password checks are busy. Try again shortly.');
+    return timingSafeEqual(Buffer.from(expected,'hex'),derived);
   }
   function usage(uid){
     const month=new Date();
