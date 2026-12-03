@@ -687,6 +687,57 @@ test('staff account suspension revokes sessions, is audited and protects the las
   );
 });
 
+test('login rechecks suspension before creating a session after password verification', async (t) => {
+  const ctx = await start(t),
+    admin = await ctx.user('suspension-race-admin'),
+    staff = await ctx.user('suspension-race-staff');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)",
+    )
+    .run(admin.id, new Date().toISOString());
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(staff.id, new Date().toISOString());
+
+  ctx.db.exec('BEGIN IMMEDIATE');
+  const loginInProgress = ctx.call('/api/auth/login', {
+    body: { username: staff.username, password: login.password },
+  });
+  await delay(50);
+  ctx.db
+    .prepare('UPDATE users SET disabled_at=?,disabled_by=? WHERE id=?')
+    .run(new Date().toISOString(), admin.id, staff.id);
+  ctx.db.prepare('DELETE FROM sessions WHERE uid=?').run(staff.id);
+  ctx.db.exec('COMMIT');
+
+  const pendingLoginResult = await loginInProgress;
+  assert.equal(pendingLoginResult.status, 401);
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM sessions WHERE uid=?').get(staff.id)
+      .n,
+    0,
+  );
+
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + staff.id + '/status', {
+        cookie: admin.cookie,
+        method: 'PUT',
+        body: { status: 'active' },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: pendingLoginResult.cookie })).data
+      .username,
+    null,
+  );
+});
+
 const day = today();
 const body = {
   document: {

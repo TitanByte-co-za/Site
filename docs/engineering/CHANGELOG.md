@@ -4,6 +4,7 @@
 
 ### Added
 
+- Recheck staff account activity transactionally after password verification before issuing a session, closing the suspension/login race.
 - Add an operator restore command that validates a SQLite snapshot and creates `studio.sqlite` only in a new or empty private data directory; reject corrupt backups, symlink targets and overwrites.
 - Restore through SQLite's online backup API so committed WAL transactions are included; validate required tables, contiguous migration history and schema structure against the recorded migrations.
 - Harden backup publication by rejecting symlinked or multiply-linked database sources, rechecking source and destination identity and permissions, and publishing with no-overwrite semantics. Reject unsafe restore parents before creating the requested destination.

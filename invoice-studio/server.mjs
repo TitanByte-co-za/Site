@@ -302,7 +302,6 @@ const attempts = createRateLimiter({ maxKeys: 5000 });
 app.post('/api/auth/:mode', async (req, res) => {
   const { mode } = req.params;
   if (!['register', 'login'].includes(mode)) return res.sendStatus(404);
-  const now = Date.now();
   const releaseAttempt = attempts.reserve(req.ip, {
     limit: 15,
     windowMs: 600_000,
@@ -382,19 +381,29 @@ app.post('/api/auth/:mode', async (req, res) => {
         .json({ error: 'Check your username and password.' });
   }
   const token = randomBytes(32).toString('hex');
-  const maxAge = 30 * 86400000;
-  db.prepare('DELETE FROM sessions WHERE expires<=? OR token=?').run(
-    now,
-    session(req),
-  );
-  db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(
-    digest(token),
-    user.id,
-    now + maxAge,
-  );
+  const maxAge = 30 * 86400000,
+    issuedAt = Date.now();
+  const activeUser = transact(db, () => {
+    const current = db
+      .prepare('SELECT id,username,disabled_at FROM users WHERE id=?')
+      .get(user.id);
+    if (!current || current.disabled_at) return null;
+    db.prepare('DELETE FROM sessions WHERE expires<=? OR token=?').run(
+      issuedAt,
+      session(req),
+    );
+    db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(
+      digest(token),
+      current.id,
+      issuedAt + maxAge,
+    );
+    return current;
+  });
+  if (!activeUser)
+    return res.status(401).json({ error: 'Check your username and password.' });
   res
     .cookie('tb_session', token, { ...cookie, maxAge })
-    .json({ username, ...sessionDetails(user.id) });
+    .json({ username: activeUser.username, ...sessionDetails(activeUser.id) });
 });
 app.post('/api/logout', (req, res) => {
   db.prepare('DELETE FROM sessions WHERE token=?').run(session(req));
