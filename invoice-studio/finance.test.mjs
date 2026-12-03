@@ -253,7 +253,11 @@ async function start(t,{brokenPdf=false,worker=false,legacy=false,enquiryEnabled
   t.after(async()=>{
     db?.close();
     server.kill();
-    await closed;
+    const exited=await Promise.race([closed.then(()=>true),delay(1000).then(()=>false)]);
+    if(!exited){
+      server.kill('SIGKILL');
+      await closed;
+    }
     for(let i=0;i<15;i++){
       try{rmSync(data,{recursive:true,force:true});break;}
       catch(error){if(i===14) throw error;await delay(100);}
@@ -514,8 +518,10 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     const archivedRow=page.locator('#enquiry-list article').first();
     await archivedRow.locator('[data-archive]').click();
     await archivedRow.getByRole('button',{name:'Restore from archive'}).waitFor();
+    const customerRefresh=page.waitForResponse(response=>response.request().method()==='GET'&&response.url().includes('/api/company/admin/customers'));
     await archivedRow.locator('[data-archive]').click();
     await archivedRow.getByRole('button',{name:'Archive'}).waitFor();
+    await customerRefresh;
     const customer=page.locator('#customer-list article').filter({hasText:'UI Prospect'});
     await customer.locator('details').first().locator('summary').click();
     await customer.locator('[data-customer-edit] [name="business"]').fill('UI Prospect Updated');

@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-03 · **Branch:** `codex/production-readiness-foundation` · **Runtime:** Node v24.19.0, npm 11.17.0, Windows.
 
+- Isolated Linux verification from the committed `5013319` snapshot in Ubuntu 24.04 under WSL2 used the official Node.js 24.19.0 Linux x64 archive; its SHA-256 matched the Node.js release checksum. `npm ci --ignore-scripts` added 92 packages with zero reported vulnerabilities; the Meet bundle build passed at 613.3 KB, and the syntax gate passed for all 63 JavaScript files. The full Linux suite completed with 33 passed, 0 failed, and 1 optional LiveKit media test skipped; POSIX integration assertions exercised a `0700` data directory and `0600` SQLite file. Test teardown now escalates any non-exiting test server from `SIGTERM` to `SIGKILL` after one second. Docker image build and live media acceptance remain unverified in this environment.
+
 - `npm ci --prefix invoice-studio`: completed; 91 packages added. npm reported zero vulnerabilities and warned that the `esbuild@0.28.2` install script is pending approval in this environment.
 - CI now uses `npm ci --ignore-scripts --prefix invoice-studio`; the pinned checkout step also disables persisted credentials. An isolated Windows install from the committed lockfile added 92 packages with scripts disabled; the esbuild transform, Playwright CLI, Meet build, syntax checks and all 27 tests passed, including loopback media against LiveKit v1.13.11. The Ubuntu-hosted install and Chromium system dependency installation have not run in GitHub Actions.
 - The README, deployment/operations guides and Windows launcher now use `npm ci --ignore-scripts`; their locked dependency installation path matches the isolated install verified above.
