@@ -40,6 +40,8 @@ jobs:
         run: npm run --prefix invoice-studio format:check
       - name: Check JavaScript syntax
         run: npm run --prefix invoice-studio check
+      - name: Check static site links
+        run: npm run --prefix invoice-studio check:site-links
       - name: Run test suite
         run: npm test --prefix invoice-studio
       - name: Audit dependencies

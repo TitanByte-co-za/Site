@@ -12,6 +12,7 @@
 - Establish Prettier 3.10.1 formatting for application and static-site JavaScript, JSON, CSS and HTML, with generated output excluded and a CI format check.
 - Declare repository text normalization for predictable Windows/Linux Git checkouts and mark the checked-in ZIP archive as binary.
 - Update Playwright to 1.65.2, an upstream dependency-advisory bug-fix release, and verify the refreshed Chromium browser with the full suite.
+- Add a dependency-free CI check for 1,800 internal page, asset and fragment references across the public HTML routes, including app routes served by Express.
 - Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
