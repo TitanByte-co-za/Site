@@ -4,7 +4,7 @@ This guide describes the current source configuration only. No host, production 
 
 ## Runtime settings
 
-- Node.js 24 is required. Install the locked dependencies with `npm ci --ignore-scripts --prefix invoice-studio`.
+- Node.js 24 is required. Install the locked dependencies with `npm ci --ignore-scripts --prefix invoice-studio`. Install a compatible Chromium browser for server-side PDF rendering with `npm exec --prefix invoice-studio -- playwright install chromium`, or set `CHROMIUM_PATH` to an installed browser executable. The Docker image installs Chromium and its system dependencies during the image build.
 - Start with `npm start --prefix invoice-studio`; build the Meet browser bundle first with `npm run build:meet --prefix invoice-studio`.
 - `HOST` defaults to `127.0.0.1`; `PORT` defaults to `8080`.
 - `DATA_DIR` selects the persistent private SQLite directory. Keep it outside the static site root. On Linux, use a dedicated app-owned directory with mode `0700` and database files with mode `0600`; on Windows, use an ACL limited to the service account and designated operators. Include SQLite WAL state in operational backups.
