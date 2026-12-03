@@ -738,6 +738,18 @@ export function installCompanyOperations(
     const role = roleOf(db, user.id);
     if (!role || !canReadSummary.has(role))
       return res.status(403).json({ error: 'Company staff access required.' });
+    if (role === 'technical') {
+      const assignedEnquiries = db
+        .prepare(
+          "SELECT COUNT(*) n FROM company_enquiries WHERE assigned_to=? AND archived_at IS NULL AND status IN ('new','in_progress','waiting')",
+        )
+        .get(user.id).n;
+      return res.json({
+        role,
+        assignedEnquiries,
+        outstandingActions: assignedEnquiries,
+      });
+    }
     const quotes = db
       .prepare(
         `SELECT status,COUNT(*) count FROM company_quotes GROUP BY status`,
@@ -751,21 +763,9 @@ export function installCompanyOperations(
     const pendingNotifications = notificationStatus.pending;
     const openEnquiries = db
       .prepare(
-        "SELECT COUNT(*) n FROM company_enquiries WHERE status IN ('new','waiting')",
+        "SELECT COUNT(*) n FROM company_enquiries WHERE archived_at IS NULL AND status IN ('new','in_progress','waiting')",
       )
       .get().n;
-    if (role === 'technical') {
-      const assignedEnquiries = db
-        .prepare(
-          "SELECT COUNT(*) n FROM company_enquiries WHERE assigned_to=? AND status IN ('new','in_progress','waiting')",
-        )
-        .get(user.id).n;
-      return res.json({
-        role,
-        assignedEnquiries,
-        outstandingActions: assignedEnquiries,
-      });
-    }
     const quoteDrafts = db
       .prepare("SELECT COUNT(*) n FROM company_quotes WHERE status='draft'")
       .get().n;

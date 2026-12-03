@@ -2775,6 +2775,65 @@ test('company enquiries require configured privacy acceptance and are visible on
   );
 });
 
+test('dashboard outstanding actions count open unarchived enquiries for management and assigned staff', async (t) => {
+  const ctx = await start(t),
+    admin = await ctx.user('dashboard-actions-admin'),
+    technician = await ctx.user('dashboard-actions-tech');
+  const createdAt = new Date().toISOString(),
+    expiry = '2099-01-01T00:00:00.000Z';
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)",
+    )
+    .run(admin.id, createdAt);
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'technical',?)",
+    )
+    .run(technician.id, createdAt);
+  const addEnquiry = (reference, status, assignedTo = null) =>
+    ctx.db
+      .prepare(
+        'INSERT INTO company_enquiries(reference,name,email,service,goal,status,assigned_to,privacy_notice_version,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        reference,
+        reference,
+        reference.toLowerCase() + '@example.test',
+        'Testing',
+        'Synthetic dashboard test',
+        status,
+        assignedTo,
+        'test-notice-1',
+        expiry,
+        createdAt,
+        createdAt,
+      );
+  addEnquiry('TB-DASH-NEW', 'new');
+  addEnquiry('TB-DASH-PROGRESS', 'in_progress', technician.id);
+  addEnquiry('TB-DASH-WAITING', 'waiting');
+  addEnquiry('TB-DASH-CLOSED', 'closed');
+  const archived = addEnquiry('TB-DASH-ARCHIVED', 'new', technician.id);
+  ctx.db
+    .prepare('UPDATE company_enquiries SET archived_at=? WHERE id=?')
+    .run(createdAt, archived.lastInsertRowid);
+
+  const summary = await ctx.call('/api/company/admin/summary', {
+    cookie: admin.cookie,
+  });
+  assert.equal(summary.data.outstandingActions, 3);
+  const technicalSummary = await ctx.call('/api/company/admin/summary', {
+    cookie: technician.cookie,
+  });
+  assert.deepEqual(Object.keys(technicalSummary.data).sort(), [
+    'assignedEnquiries',
+    'outstandingActions',
+    'role',
+  ]);
+  assert.equal(technicalSummary.data.assignedEnquiries, 1);
+  assert.equal(technicalSummary.data.outstandingActions, 1);
+});
+
 test('company enquiry intake is disabled unless explicitly configured', async (t) => {
   const ctx = await start(t);
   const health = await ctx.call('/healthz');
