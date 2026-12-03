@@ -1038,6 +1038,131 @@ export function installCompanyOperations(
       nextBefore: hasMore ? page.at(-1).id : null,
     });
   });
+  app.post(
+    '/api/company/admin/quotes/:id/versions/:versionId/restore',
+    (req, res) => {
+      const user = account(req);
+      if (!user) return res.status(401).json({ error: 'Sign in required.' });
+      const role = roleOf(db, user.id);
+      if (!role || !canManage.has(role))
+        return res
+          .status(403)
+          .json({ error: 'This role cannot restore quote drafts.' });
+      const id = Number(req.params.id),
+        versionId = Number(req.params.versionId);
+      if (
+        !Number.isSafeInteger(id) ||
+        id < 1 ||
+        !Number.isSafeInteger(versionId) ||
+        versionId < 1
+      )
+        return res.status(404).json({ error: 'Quote draft not found.' });
+      const current = quoteSnapshot(db, id);
+      if (!current)
+        return res.status(404).json({ error: 'Quote draft not found.' });
+      if (current.status !== 'draft')
+        return res
+          .status(409)
+          .json({ error: 'Only unapproved draft quotes can be restored.' });
+      const version = db
+        .prepare(
+          'SELECT snapshot FROM company_quote_versions WHERE quote_id=? AND id=?',
+        )
+        .get(id, versionId);
+      if (!version)
+        return res.status(404).json({ error: 'Quote version not found.' });
+      let snapshot;
+      try {
+        snapshot = JSON.parse(version.snapshot);
+      } catch {
+        return res
+          .status(409)
+          .json({ error: 'This saved quote version cannot be restored.' });
+      }
+      const title = clean(snapshot?.title, 160);
+      let lines;
+      try {
+        lines = Array.isArray(snapshot?.lines)
+          ? quoteLines(snapshot.lines)
+          : null;
+      } catch {
+        return res
+          .status(409)
+          .json({ error: 'This saved quote version cannot be restored.' });
+      }
+      const settings = quoteSettings({
+        currency: snapshot?.currency ?? null,
+        vatRateBps: snapshot?.vat_rate_bps ?? null,
+        discountCents: snapshot?.discount_cents ?? null,
+        expiresOn: snapshot?.expires_on ?? null,
+      });
+      if (title.length < 2 || !lines || !settings)
+        return res
+          .status(409)
+          .json({ error: 'This saved quote version cannot be restored.' });
+      let amounts;
+      try {
+        amounts = quoteAmounts(
+          lines,
+          settings.vatRateBps,
+          settings.discountCents,
+        );
+      } catch {
+        return res
+          .status(409)
+          .json({ error: 'This saved quote version cannot be restored.' });
+      }
+      const now = new Date().toISOString();
+      const restoredSuccessfully = transact(db, () => {
+        const updated = db
+          .prepare(
+            "UPDATE company_quotes SET title=?,currency=?,vat_rate_bps=?,discount_cents=?,subtotal_cents=?,vat_cents=?,total_cents=?,expires_on=?,updated_at=? WHERE id=? AND status='draft'",
+          )
+          .run(
+            title,
+            settings.currency,
+            settings.vatRateBps,
+            settings.discountCents,
+            amounts.subtotalCents,
+            amounts.vatCents,
+            amounts.totalCents,
+            settings.expiresOn,
+            now,
+            id,
+          );
+        if (!updated.changes) return false;
+        db.prepare('DELETE FROM company_quote_lines WHERE quote_id=?').run(id);
+        const insertLine = db.prepare(
+          'INSERT INTO company_quote_lines(quote_id,position,description,quantity_milli,unit_price_cents) VALUES(?,?,?,?,?)',
+        );
+        for (const line of lines)
+          insertLine.run(
+            id,
+            line.position,
+            line.description,
+            line.quantityMilli,
+            line.unitPriceCents,
+          );
+        db.prepare(
+          'INSERT INTO company_quote_versions(quote_id,author_uid,snapshot,created_at) VALUES(?,?,?,?)',
+        ).run(id, user.id, JSON.stringify(quoteSnapshot(db, id)), now);
+        db.prepare(
+          'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+        ).run(user.id, 'quote.draft_version_restored', 'quote', id, now);
+        return true;
+      });
+      if (!restoredSuccessfully)
+        return res
+          .status(409)
+          .json({ error: 'Only unapproved draft quotes can be restored.' });
+      const restored = quoteSnapshot(db, id);
+      res.json({
+        ...restored,
+        approved: false,
+        restoredFromVersionId: versionId,
+      });
+    },
+  );
   app.get('/api/company/admin/quotes/:id/draft.pdf', async (req, res) => {
     const user = account(req);
     if (!user) return res.status(401).json({ error: 'Sign in required.' });

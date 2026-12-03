@@ -2022,6 +2022,113 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(firstVersion.data.versions.length, 1);
   assert.equal(firstVersion.data.versions[0].snapshot.lines.length, 1);
   assert.equal(firstVersion.data.nextBefore, null);
+  const restorePath =
+    '/api/company/admin/quotes/' +
+    draft.data.id +
+    '/versions/' +
+    latestVersion.data.versions[0].id +
+    '/restore';
+  assert.equal(
+    (
+      await ctx.call(restorePath, {
+        cookie: projectReader.cookie,
+        method: 'POST',
+        body: {},
+      })
+    ).status,
+    403,
+  );
+  const restored = await ctx.call(restorePath, {
+    cookie: staff.cookie,
+    method: 'POST',
+    body: {},
+  });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.data.approved, false);
+  assert.equal(restored.data.lines.length, 2);
+  assert.equal(restored.data.subtotal_cents, 400000);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+      })
+    ).data.lines.length,
+    2,
+  );
+  assert.ok(
+    ctx.db
+      .prepare(
+        "SELECT 1 FROM company_audit_log WHERE action='quote.draft_version_restored' AND entity_id=?",
+      )
+      .get(draft.data.id),
+  );
+  const restoredHistory = await ctx.call(versionsPath, {
+    cookie: staff.cookie,
+  });
+  assert.equal(restoredHistory.data.versions.length, 3);
+  assert.equal(restoredHistory.data.versions[0].snapshot.lines.length, 2);
+  ctx.db.exec(
+    `CREATE TRIGGER ignore_quote_restore BEFORE UPDATE ON company_quotes WHEN OLD.id=${draft.data.id} BEGIN SELECT RAISE(IGNORE); END`,
+  );
+  assert.equal(
+    (
+      await ctx.call(restorePath, {
+        cookie: staff.cookie,
+        method: 'POST',
+        body: {},
+      })
+    ).status,
+    409,
+  );
+  ctx.db.exec('DROP TRIGGER ignore_quote_restore');
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,
+    3,
+  );
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM company_quote_lines WHERE quote_id=?')
+      .get(draft.data.id).n,
+    2,
+  );
+  ctx.db
+    .prepare('UPDATE company_quote_versions SET snapshot=? WHERE id=?')
+    .run('{}', firstVersion.data.versions[0].id);
+  const corruptedRestorePath =
+    '/api/company/admin/quotes/' +
+    draft.data.id +
+    '/versions/' +
+    firstVersion.data.versions[0].id +
+    '/restore';
+  assert.equal(
+    (
+      await ctx.call(
+        corruptedRestorePath.replace(/\/\d+\/restore$/, '/999999/restore'),
+        {
+          cookie: staff.cookie,
+          method: 'POST',
+          body: {},
+        },
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await ctx.call(corruptedRestorePath, {
+        cookie: staff.cookie,
+        method: 'POST',
+        body: {},
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    ctx.db
+      .prepare('SELECT subtotal_cents FROM company_quotes WHERE id=?')
+      .get(draft.data.id).subtotal_cents,
+    400000,
+  );
   assert.equal(
     (await ctx.call(versionsPath + '?limit=21', { cookie: staff.cookie }))
       .status,
@@ -2231,7 +2338,7 @@ test('company enquiries require configured privacy acceptance and are visible on
   preview.close();
   assert.equal(
     ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,
-    2,
+    3,
   );
   const calculated = await ctx.call(
     '/api/company/admin/quotes/' + draft.data.id,
@@ -2844,6 +2951,30 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       await version.locator('summary').click();
     assert.match(await versionHistory.innerText(), /Initial discovery/);
     assert.match(await versionHistory.innerText(), /Optional maintenance/);
+    const originalVersion = versionHistory.locator('details').nth(1);
+    page.once('dialog', (dialog) => dialog.accept());
+    const restoreResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/restore'),
+    );
+    await originalVersion
+      .getByRole('button', { name: 'Restore as current draft' })
+      .click();
+    assert.equal((await restoreResponse).status(), 200);
+    await page
+      .locator('#admin-status')
+      .getByText('Saved version restored as a new draft version.')
+      .waitFor();
+    assert.equal(
+      ctx.db.prepare('SELECT subtotal_cents FROM company_quotes').get()
+        .subtotal_cents,
+      375000,
+    );
+    assert.equal(
+      ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,
+      3,
+    );
     const pdfCard = page.locator('#quote-list article').first(),
       creditsBefore = ctx.db
         .prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?')

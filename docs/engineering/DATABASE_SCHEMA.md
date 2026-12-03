@@ -14,7 +14,7 @@ The existing SQLite database remains the application's single-writer store. Migr
 - `company_projects`: CRM project metadata linked to a customer; title, description, constrained lifecycle status, creator and timestamps. Project expiry follows its customer and projects cascade when the customer is purged.
 - `company_quotes`: draft-only quote metadata. Defaults leave currency, VAT rate, discount, terms version, VAT/total calculations and approval unset. The optional fixed discount is stored in integer minor units and cannot exceed a fully priced subtotal; it reduces the draft VAT base. Each quote inherits prospect expiry.
 - `company_quote_lines`: ordered line description, quantity in thousandths, and optional integer minor-unit unit price.
-- `company_quote_versions`: immutable API-created JSON snapshots for each draft creation/update. Staff with quote read access can browse them through a cursor-paginated read-only endpoint; version restoration is not implemented.
+- `company_quote_versions`: immutable API-created JSON snapshots for each draft creation, update or restore. Staff with quote read access can browse them through a cursor-paginated endpoint. A restore validates the selected snapshot and writes the restored values as a new version rather than rewriting history.
 - `company_audit_log`: actor, action, entity and timestamp for staff changes.
 - `company_role_history`: old/new roles and actor/source for role grants through the API or offline bootstrap.
 - User accounts gain nullable `disabled_at` and `disabled_by` suspension metadata in migration `013-account-suspension.sql`; suspending a staff account revokes active sessions.

@@ -172,7 +172,7 @@ function draftForm(customer, quote = null) {
   return form;
 }
 
-async function drawQuotes() {
+async function drawQuotes(canManageDrafts = false) {
   const host = document.querySelector('#quote-list');
   if (!host) return;
   const { quotes } = await request('/quotes');
@@ -226,6 +226,36 @@ async function drawQuotes() {
                   lineList.append(item);
                 }
                 body.append(heading, lineList);
+                if (canManageDrafts && quote.status === 'draft') {
+                  const restore = document.createElement('button');
+                  restore.type = 'button';
+                  restore.className = 'btn secondary';
+                  restore.textContent = 'Restore as current draft';
+                  restore.addEventListener('click', async () => {
+                    if (
+                      !window.confirm(
+                        'Replace the current unapproved draft values with this saved version? A new version and audit event will be recorded.',
+                      )
+                    )
+                      return;
+                    restore.disabled = true;
+                    try {
+                      await request(
+                        `/quotes/${quote.id}/versions/${version.id}/restore`,
+                        { method: 'POST', body: JSON.stringify({}) },
+                      );
+                      await load();
+                      showMessage(
+                        status,
+                        'Saved version restored as a new draft version.',
+                      );
+                    } catch (error) {
+                      showMessage(message, error.message);
+                      restore.disabled = false;
+                    }
+                  });
+                  body.append(restore);
+                }
                 details.append(summary, body);
                 history.append(details);
               }
@@ -713,7 +743,11 @@ async function load() {
     await drawCustomers(
       document.querySelector('#customer-search')?.value || '',
     );
-    await drawQuotes();
+    await drawQuotes(
+      ['super_admin', 'admin', 'project_manager', 'sales'].includes(
+        overview.role,
+      ),
+    );
     if (['admin', 'super_admin'].includes(data.role)) await drawStaff();
     status.textContent = 'Live data from the TitanByte database.';
   } catch (error) {
