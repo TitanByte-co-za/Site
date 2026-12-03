@@ -34,6 +34,8 @@ jobs:
         run: npm exec --prefix invoice-studio -- playwright install --with-deps chromium
       - name: Build Meet client
         run: npm run --prefix invoice-studio build:meet
+      - name: Lint first-party JavaScript
+        run: npm run --prefix invoice-studio lint
       - name: Check JavaScript syntax
         run: npm run --prefix invoice-studio check
       - name: Run test suite

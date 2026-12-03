@@ -24,7 +24,6 @@ function chatParts(body){
     }catch{return part;}
   });
 }
-const once=(element,name)=>new Promise(resolve=>element.addEventListener(name,resolve,{once:true}));
 export async function startRoom(id,account){
   const endpoint='/meetings/'+id;
   const action=(action,target,value)=>api(endpoint+'/actions',{action,target,value});
@@ -210,7 +209,7 @@ export async function startRoom(id,account){
     try{
       stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:settings.width},height:{ideal:settings.height},frameRate:{ideal:settings.frameRate}},audio:true});
     }catch(error){
-      throw Error(error.name==='NotAllowedError'?'Screen sharing was cancelled or permission was denied.':'The browser could not capture this display.');
+      throw new Error(error.name==='NotAllowedError'?'Screen sharing was cancelled or permission was denied.':'The browser could not capture this display.',{cause:error});
     }
     capture=stream;captureStarted=Date.now();
     const video=stream.getVideoTracks()[0];

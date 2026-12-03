@@ -11,6 +11,7 @@
     "start": "node server.mjs",
     "admin:role": "node assign-company-role.mjs",
     "check": "node check-syntax.mjs",
+    "lint": "node lint.mjs",
     "test": "node --test",
     "build:meet": "node meet/build.mjs",
     "test:meet": "npm run build:meet && node --test meet/meet.test.mjs"
@@ -26,6 +27,9 @@
     "playwright": "^1.55.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@eslint/js": "^10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
   }
 }

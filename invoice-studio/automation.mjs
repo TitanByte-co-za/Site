@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { subscription, transact, requireFeature, today, addDays, addMonths } from './plans.mjs';
 import { spendCredit } from './plans.mjs';
 import { decode, clean, choice, entity, checkLimit, integer, validDate, fail, saveDocument, audit, ownedDocument, documentBalance, ledgerSql } from './records.mjs';
-import { esc, renderDocument, money } from './public/document.mjs';
+import { renderDocument, money } from './public/document.mjs';
 
 const frequencies={weekly:[7,0],fortnightly:[14,0],monthly:[0,1],quarterly:[0,3],semiannual:[0,6],annual:[0,12],custom:[1,0]};
 const digest=value=>createHash('sha256').update(value).digest('hex');
