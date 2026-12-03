@@ -1092,7 +1092,12 @@ export function installCompanyOperations(
         return res
           .status(503)
           .json({ error: 'The PDF queue is busy. Try again shortly.' });
-      console.error('Company quote draft PDF render failed.');
+      console.error(
+        JSON.stringify({
+          event: 'company.quote_pdf.failed',
+          requestId: req.requestId,
+        }),
+      );
       res
         .status(500)
         .json({ error: 'The internal draft PDF could not be generated.' });

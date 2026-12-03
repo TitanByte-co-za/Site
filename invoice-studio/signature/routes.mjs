@@ -145,7 +145,7 @@ export function installSignatureStudio(app, db, account) {
     res.status(404).json({ error: 'Signature Studio endpoint not found.' }),
   );
   router.use(express.static(directory, { dotfiles: 'deny' }));
-  router.use((error, _req, res, next) => {
+  router.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error instanceof WorkspaceError)
       return res.status(error.status).json({ error: error.message });
@@ -153,7 +153,12 @@ export function installSignatureStudio(app, db, account) {
       return res
         .status(error.status)
         .json({ error: 'The export request is invalid or too large.' });
-    console.error('Email Signature Studio request failed.');
+    console.error(
+      JSON.stringify({
+        event: 'signature.request.error',
+        requestId: req.requestId,
+      }),
+    );
     res
       .status(500)
       .json({ error: 'The signature export could not be completed.' });

@@ -13,6 +13,7 @@
 - Add migration 018 with an account/request index for cross-day Signature retry lookup.
 - Add migration 019 with unique Signature pack activation generations so reactivation on the same day starts a fresh pack cycle.
 - Add a checksum-verified, fully redacted Gitleaks history scan to pull-request and main CI without granting write permissions or requiring an organization license.
+- Add privacy-minimised JSON request diagnostics and a server-generated correlation ID for API, health and Meet webhook responses.
 - Verify Meet join and token denial after the host daily allowance is exhausted; document the active-room sweep interval and possible delay.
 - Add migration 017 with an expiry index for account sessions and purge expired sessions during scheduled maintenance.
 - Add a role-gated, cursor-paginated quote history endpoint and dashboard view for immutable draft snapshots; keep history read-only and bounded to 20 versions per page.

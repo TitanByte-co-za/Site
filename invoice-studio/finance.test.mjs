@@ -58,6 +58,18 @@ import { createDatabaseBackup } from './backup-db.mjs';
 import { blank as blankSignature } from './signature/public/model.mjs';
 import { signatureAllowance } from './bundles.mjs';
 
+test('HTTP APIs expose unique request correlation IDs', async (t) => {
+  const ctx = await start(t);
+  const first = await ctx.call('/api/session?probe=private');
+  const second = await ctx.call('/api/session');
+  assert.match(first.headers.get('x-request-id'), /^[a-f0-9-]{36}$/);
+  assert.match(second.headers.get('x-request-id'), /^[a-f0-9-]{36}$/);
+  assert.notEqual(
+    first.headers.get('x-request-id'),
+    second.headers.get('x-request-id'),
+  );
+});
+
 test('account authentication rate limit allows 15 requests per source window', async (t) => {
   const ctx = await start(t);
   for (let attempt = 0; attempt < 15; attempt++)

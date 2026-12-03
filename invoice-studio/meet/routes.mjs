@@ -1014,7 +1014,7 @@ export function installMeet(app, db, account, env = process.env) {
       .status(404)
       .json({ code: 'missing', error: 'The Meet endpoint does not exist.' }),
   );
-  api.use((error, _req, res, _next) => {
+  api.use((error, req, res, _next) => {
     if (error.meet)
       return res
         .status(error.status)
@@ -1028,6 +1028,7 @@ export function installMeet(app, db, account, env = process.env) {
     console.error(
       JSON.stringify({
         event: 'meet.request.failed',
+        requestId: req.requestId,
         type: error.name,
         code: error.code,
         status: error.status,

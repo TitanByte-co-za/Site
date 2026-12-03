@@ -43,6 +43,7 @@ import {
 import { hashPassword } from './password-hash.mjs';
 import { drainServer } from './server-lifecycle.mjs';
 import { createRateLimiter } from './meet/rate-limit.mjs';
+import { createRequestLogger } from './request-logging.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../site/', import.meta.url));
@@ -149,6 +150,7 @@ const app = express();
 const shutdownComponents = new Set();
 app.disable('x-powered-by');
 if (process.env.TRUST_SINGLE_PROXY === '1') app.set('trust proxy', 1);
+app.use(createRequestLogger());
 const port = Number(process.env.PORT || 8080);
 const studioPath = '/tools/invoice-studio';
 const studioPolicy =
@@ -493,7 +495,12 @@ async function exportPdf(
       .send(pdf);
   } catch (error) {
     if (error instanceof WorkspaceError) throw error;
-    console.error('Invoice Studio PDF render failed.');
+    console.error(
+      JSON.stringify({
+        event: 'invoice.pdf.failed',
+        requestId: res.getHeader('X-Request-Id'),
+      }),
+    );
     res.status(500).json({
       error: 'The PDF could not be generated. No credit was charged.',
     });
@@ -576,7 +583,9 @@ app.use((error, req, res, next) => {
   if (error instanceof WorkspaceError)
     return res.status(error.status).json({ error: error.message });
   if (error.status !== 400 && error.status !== 413)
-    console.error('Invoice Studio request failed.');
+    console.error(
+      JSON.stringify({ event: 'http.error', requestId: req.requestId }),
+    );
   res
     .status(error.status === 413 ? 413 : error.status === 400 ? 400 : 500)
     .json({
