@@ -61,6 +61,17 @@
       </section>
       <section class="section">
         <h2>Quote drafts</h2>
+        <label
+          >Search quotes <input id="quote-search" type="search" maxlength="100"
+        /></label>
+        <label
+          >Filter quote status
+          <select id="quote-status">
+            <option value="">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="review">Review</option>
+          </select></label
+        >
         <div id="quote-list" aria-live="polite"></div>
       </section>
       <section id="staff-section" class="section" hidden>

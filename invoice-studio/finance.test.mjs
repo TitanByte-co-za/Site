@@ -2152,6 +2152,46 @@ test('company enquiries require configured privacy acceptance and are visible on
       .quotes.length,
     1,
   );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes?q=Website', {
+        cookie: staff.cookie,
+      })
+    ).data.quotes.length,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes?q=not-found', {
+        cookie: staff.cookie,
+      })
+    ).data.quotes.length,
+    0,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes?q=%25', {
+        cookie: staff.cookie,
+      })
+    ).data.quotes.length,
+    0,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes?status=draft', {
+        cookie: staff.cookie,
+      })
+    ).data.quotes.length,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes?status=approved', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    400,
+  );
   const summary = await ctx.call('/api/company/admin/summary', {
     cookie: staff.cookie,
   });
@@ -2869,6 +2909,28 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .getByLabel('Unit price in minor units (optional)')
       .fill('250000');
     await form.getByRole('button', { name: 'Save draft' }).click();
+    await page
+      .locator('#quote-list')
+      .getByText('Internal website estimate')
+      .waitFor();
+    const quoteSearch = page.locator('#quote-search'),
+      quoteStatus = page.locator('#quote-status');
+    await quoteSearch.fill('no matching quote');
+    await page
+      .locator('#quote-list')
+      .getByText('No quote drafts match these filters.')
+      .waitFor();
+    await quoteSearch.fill('Internal website estimate');
+    await page
+      .locator('#quote-list')
+      .getByText('Internal website estimate')
+      .waitFor();
+    await quoteStatus.selectOption('review');
+    await page
+      .locator('#quote-list')
+      .getByText('No quote drafts match these filters.')
+      .waitFor();
+    await quoteStatus.selectOption('draft');
     await page
       .locator('#quote-list')
       .getByText('Internal website estimate')

@@ -873,12 +873,33 @@ export function installCompanyOperations(
     const role = roleOf(db, user.id);
     if (!role || !canReadCompanyRecords.has(role))
       return res.status(403).json({ error: 'Company staff access required.' });
+    const query = clean(req.query.q, 100),
+      status = req.query.status || '';
+    if (
+      (req.query.q !== undefined && typeof req.query.q !== 'string') ||
+      (status && !['draft', 'review'].includes(status))
+    )
+      return res.status(400).json({ error: 'Invalid quote search or status.' });
+    const where = [],
+      params = [];
+    if (status) {
+      where.push('q.status=?');
+      params.push(status);
+    }
+    if (query) {
+      where.push(
+        "(q.reference LIKE ? ESCAPE '\\' OR q.title LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')",
+      );
+      const pattern =
+        '%' + query.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
+      params.push(pattern, pattern, pattern);
+    }
     const quotes = db
       .prepare(
         `SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps vatRateBps,q.discount_cents discountCents,q.subtotal_cents subtotalCents,q.vat_cents vatCents,q.total_cents totalCents,q.expires_on expiresOn,q.created_at createdAt,c.id customerId,c.name customerName
-      FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id ORDER BY q.created_at DESC LIMIT 100`,
+      FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id ${where.length ? 'WHERE ' + where.join(' AND ') + ' ' : ''}ORDER BY q.created_at DESC,q.id DESC LIMIT 100`,
       )
-      .all();
+      .all(...params);
     res.json({ quotes });
   });
   app.post('/api/company/admin/customers/:id/quotes', (req, res) => {

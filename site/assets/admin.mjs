@@ -1,6 +1,7 @@
 const status = document.querySelector('#admin-status');
 const summary = document.querySelector('#admin-summary');
 const list = document.querySelector('#enquiry-list');
+let canManageQuoteDrafts = false;
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -172,12 +173,23 @@ function draftForm(customer, quote = null) {
   return form;
 }
 
-async function drawQuotes(canManageDrafts = false) {
+async function drawQuotes() {
   const host = document.querySelector('#quote-list');
   if (!host) return;
-  const { quotes } = await request('/quotes');
+  const query = document.querySelector('#quote-search')?.value.trim() || '',
+    state = document.querySelector('#quote-status')?.value || '',
+    params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (state) params.set('status', state);
+  const queryString = params.toString(),
+    { quotes } = await request(
+      '/quotes' + (queryString ? '?' + queryString : ''),
+    );
   if (!quotes.length) {
-    host.innerHTML = '<p>No quote drafts yet.</p>';
+    host.innerHTML =
+      query || state
+        ? '<p>No quote drafts match these filters.</p>'
+        : '<p>No quote drafts yet.</p>';
     return;
   }
   host.replaceChildren(
@@ -226,7 +238,7 @@ async function drawQuotes(canManageDrafts = false) {
                   lineList.append(item);
                 }
                 body.append(heading, lineList);
-                if (canManageDrafts && quote.status === 'draft') {
+                if (canManageQuoteDrafts && quote.status === 'draft') {
                   const restore = document.createElement('button');
                   restore.type = 'button';
                   restore.className = 'btn secondary';
@@ -729,6 +741,7 @@ async function load() {
           : 'No matching enquiries.',
     );
     if (data.role === 'technical') {
+      canManageQuoteDrafts = false;
       document.querySelector('#enquiry-search').closest('label').hidden = true;
       document.querySelector('#enquiry-status').closest('label').hidden = true;
       document.querySelector('#enquiry-archived').closest('label').hidden =
@@ -743,11 +756,13 @@ async function load() {
     await drawCustomers(
       document.querySelector('#customer-search')?.value || '',
     );
-    await drawQuotes(
-      ['super_admin', 'admin', 'project_manager', 'sales'].includes(
-        overview.role,
-      ),
-    );
+    canManageQuoteDrafts = [
+      'super_admin',
+      'admin',
+      'project_manager',
+      'sales',
+    ].includes(overview.role);
+    await drawQuotes();
     if (['admin', 'super_admin'].includes(data.role)) await drawStaff();
     status.textContent = 'Live data from the TitanByte database.';
   } catch (error) {
@@ -769,6 +784,20 @@ document
       showMessage(status, error.message),
     );
   });
+document
+  .querySelector('#quote-search')
+  ?.addEventListener(
+    'input',
+    () =>
+      void drawQuotes().catch((error) => showMessage(status, error.message)),
+  );
+document
+  .querySelector('#quote-status')
+  ?.addEventListener(
+    'change',
+    () =>
+      void drawQuotes().catch((error) => showMessage(status, error.message)),
+  );
 async function filterEnquiries() {
   const query = document.querySelector('#enquiry-search').value.trim(),
     state = document.querySelector('#enquiry-status').value,
