@@ -54,6 +54,27 @@ import {
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 import { createDatabaseBackup } from './backup-db.mjs';
 
+test('account authentication rate limit allows 15 requests per source window', async (t) => {
+  const ctx = await start(t);
+  for (let attempt = 0; attempt < 15; attempt++)
+    assert.equal(
+      (
+        await ctx.call('/api/auth/login', {
+          body: { username: 'x', password: 'not-a-valid-password' },
+        })
+      ).status,
+      400,
+    );
+  assert.equal(
+    (
+      await ctx.call('/api/auth/login', {
+        body: { username: 'x', password: 'not-a-valid-password' },
+      })
+    ).status,
+    429,
+  );
+});
+
 test('internal quote PDF template escapes content and clearly labels an unapproved draft', () => {
   const html = renderCompanyQuoteDraftHtml({
     reference: 'DRAFT-TB-20261202-ABCD1234',
