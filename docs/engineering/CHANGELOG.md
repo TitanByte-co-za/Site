@@ -8,6 +8,7 @@
 - Label the 35-test loopback LiveKit result as historical in project status and link its dated verification report beside the current test suite summary.
 - Reject symbolic and hard links at `studio.sqlite` before opening or changing permissions, and verify on POSIX that the external target retains its mode.
 - Drain HTTP requests, Meet streams, scheduled work and outbox delivery on SIGTERM/SIGINT before closing SQLite; force exit with a failure status if the configured shutdown grace expires.
+- Throttle full-map Meet rate-limit cleanup scans so saturated-map high-cardinality traffic cannot trigger a synchronous full-map walk on every rejected key.
 - Record automated mobile keyboard checks for the skip link, navigation toggle and primary contact controls; verify keyboard access to optional contact details, and record that screen-reader certification remains outstanding.
 - Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Add a Playwright regression check for the account and contact name controls to keep their text type and autocomplete metadata aligned.

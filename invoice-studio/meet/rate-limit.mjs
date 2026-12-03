@@ -1,5 +1,10 @@
-export function createRateLimiter({ maxKeys = 20000, clock = Date.now } = {}) {
+export function createRateLimiter({
+  maxKeys = 20000,
+  clock = Date.now,
+  purgeIntervalMs = 1000,
+} = {}) {
   const entries = new Map();
+  let nextCapacityPurgeAt = 0;
   const purgeExpired = (at = clock()) => {
     let removed = 0;
     for (const [key, entry] of entries)
@@ -7,6 +12,7 @@ export function createRateLimiter({ maxKeys = 20000, clock = Date.now } = {}) {
         entries.delete(key);
         removed++;
       }
+    nextCapacityPurgeAt = Math.max(nextCapacityPurgeAt, at + purgeIntervalMs);
     return removed;
   };
   return {
@@ -19,7 +25,7 @@ export function createRateLimiter({ maxKeys = 20000, clock = Date.now } = {}) {
         entry = null;
       }
       if (!entry && entries.size >= maxKeys) {
-        purgeExpired(at);
+        if (at >= nextCapacityPurgeAt) purgeExpired(at);
         if (entries.size >= maxKeys) return false;
       }
       entry ??= { count: 0, until: at + windowMs };

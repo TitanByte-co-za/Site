@@ -8,8 +8,23 @@ test('bounded rate limiter reclaims expired keys before rejecting a new key', ()
   assert.equal(rate.hit('old-a', { limit: 1, windowMs: 100 }), true);
   assert.equal(rate.hit('old-b', { limit: 1, windowMs: 200 }), true);
   assert.equal(rate.hit('new', { limit: 1 }), false);
-  at = 1200;
+  at = 2000;
   assert.equal(rate.hit('new', { limit: 1 }), true);
+});
+
+test('bounded rate limiter throttles repeated full-map cleanup attempts', () => {
+  let at = 1000;
+  const rate = createRateLimiter({
+    maxKeys: 1,
+    clock: () => at,
+    purgeIntervalMs: 100,
+  });
+  assert.equal(rate.hit('old', { limit: 1, windowMs: 50 }), true);
+  assert.equal(rate.hit('new-a', { limit: 1 }), false);
+  at = 1050;
+  assert.equal(rate.hit('new-b', { limit: 1 }), false);
+  at = 1100;
+  assert.equal(rate.hit('new-c', { limit: 1 }), true);
 });
 
 test('bounded rate limiter refreshes an expired key and enforces its window', () => {
