@@ -2,7 +2,7 @@
 
 This plan is ordered by dependency and risk; dates require founder approval.
 
-1. **Engineering baseline:** CI (implemented locally on feature branch); confirm CI execution after an approved PR; Ubuntu 24.04/WSL full-suite verification now passes; CI now includes a production Docker image build, pending its first pull-request run; retain local dependency/security evidence and add release evidence.
+1. **Engineering baseline:** CI (implemented locally on feature branch); confirm CI execution after an approved PR; Ubuntu 24.04/WSL full-suite verification now passes (64 of 65; optional LiveKit media skipped without an endpoint); CI now includes a production Docker image build, pending its first pull-request run; retain local dependency/security evidence and add release evidence.
 2. **Management and deployment facts:** verify legal/company particulars, deployed source/host, data location, owner roles, DNS/mail configuration without changes, support and recovery targets.
 3. **Foundation for company operations:** agree data controller/processor roles, retention/deletion, admin bootstrap/MFA, notification provider and internal-vs-tenant data boundary. Account-session expiry cleanup and its migration index are implemented locally; MFA and verified recovery remain policy-gated.
 4. **Enquiries vertical slice:** validated server intake, abuse controls, durable storage, staff queue, status/assignment/audit, reversible archive, notification outbox and retention only after approved data/consent policy.
