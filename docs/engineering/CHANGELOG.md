@@ -13,6 +13,7 @@
 - Apply the bounded rate-limit helper to Signature exports and public enquiry intake while preserving their per-user/IP quotas and windows.
 - Use identity-bound reservation handles so a delayed authentication overload response cannot decrement a replacement IP window.
 - Add an authentication-route integration test for the existing 15-request-per-IP, 10-minute quota.
+- Add a Signature export route test for the existing 18-request-per-account, one-minute quota.
 - Record automated mobile keyboard checks for the skip link, navigation toggle and primary contact controls; verify keyboard access to optional contact details, and record that screen-reader certification remains outstanding.
 - Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Add a Playwright regression check for the account and contact name controls to keep their text type and autocomplete metadata aligned.

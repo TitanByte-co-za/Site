@@ -75,6 +75,30 @@ test('account authentication rate limit allows 15 requests per source window', a
   );
 });
 
+test('Signature export rate limit allows 18 requests per account window', async (t) => {
+  const ctx = await start(t);
+  const user = await ctx.user('signature-rate-limit');
+  for (let attempt = 0; attempt < 18; attempt++)
+    assert.equal(
+      (
+        await ctx.call('/tools/email-signature-studio/api/official-html', {
+          cookie: user.cookie,
+          body: {},
+        })
+      ).status,
+      400,
+    );
+  assert.equal(
+    (
+      await ctx.call('/tools/email-signature-studio/api/official-html', {
+        cookie: user.cookie,
+        body: {},
+      })
+    ).status,
+    429,
+  );
+});
+
 test('internal quote PDF template escapes content and clearly labels an unapproved draft', () => {
   const html = renderCompanyQuoteDraftHtml({
     reference: 'DRAFT-TB-20261202-ABCD1234',
