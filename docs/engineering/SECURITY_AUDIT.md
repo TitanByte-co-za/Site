@@ -39,3 +39,6 @@ CRM filtering verification before the suspension/login race fix (2026-12-04): th
 
 
 Initial follow-up verification after authentication fix commit 3c9d17f, before extracting the auth helper (2026-12-04): the full Windows suite passed 69 of 72 tests, with 3 expected skips and 0 failures. The authentication module re-verifies active account state transactionally before session creation; its controlled-hasher regression confirms the suspension boundary. Syntax passed for 79 JavaScript files, ESLint checked 78 files without warnings, and formatting passed; the full `npm audit` reported 0 vulnerabilities. Gitleaks 8.30.1 scanned 171 reachable commits (3.84 MB), with 100% redaction and no leaks. The scan excludes untracked `work/`, remote-only history and credentials outside this checkout. No production service was contacted.
+
+
+Post-extraction verification after commit f9b3c49 (2026-12-04): the authentication module and controlled-hasher test passed in the full Windows suite (69/72; 3 expected skips). Syntax passed for 79 JavaScript files, ESLint checked 78 files without warnings, formatting passed, and the full npm audit found 0 vulnerabilities. Gitleaks 8.30.1 scanned 174 reachable commits (3.85 MB), with 100% redaction and no leaks. This scan does not include untracked `work/`, remote-only history or credentials outside this checkout.
