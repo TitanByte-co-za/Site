@@ -11,6 +11,7 @@
     "start": "node server.mjs",
     "admin:role": "node assign-company-role.mjs",
     "check": "node check-syntax.mjs",
+    "check:docker-context": "node check-docker-context.mjs",
     "check:site-links": "node check-site-links.mjs",
     "lint": "node lint.mjs",
     "format:check": "prettier --check \"**/*.{js,mjs,json,css,html}\" \"../site/**/*.{js,mjs,json,css,html}\" --ignore-path ../.gitignore --ignore-path ../.prettierignore",
