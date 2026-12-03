@@ -6,6 +6,8 @@ Executed on 2 December 2026 against a local Express gateway, SQLite fixture and 
 
 Ran `npm test --prefix invoice-studio` with self-hosted LiveKit v1.13.11 bound to loopback at `ws://127.0.0.1:7880`. The full suite passed: 27 tests, 0 failures and 0 skips; the independent-browser media acceptance test passed. To provision the pinned Windows amd64 test server, its archive was downloaded from the official LiveKit release and matched against that release's published `checksums.txt`; verified SHA-256: `5d071ea43339f0140d24a66f0b2ff8a7bf6c4d0dceb19b30abca835670213667`. The temporary SFU process was stopped after the run. This loopback result does not verify physical screen selection, public signaling/ingress, TURN relay, or production network behavior.
 
+A subsequent full-suite run on 3 December used the updated branch and again passed all 35 tests with zero failures and zero skips against the same checksum-verified LiveKit v1.13.11 Windows amd64 binary. The server bound only to 127.0.0.1; the media test passed between independent Chromium browser contexts. This run validates the new shared password-hash limiter alongside the prior app and media coverage. It still does not verify physical screen selection, public signaling/ingress, TURN relay, or production network behavior.
+
 ## Acceptance matrix
 
 | Requested check | Result | Evidence |
