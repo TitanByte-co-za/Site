@@ -568,6 +568,17 @@ test('public legal pages disclose draft status and unverified supplier particula
   ]) {
     const response = await fetch(ctx.origin + path);
     assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('x-frame-options'), 'DENY', path);
+    assert.match(
+      response.headers.get('content-security-policy'),
+      /frame-ancestors 'none'/,
+      path,
+    );
+    assert.equal(
+      response.headers.get('permissions-policy'),
+      'camera=(), microphone=(), geolocation=()',
+      path,
+    );
     assert.match(await response.text(), /Draft for review\./, path);
   }
   const terms = await fetch(ctx.origin + '/legal/terms/').then((response) =>

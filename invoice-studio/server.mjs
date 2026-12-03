@@ -513,7 +513,14 @@ app.use(
     etag: false,
     lastModified: false,
     setHeaders(res) {
-      res.set('Cache-Control', 'no-store');
+      const headers = {
+        'Cache-Control': 'no-store',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+        'X-Frame-Options': 'DENY',
+      };
+      if (!res.hasHeader('Content-Security-Policy'))
+        headers['Content-Security-Policy'] = "frame-ancestors 'none';";
+      res.set(headers);
     },
   }),
 );
