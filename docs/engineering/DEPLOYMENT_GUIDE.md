@@ -16,4 +16,6 @@ This guide describes the current source configuration only. No host, production 
 
 `GET /healthz` checks SQLite readiness. Before traffic, run migrations from the matching source version, confirm writable persistent storage, perform an encrypted SQLite backup and restore validation, verify SMTP/Cloudflare/hosting controls through their own approved procedures, and test account recovery and operational alerting. Staff enquiry SMTP delivery is implemented but gated; see [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md). Pending outbox rows remain queued while the worker is disabled.
 
+The Express gateway attaches CSP and related security headers when it serves the static pages. The checked-in `site/.htaccess` currently sets caching behavior and a 404 page only. If the selected host or CDN serves the static site directly, configure the needed security headers there and verify the actual staging responses before public traffic.
+
 Follow the dedicated [Backup and Recovery](BACKUP_AND_RECOVERY.md) guide and [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) before any production rollout. Do not change Afrihost DNS/email, deploy, purchase services or enable production intake without explicit approvals and required management/legal decisions.

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Document that direct Apache/CDN static hosting must supply and verify security headers because the checked-in `.htaccess` configures caching only.
 - Point the CI container build at the tracked `invoice-studio/Dockerfile` and enforce that path in the Docker-context check.
 - Parse public company enquiry JSON with a 64 KB route-level cap before the general 12 MB API parser; verify oversized submissions return 413 without persistence.
 - Emit `customer.converted` audit history only when the CRM customer row is first created, so repeated conversion requests do not create duplicate conversion events.
