@@ -357,23 +357,26 @@ export function installCompanyOperations(
         const enquiry = db
           .prepare('SELECT * FROM company_enquiries WHERE id=?')
           .get(id);
-        db.prepare(
-          `INSERT INTO company_customers(source_enquiry_id,name,email,phone,business,created_by,created_at,updated_at,expires_at)
+        const createdCustomer = db
+          .prepare(
+            `INSERT INTO company_customers(source_enquiry_id,name,email,phone,business,created_by,created_at,updated_at,expires_at)
           VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source_enquiry_id) DO NOTHING`,
-        ).run(
-          id,
-          enquiry.name,
-          enquiry.email,
-          enquiry.phone,
-          enquiry.business,
-          user.id,
-          now,
-          now,
-          enquiry.expires_at,
-        );
-        db.prepare(
-          'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
-        ).run(user.id, 'customer.converted', 'enquiry', id, now);
+          )
+          .run(
+            id,
+            enquiry.name,
+            enquiry.email,
+            enquiry.phone,
+            enquiry.business,
+            user.id,
+            now,
+            now,
+            enquiry.expires_at,
+          );
+        if (createdCustomer.changes)
+          db.prepare(
+            'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+          ).run(user.id, 'customer.converted', 'enquiry', id, now);
       }
       if (body.note !== undefined) {
         const note = clean(body.note, 2000);

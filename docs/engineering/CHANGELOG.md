@@ -4,6 +4,8 @@
 
 ### Added
 
+- Parse public company enquiry JSON with a 64 KB route-level cap before the general 12 MB API parser; verify oversized submissions return 413 without persistence.
+- Emit `customer.converted` audit history only when the CRM customer row is first created, so repeated conversion requests do not create duplicate conversion events.
 - Expand the API reference to cover account, Invoice Studio, Signature Studio, Meet and company operations routes, including authentication boundaries, product quotas and the unverified Meet signaling ingress controls.
 - Reject backup destinations inside `DATA_DIR` before creating destination directories, including paths reached through symlink aliases; assert rejected paths leave no directories behind.
 - Label the 35-test loopback LiveKit result as historical in project status and link its dated verification report beside the current test suite summary.

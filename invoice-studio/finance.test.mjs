@@ -1354,6 +1354,14 @@ test('company enquiries require configured privacy acceptance and are visible on
     enabled: true,
     privacyNoticeVersion: 'test-notice-1',
   });
+  const oversizedSubmission = await ctx.call('/api/company/enquiries', {
+    body: { requirements: 'x'.repeat(70 * 1024) },
+  });
+  assert.equal(oversizedSubmission.status, 413);
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,
+    0,
+  );
   const adminPage = await ctx.call('/admin/');
   assert.equal(adminPage.status, 200);
   assert.match(
@@ -1472,6 +1480,24 @@ test('company enquiries require configured privacy acceptance and are visible on
   );
   assert.equal(converted.status, 200);
   assert.ok(converted.data.customerId);
+  const conversionAuditCount = ctx.db
+    .prepare(
+      "SELECT COUNT(*) n FROM company_audit_log WHERE action='customer.converted'",
+    )
+    .get().n;
+  const repeatedConversion = await ctx.call(
+    '/api/company/admin/enquiries/' + created.data.id,
+    { cookie: staff.cookie, method: 'PATCH', body: { status: 'converted' } },
+  );
+  assert.equal(repeatedConversion.status, 200);
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE action='customer.converted'",
+      )
+      .get().n,
+    conversionAuditCount,
+  );
   assert.equal(
     (
       await ctx.call('/api/company/admin/enquiries/' + created.data.id, {

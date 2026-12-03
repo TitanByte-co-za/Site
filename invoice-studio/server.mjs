@@ -202,6 +202,7 @@ app.use(['/admin', '/contact'], (req, res, next) => {
 const meetLifecycle = installMeet(app, db, account);
 shutdownComponents.add(meetLifecycle.close);
 installSignatureStudio(app, db, account);
+app.post('/api/company/enquiries', express.json({ limit: '64kb' }));
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');
