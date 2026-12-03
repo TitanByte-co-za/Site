@@ -1,0 +1,9 @@
+title = "TitanByte Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exact plain-text term in a historical project status entry, falsely identified as a generic API key."
+regexTarget = "secret"
+regexes = ['''^quote/VAT/legal$''']
