@@ -4,6 +4,7 @@ import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -84,6 +85,8 @@ const dir = process.env.DATA_DIR || root + 'data';
 mkdirSync(dir, { recursive: true });
 if (process.platform !== 'win32') chmodSync(dir, 0o700);
 const databasePath = dir + '/studio.sqlite';
+if (lstatSync(databasePath, { throwIfNoEntry: false })?.isSymbolicLink())
+  throw new Error('DATA_DIR/studio.sqlite must not be a symbolic link.');
 const db = new DatabaseSync(databasePath);
 if (process.platform !== 'win32') chmodSync(databasePath, 0o600);
 db.exec(`PRAGMA journal_mode=WAL;

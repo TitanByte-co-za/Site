@@ -4,6 +4,7 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -931,6 +932,47 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     rmSync(temporaryPath, { recursive: true, force: true });
   }
 });
+
+test(
+  'POSIX startup rejects a symlinked database without changing its target permissions',
+  { skip: process.platform === 'win32' },
+  () => {
+    const directory = mkdtempSync(join(tmpdir(), 'tb-symlink-db-'));
+    const dataDirectory = join(directory, 'data');
+    mkdirSync(dataDirectory, { mode: 0o700 });
+    const targetPath = join(directory, 'external.sqlite');
+    const target = new DatabaseSync(targetPath);
+    target.close();
+    chmodSync(targetPath, 0o644);
+    symlinkSync(targetPath, join(dataDirectory, 'studio.sqlite'));
+
+    try {
+      const result = spawnSync(process.execPath, ['server.mjs'], {
+        cwd: import.meta.dirname,
+        env: {
+          ...process.env,
+          DATA_DIR: dataDirectory,
+          HOST: '127.0.0.1',
+          NODE_ENV: 'test',
+          PORT: '0',
+          STUDIO_JOB_INTERVAL_MS: '0',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      });
+      assert.equal(result.error, undefined, result.error?.message);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /must not be a symbolic link/);
+      assert.equal(statSync(targetPath).mode & 0o777, 0o644);
+      assert.equal(
+        lstatSync(join(dataDirectory, 'studio.sqlite')).isSymbolicLink(),
+        true,
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 test('browser: contact enquiry controls remain keyboard reachable through optional details', async (t) => {
   const ctx = await start(t);
