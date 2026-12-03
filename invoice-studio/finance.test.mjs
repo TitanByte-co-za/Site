@@ -3260,6 +3260,25 @@ test('Signature pack exports charge each successful action and appear in credit 
     body: request,
   });
   assert.equal(retry.status, 200);
+  ctx.plan(user, 'pro');
+  const entitlementRetry = await ctx.call(exportPath, {
+    cookie: user.cookie,
+    body: request,
+  });
+  assert.equal(entitlementRetry.status, 200);
+  assert.equal(
+    entitlementRetry.data.branded,
+    false,
+    'a retry renders with the current watermark entitlement',
+  );
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM signature_addon_exports WHERE uid=?')
+      .get(user.id).n,
+    1,
+    'changing tiers before a retry must not spend a second credit',
+  );
+  ctx.plan(user, 'starter');
   assert.equal(
     ctx.db
       .prepare('SELECT COUNT(*) n FROM signature_addon_exports WHERE uid=?')
