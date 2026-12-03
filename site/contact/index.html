@@ -31,7 +31,7 @@
     <form id="enquiry-form" class="plan-form" data-email="sha-lai@titanbyte.co.za">
       <label hidden aria-hidden="true">Leave this field empty <input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="plan-sentence">
-        My name is <input class="plan-inline plan-name" name="Name" aria-label="Your name" placeholder="your name" autocomplete="name" maxlength="100" required>
+        My name is <input type="text" class="plan-inline plan-name" name="Name" aria-label="Your name" placeholder="your name" autocomplete="name" maxlength="100" required>
         and I’d like to talk about
         <select class="plan-inline plan-service" name="Service" aria-label="Choose a service" required>
           <option value="" disabled selected>choose a service</option>
@@ -62,7 +62,7 @@
       <details class="plan-details">
         <summary>Add project details <span>(optional)</span></summary>
         <div class="plan-details-fields">
-          <label>Business name <input name="Business" autocomplete="organization" maxlength="150"></label>
+          <label>Business name <input type="text" name="Business" autocomplete="organization" maxlength="150"></label>
           <label>Estimated budget
             <select name="Budget">
               <option value="">Not yet determined</option>

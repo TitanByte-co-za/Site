@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
 - Replace illustrative dashboard mockup headings with styled labels on five pages, keeping the document heading outline sequential.
 - Use sequential H2 semantics for the services overview cards while retaining their existing visual size.
 - Add a process-local cap of four concurrent scrypt jobs shared by account authentication and Meet password checks, with retryable overload responses and deterministic saturation/recovery coverage.
