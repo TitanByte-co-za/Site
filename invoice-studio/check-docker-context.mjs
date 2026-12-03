@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ignoreFile = resolve(repositoryRoot, '.dockerignore');
+const workflowFile = resolve(repositoryRoot, '.github', 'workflows', 'ci.yml');
 const dockerfile = resolve(repositoryRoot, 'invoice-studio', 'Dockerfile');
 const dockerfileOverride = resolve(
   repositoryRoot,
@@ -62,6 +63,14 @@ const dockerfileSource = await readFile(dockerfile, 'utf8');
 if (/^\s*COPY\s+\.\s+/im.test(dockerfileSource))
   throw new Error('Avoid copying the entire build context into the image.');
 
+const workflowSource = await readFile(workflowFile, 'utf8');
+if (
+  !/^\s*run:\s*docker build -f invoice-studio\/Dockerfile\s/im.test(
+    workflowSource,
+  )
+)
+  throw new Error('CI must build with the tracked invoice-studio/Dockerfile.');
+
 console.log(
-  `Validated ${requiredRules.length} Docker build-context exclusions and the single root ignore policy.`,
+  `Validated ${requiredRules.length} Docker build-context exclusions, the root ignore policy, and the CI Dockerfile path.`,
 );

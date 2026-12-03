@@ -24,7 +24,7 @@ Added migration `013-account-suspension.sql`; admin/super-admin status controls 
 
 Restricted suspension to actual staff accounts, tested that suspended staff cannot receive new assignments while their historical enquiries remain editable, and moved offline role bootstrap's last-super-admin check into its transaction.
 
-The public enquiry endpoint now parses at most 64 KB before the general API parser, preventing unauthenticated oversized JSON from reaching the 12 MB parser first. The company enquiry integration test also confirms repeated conversion requests do not duplicate the CRM conversion audit event. The latest full Windows suite passed 46 of 49 tests; 3 environment-specific checks remain skipped. See [TEST_REPORT.md](TEST_REPORT.md).
+The public enquiry endpoint now parses at most 64 KB before the general API parser, preventing unauthenticated oversized JSON from reaching the 12 MB parser first. The company enquiry integration test also confirms repeated conversion requests do not duplicate the CRM conversion audit event. CI now names the tracked `invoice-studio/Dockerfile` in its container build command, and the Docker-context check guards that path. The latest full Windows suite passed 46 of 49 tests; 3 environment-specific checks remain skipped. See [TEST_REPORT.md](TEST_REPORT.md). The Docker CLI is unavailable, so the image build itself remains unverified.
 
 ## Latest verification (2026-12-03)
 
