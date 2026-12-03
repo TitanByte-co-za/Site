@@ -3,6 +3,7 @@ const summary = document.querySelector('#admin-summary');
 const list = document.querySelector('#enquiry-list');
 let canManageQuoteDrafts = false;
 let quoteRenderSequence = 0;
+let customerRenderSequence = 0;
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -428,14 +429,27 @@ function drawOverview(data, stats) {
     });
 }
 
-async function drawCustomers(query = '') {
+async function drawCustomers(query = '', state = '') {
   const host = document.querySelector('#customer-list');
   if (!host) return;
-  const data = await request(
-    '/customers' + (query ? '?q=' + encodeURIComponent(query) : ''),
-  );
+  const sequence = ++customerRenderSequence,
+    params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (state) params.set('status', state);
+  const queryString = params.toString();
+  let data;
+  try {
+    data = await request('/customers' + (queryString ? '?' + queryString : ''));
+  } catch (error) {
+    if (sequence !== customerRenderSequence) return;
+    throw error;
+  }
+  if (sequence !== customerRenderSequence) return;
   if (!data.customers.length) {
-    host.innerHTML = `<p>${query ? 'No CRM records match this search.' : 'No CRM records yet. Convert an enquiry to create a prospect.'}</p>`;
+    host.innerHTML =
+      query || state
+        ? '<p>No CRM records match these filters.</p>'
+        : '<p>No CRM records yet. Convert an enquiry to create a prospect.</p>';
     return;
   }
   host.replaceChildren(
@@ -764,6 +778,7 @@ async function load() {
     }
     await drawCustomers(
       document.querySelector('#customer-search')?.value || '',
+      document.querySelector('#customer-status')?.value || '',
     );
     canManageQuoteDrafts = [
       'super_admin',
@@ -789,9 +804,18 @@ async function load() {
 document
   .querySelector('#customer-search')
   ?.addEventListener('input', (event) => {
-    void drawCustomers(event.currentTarget.value).catch((error) =>
-      showMessage(status, error.message),
-    );
+    void drawCustomers(
+      event.currentTarget.value,
+      document.querySelector('#customer-status')?.value || '',
+    ).catch((error) => showMessage(status, error.message));
+  });
+document
+  .querySelector('#customer-status')
+  ?.addEventListener('change', (event) => {
+    void drawCustomers(
+      document.querySelector('#customer-search')?.value || '',
+      event.currentTarget.value,
+    ).catch((error) => showMessage(status, error.message));
   });
 document
   .querySelector('#quote-search')

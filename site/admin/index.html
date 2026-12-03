@@ -57,6 +57,15 @@
         <label
           >Search CRM <input id="customer-search" type="search" maxlength="100"
         /></label>
+        <label
+          >Filter customer status
+          <select id="customer-status">
+            <option value="">All statuses</option>
+            <option value="prospect">Prospect</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select></label
+        >
         <div id="customer-list" aria-live="polite"></div>
       </section>
       <section class="section">

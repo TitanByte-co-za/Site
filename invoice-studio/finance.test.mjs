@@ -1840,6 +1840,38 @@ test('company enquiries require configured privacy acceptance and are visible on
     cookie: staff.cookie,
   });
   assert.equal(customers.data.customers.length, 1);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/customers?status=prospect', {
+        cookie: staff.cookie,
+      })
+    ).data.customers.length,
+    1,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/customers?status=active', {
+        cookie: staff.cookie,
+      })
+    ).data.customers.length,
+    0,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/customers?status=unknown', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/customers?q=%25', {
+        cookie: staff.cookie,
+      })
+    ).data.customers.length,
+    0,
+  );
   const profile = await ctx.call(
     '/api/company/admin/customers/' + converted.data.customerId,
     { cookie: staff.cookie },
@@ -2842,6 +2874,55 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .locator('#customer-list h3')
       .filter({ hasText: 'UI Prospect' })
       .waitFor();
+    const customerSearch = page.locator('#customer-search'),
+      customerStatus = page.locator('#customer-status');
+    await customerStatus.selectOption('active');
+    await page
+      .locator('#customer-list')
+      .getByText('No CRM records match these filters.')
+      .waitFor();
+    await customerStatus.selectOption('prospect');
+    await page
+      .locator('#customer-list h3')
+      .filter({ hasText: 'UI Prospect' })
+      .waitFor();
+    let releaseSlowCustomerSearch, startSlowCustomerSearch;
+    const slowCustomerSearchStarted = new Promise((resolve) => {
+      startSlowCustomerSearch = resolve;
+    });
+    await page.route(
+      /\/api\/company\/admin\/customers\?q=slow-customer&status=prospect$/,
+      async (route) => {
+        startSlowCustomerSearch();
+        await new Promise((resolve) => {
+          releaseSlowCustomerSearch = resolve;
+        });
+        await route.continue();
+      },
+    );
+    const slowCustomerResponse = page.waitForResponse((response) =>
+      response.url().endsWith('?q=slow-customer&status=prospect'),
+    );
+    await customerSearch.fill('slow-customer');
+    await slowCustomerSearchStarted;
+    await customerSearch.fill('UI Prospect');
+    await page
+      .locator('#customer-list h3')
+      .filter({ hasText: 'UI Prospect' })
+      .waitFor();
+    releaseSlowCustomerSearch();
+    await slowCustomerResponse;
+    await page.waitForTimeout(50);
+    assert.equal(
+      await page
+        .locator('#customer-list')
+        .getByText('No CRM records match these filters.')
+        .count(),
+      0,
+    );
+    await page.unroute(
+      /\/api\/company\/admin\/customers\?q=slow-customer&status=prospect$/,
+    );
     await page.getByLabel('Include archived enquiries').check();
     const archivedRow = page.locator('#enquiry-list article').first();
     await archivedRow.locator('[data-archive]').click();

@@ -16,6 +16,7 @@
 - Add privacy-minimised JSON request diagnostics and a server-generated correlation ID for API, health and Meet webhook responses.
 - Allow authorised staff to restore a saved quote snapshot into an unapproved draft while preserving prior versions and recording a new version and audit event.
 - Add quote search by reference, title or customer and server-side status filtering to the staff dashboard.
+- Add validated prospect/active/inactive filters to the searchable CRM list.
 - Verify Meet join and token denial after the host daily allowance is exhausted; document the active-room sweep interval and possible delay.
 - Add migration 017 with an expiry index for account sessions and purge expired sessions during scheduled maintenance.
 - Add a role-gated, cursor-paginated quote history endpoint and dashboard view for immutable draft snapshots; keep history read-only and bounded to 20 versions per page.

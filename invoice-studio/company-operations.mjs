@@ -483,20 +483,33 @@ export function installCompanyOperations(
     const role = roleOf(db, user.id);
     if (!role || !canReadCompanyRecords.has(role))
       return res.status(403).json({ error: 'Company staff access required.' });
-    const query = clean(req.query.q, 100);
-    const rows = query
-      ? db
-          .prepare(
-            `SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
-      FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id WHERE c.name LIKE ? OR c.email LIKE ? OR c.business LIKE ? ORDER BY c.created_at DESC LIMIT 100`,
-          )
-          .all('%' + query + '%', '%' + query + '%', '%' + query + '%')
-      : db
-          .prepare(
-            `SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
-      FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id ORDER BY c.created_at DESC LIMIT 100`,
-          )
-          .all();
+    const query = clean(req.query.q, 100),
+      status = req.query.status || '';
+    if (
+      (req.query.q !== undefined && typeof req.query.q !== 'string') ||
+      (status && !['prospect', 'active', 'inactive'].includes(status))
+    )
+      return res.status(400).json({ error: 'Invalid CRM search or status.' });
+    const where = [],
+      params = [];
+    if (status) {
+      where.push('c.status=?');
+      params.push(status);
+    }
+    if (query) {
+      where.push(
+        "(c.name LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR c.business LIKE ? ESCAPE '\\')",
+      );
+      const pattern =
+        '%' + query.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
+      params.push(pattern, pattern, pattern);
+    }
+    const rows = db
+      .prepare(
+        `SELECT c.id,c.name,c.email,c.phone,c.business,c.status,c.created_at createdAt,e.reference enquiryReference,e.service
+      FROM company_customers c JOIN company_enquiries e ON e.id=c.source_enquiry_id ${where.length ? 'WHERE ' + where.join(' AND ') + ' ' : ''}ORDER BY c.created_at DESC,c.id DESC LIMIT 100`,
+      )
+      .all(...params);
     res.json({ customers: rows });
   });
   app.get('/api/company/admin/customers/:id', (req, res) => {
