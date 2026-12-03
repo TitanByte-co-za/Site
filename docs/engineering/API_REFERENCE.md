@@ -10,7 +10,7 @@ The endpoints below use the same origin. Mutating JSON endpoints require same-or
 - `POST /api/auth/register` and `POST /api/auth/login` accept `username` and `password`. Usernames are normalized to lowercase; passwords must be 10–128 characters. Both modes share a limit of 15 requests per client IP per ten minutes. Registration can return 503 while disabled by the legal approval gate; successful authentication sets the `tb_session` cookie. There is no password recovery endpoint: profile email addresses are not verified.
 - `POST /api/logout` revokes the current session and clears the session cookie.
 - `GET /api/plans` returns public plan and add-on descriptions.
-- `GET /api/profile` and `PUT /api/profile` read and update the signed-in account's profile. `GET /api/character.svg` serves its account character image.
+- `GET /api/profile` and `PUT /api/profile` read and update the signed-in account's profile. `GET /api/character.svg` serves a generated character image from query parameters and does not require an account session.
 - `POST /api/pdf` generates a PDF for an authenticated account's permitted product document; product credit rules apply to the relevant operation. Company quote review PDFs use their separate route below and do not consume product credits.
 
 ## Invoice Studio APIs
@@ -32,12 +32,12 @@ These routes are mounted below `/api/studio` and require a signed-in account. Bu
 
 ## TitanByte Meet APIs
 
-Meet JSON routes are mounted below `/api/meet`. The API requires an account session except for health status; meeting membership/admission and per-action authorization are checked separately. Meet availability also depends on its configured media provider.
+Meet JSON routes are mounted below `/api/meet`. The health and account-status routes are public; meeting operations require an account session, with membership/admission and per-action authorization checked separately. Meet availability also depends on its configured media provider.
 
 - `GET /api/meet/health` reports service readiness; `GET /api/meet/account` returns the signed-in account's Meet allowance and related state.
 - `POST /api/meet/meetings` creates a meeting. `GET /api/meet/meetings` lists the caller's meetings and `GET /api/meet/meetings/:id` reads an admitted meeting.
 - Meeting actions are `POST /api/meet/meetings/:id/join`, `/token`, `/share`, `/leave`, `/chat`, and `/actions`; `GET /api/meet/meetings/:id/events` reads authorized event updates. Grants, current admission, membership, and action permissions are validated by the service.
-- Meet administration uses `GET /api/meet/admin` and `POST /api/meet/admin` and is restricted to authorized staff roles.
+- Meet administration uses `GET /api/meet/admin` and `POST /api/meet/admin` and is restricted to configured Meet administrator accounts.
 - `GET /meet/hooks/signal` is the LiveKit signaling ingress. It validates the forwarded `/rtc` request and signed token, then checks active meeting admission and publish permissions. It has no application-level request-rate limiter; safe exposure depends on trusted `forward_auth`, edge/provider abuse controls, and host/firewall restrictions. These deployed controls remain unverified. `POST /meet/hooks/livekit` accepts provider webhooks only when their signature is valid.
 ## Legal records and privacy requests
 
