@@ -26,7 +26,7 @@ Restricted suspension to actual staff accounts, tested that suspended staff cann
 
 ## Latest verification (2026-12-03)
 
-The latest local accessibility pass added axe-core/Pa11y zero-issue checks on contact and pricing and a Playwright mobile keyboard simulation for the skip link, navigation toggle and primary contact controls. The project-details disclosure subfields still need a complete manual keyboard check; no screen-reader certification was performed. Performance, viewport and Lighthouse results are recorded in [TEST_REPORT.md](TEST_REPORT.md). The local test servers used for this pass have been stopped.
+Pa11y 9.1.1 WCAG 2.1 AA checks now cover all 26 public static HTML routes: an account-page autocomplete type mismatch was fixed and the route re-check is clean. axe-core checks on the homepage, services, contact and pricing are clean. Playwright mobile keyboard simulation also covers the skip link, navigation toggle and primary contact controls. The optional project-details disclosure subfields still need a complete manual keyboard check; no screen-reader certification was performed. Performance, viewport and Lighthouse results are recorded in [TEST_REPORT.md](TEST_REPORT.md). The local test servers used for this pass have been stopped.
 
 ## In progress / blocked
 

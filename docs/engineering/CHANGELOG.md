@@ -4,6 +4,7 @@
 
 ### Added
 - Record automated mobile keyboard checks for the skip link, navigation toggle and primary contact controls; note the optional-details and screen-reader checks that remain unverified.
+- Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
 - Replace illustrative dashboard mockup headings with styled labels on five pages, keeping the document heading outline sequential.
 - Use sequential H2 semantics for the services overview cards while retaining their existing visual size.

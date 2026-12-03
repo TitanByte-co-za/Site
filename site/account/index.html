@@ -36,7 +36,7 @@
   <form id="site-auth" class="feature account-panel">
     <h2 id="signin-title">Log in to TitanByte</h2>
     <p id="signin-description">Use your username and password.</p>
-    <label>Username <input name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}" required></label>
+    <label>Username <input type="text" name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}" required></label>
     <label>Password <input type="password" name="password" minlength="10" maxlength="128" autocomplete="current-password" required></label>
     <fieldset id="registration-legal" disabled hidden>
       <legend>Before creating your account</legend>
@@ -66,7 +66,7 @@
   <form id="account-profile" class="feature account-panel profile-editor">
     <section aria-labelledby="personal-title">
       <h2 id="personal-title">Personal information</h2>
-      <label>Display name <input name="name" autocomplete="name" maxlength="100" required></label>
+      <label>Display name <input type="text" name="name" autocomplete="name" maxlength="100" required></label>
       <label>Email address <input name="email" type="email" autocomplete="email" maxlength="254"></label>
       <label>Phone number <input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+27 82 555 0123"></label>
     </section>
