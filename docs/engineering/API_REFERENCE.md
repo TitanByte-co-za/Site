@@ -1,8 +1,44 @@
-# Company Operations API
+# API Reference
 
 The endpoints below use the same origin. Mutating JSON endpoints require same-origin JSON requests under the server's existing origin guard. JSON API responses use `application/json`, and `/api` responses are `no-store`; endpoints that return documents use their documented content type instead.
 
 - `GET /healthz` performs a minimal SQLite readiness query and returns `{ status: "ok" }`; on database failure it returns 503 with `{ status: "unavailable" }`. It exposes no database path or operational secrets and uses `Cache-Control: no-store`.
+
+## Account and shared APIs
+
+- `GET /api/session` returns the signed-in username and account usage details, or `{ username: null, limit: 1 }` for an anonymous visitor.
+- `POST /api/auth/register` and `POST /api/auth/login` accept `username` and `password`. Usernames are normalized to lowercase; passwords must be 10–128 characters. Both modes share a limit of 15 requests per client IP per ten minutes. Registration can return 503 while disabled by the legal approval gate; successful authentication sets the `tb_session` cookie. There is no password recovery endpoint: profile email addresses are not verified.
+- `POST /api/logout` revokes the current session and clears the session cookie.
+- `GET /api/plans` returns public plan and add-on descriptions.
+- `GET /api/profile` and `PUT /api/profile` read and update the signed-in account's profile. `GET /api/character.svg` serves its account character image.
+- `POST /api/pdf` generates a PDF for an authenticated account's permitted product document; product credit rules apply to the relevant operation. Company quote review PDFs use their separate route below and do not consume product credits.
+
+## Invoice Studio APIs
+
+These routes are mounted below `/api/studio` and require a signed-in account. Business and record identifiers are checked against the account and its current plan limits. JSON errors use the common API error format.
+
+- `GET /api/studio/account`, `GET /api/studio/history/:kind`, and `POST /api/studio/privacy` return account/workspace information, paged owned-record history, and a privacy correction/deletion request respectively.
+- `POST /api/studio/businesses` creates a business. Under `/api/studio/businesses/:bid`, `GET` and `PUT` read and update the owned business.
+- Under `/api/studio/businesses/:bid`, `GET` lists and `POST` creates customers and catalogue entries; `PUT /customers/:id` and `PUT /catalogue/:id` update an owned entry. Business and customer details are validated and bounded by the selected plan.
+- `/api/studio/businesses/:bid/documents` supports `GET` list, `POST` create, `GET /:id` read, `PUT /:id` update, and `GET /:id/versions/:version` read a saved version. Document action, payment, payment reversal, credit note, and PDF operations are `POST /:id/action`, `POST /:id/payment`, `POST /:id/payment/:payment/reverse`, `POST /:id/credit`, and `POST /:id/pdf`. Ownership, state transitions, feature limits and applicable credits are enforced by the service.
+- Reports are available at `GET /api/studio/businesses/:bid/analytics`, `/payments`, `/vat`, and `/exports/:kind`. A customer statement is `GET /api/studio/businesses/:bid/customers/:id/statement`, with its PDF at `POST /api/studio/businesses/:bid/customers/:id/statement/pdf`; a credit-note PDF is `POST /api/studio/businesses/:bid/credit-notes/:id/pdf`. Export kinds and report access are validated by the service.
+- Recurring invoice rules use `GET` and `POST /api/studio/businesses/:bid/recurring`, `GET` and `PUT /:id`, and `POST /:id/status` under that path. Reminder settings and queued reminder jobs use `GET` and `PUT /api/studio/businesses/:bid/reminders`, plus `POST /:id/send` and `POST /:id/cancel` under that path. These operations queue or manage product email jobs; they do not imply that an external email provider is configured.
+- `GET /api/invoice-link/:token` serves the restricted public view for a valid, unexpired invoice link. The link is a bearer credential; keep it private. Invalid, expired, or unavailable documents are not exposed.
+
+## Email Signature Studio APIs
+
+- `GET /tools/email-signature-studio/api/account` returns feature availability and the caller's signature allowance; anonymous visitors receive the public free-tier balance without an account identity.
+- `POST /tools/email-signature-studio/api/official-html` requires a signed-in account and same-origin JSON request. It generates official signature HTML and is limited to 18 requests per account per minute. The generated export spends the applicable signature credit; repeated request IDs with identical content are handled idempotently.
+
+## TitanByte Meet APIs
+
+Meet JSON routes are mounted below `/api/meet`. The API requires an account session except for health status; meeting membership/admission and per-action authorization are checked separately. Meet availability also depends on its configured media provider.
+
+- `GET /api/meet/health` reports service readiness; `GET /api/meet/account` returns the signed-in account's Meet allowance and related state.
+- `POST /api/meet/meetings` creates a meeting. `GET /api/meet/meetings` lists the caller's meetings and `GET /api/meet/meetings/:id` reads an admitted meeting.
+- Meeting actions are `POST /api/meet/meetings/:id/join`, `/token`, `/share`, `/leave`, `/chat`, and `/actions`; `GET /api/meet/meetings/:id/events` reads authorized event updates. Grants, current admission, membership, and action permissions are validated by the service.
+- Meet administration uses `GET /api/meet/admin` and `POST /api/meet/admin` and is restricted to authorized staff roles.
+- `GET /meet/hooks/signal` is the LiveKit signaling ingress. It validates the forwarded `/rtc` request and signed token, then checks active meeting admission and publish permissions. It has no application-level request-rate limiter; safe exposure depends on trusted `forward_auth`, edge/provider abuse controls, and host/firewall restrictions. These deployed controls remain unverified. `POST /meet/hooks/livekit` accepts provider webhooks only when their signature is valid.
 ## Legal records and privacy requests
 
 - `GET /api/legal/registration` is public and returns the registration gate state, current Terms document ID/version/checksum, effective date when approved, and legal page paths. In production, account registration remains unavailable unless the configured legal approval matches the current Terms checksum and required verified particulars.
