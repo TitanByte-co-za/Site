@@ -3,13 +3,16 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Timer
+import json
 import sys
+from urllib.parse import urlsplit
 import webbrowser
 
 HOST = "127.0.0.1"
 PORT = 8080
 URL = f"http://{HOST}:{PORT}"
 SITE = Path(__file__).resolve().parent / "site"
+REDIRECTS = json.loads((SITE.parent / "invoice-studio/revenue/public-redirects.json").read_text(encoding="utf8"))
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -21,6 +24,15 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         if self.headers.get("Host", "").lower() in {"localhost", f"localhost:{PORT}"}:
             self.send_response(302)
             self.send_header("Location", URL + self.path)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+
+        request = urlsplit(self.path)
+        target = REDIRECTS.get(request.path.rstrip("/") + "/")
+        if target:
+            self.send_response(301)
+            self.send_header("Location", target + ("?" + request.query if request.query else ""))
             self.send_header("Content-Length", "0")
             self.end_headers()
             return None

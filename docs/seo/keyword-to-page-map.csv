@@ -1,0 +1,19 @@
+route,cluster,coverage,intent,decision
+/services/web-design/,Web design,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/custom-software-development/,Custom software development,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/application-development/,Application development,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/saas-development/,SaaS development,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/business-process-automation/,Business process automation,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/ai-integration/,AI integration,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/api-and-system-integration/,API and system integration,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/website-hosting-and-maintenance/,Website hosting and maintenance,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/services/technical-seo-and-analytics/,Technical SEO and analytics,Johannesburg; Gauteng; South Africa,Dedicated commercial service,Canonical retained or distinct technical intent
+/solutions/online-presence/,Online presence,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/solutions/business-automation/,Business automation,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/solutions/business-intelligence/,Business intelligence,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/solutions/software-product-launch/,Software product launch,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/solutions/customer-portals/,Customer portals,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/solutions/search-visibility/,Search visibility,Johannesburg; Gauteng; South Africa,Business problem,Distinct outcome rather than capability copy
+/locations/johannesburg/,Johannesburg technology services,Johannesburg,Local discovery,Verified service area from supplied GBP positioning
+/,TitanByte software development,Johannesburg; Gauteng; South Africa,Company and navigation,Homepage
+/products/,TitanByte software concepts,South Africa,Product roadmap context,No verified standalone commercial product outside Tools

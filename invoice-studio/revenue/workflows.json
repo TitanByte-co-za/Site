@@ -1,0 +1,413 @@
+[
+  {
+    "id": "01",
+    "name": "Instant lead reply",
+    "on": [
+      "lead.submitted"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "enquiry-ack",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "02",
+    "name": "Lead magnet delivery",
+    "on": [
+      "resource.requested"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "resource",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "03",
+    "name": "Lead enrichment",
+    "on": [
+      "lead.submitted"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "enrich",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "04",
+    "name": "Lead scoring",
+    "on": [
+      "lead.submitted",
+      "contact.replied",
+      "meeting.booked",
+      "opportunity.intent",
+      "lead.qualified"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "score",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "05",
+    "name": "CRM auto-entry",
+    "on": [
+      "lead.submitted"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "opportunity",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "06",
+    "name": "Welcome email",
+    "on": [
+      "account.welcome-requested"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "welcome",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "07",
+    "name": "Nurture sequence",
+    "on": [
+      "marketing.enrolled"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "nurture",
+    "minutes": [
+      1440,
+      4320,
+      10080
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "08",
+    "name": "Booking link follow-up",
+    "on": [
+      "booking.invited"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "booking",
+    "minutes": [
+      1440
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "09",
+    "name": "Meeting reminders",
+    "on": [
+      "meeting.booked"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "meeting",
+    "minutes": [
+      -1440,
+      -60
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "10",
+    "name": "No-show follow-up",
+    "on": [
+      "meeting.no-show"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "no-show",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "11",
+    "name": "Missed call text-back",
+    "on": [
+      "call.missed"
+    ],
+    "purpose": "service",
+    "channel": "sms",
+    "action": "missed-call",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "12",
+    "name": "Saved form follow-up",
+    "on": [
+      "enquiry.saved"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "continue-enquiry",
+    "minutes": [
+      1440
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "13",
+    "name": "Abandoned checkout",
+    "on": [
+      "checkout.abandoned"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "checkout",
+    "minutes": [
+      1440
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "14",
+    "name": "Proposal follow-up",
+    "on": [
+      "proposal.sent"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "proposal",
+    "minutes": [
+      2880,
+      10080
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "15",
+    "name": "Payment reminders",
+    "on": [
+      "invoice.issued"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "payment",
+    "minutes": [
+      -1440,
+      2880
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "16",
+    "name": "Onboarding sequence",
+    "on": [
+      "onboarding.approved"
+    ],
+    "purpose": "service",
+    "channel": "email",
+    "action": "onboarding",
+    "minutes": [
+      0,
+      2880
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "17",
+    "name": "Call summaries",
+    "on": [
+      "meeting.notes-approved"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "summary",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "18",
+    "name": "New deal alerts",
+    "on": [
+      "opportunity.created",
+      "opportunity.changed"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "deal-alert",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "19",
+    "name": "AI website chat",
+    "on": [
+      "chat.started"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "faq",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "20",
+    "name": "DM auto-reply",
+    "on": [
+      "message.received"
+    ],
+    "purpose": "service",
+    "channel": "dm",
+    "action": "dm-reply",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "21",
+    "name": "Review requests",
+    "on": [
+      "project.completed"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "review",
+    "minutes": [
+      2880
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "22",
+    "name": "Referral requests",
+    "on": [
+      "customer.milestone"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "referral",
+    "minutes": [
+      4320
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "23",
+    "name": "Win-back emails",
+    "on": [
+      "customer.inactive"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "win-back",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "24",
+    "name": "Upsell triggers",
+    "on": [
+      "customer.additional-need"
+    ],
+    "purpose": "promotion",
+    "channel": "email",
+    "action": "upsell",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  },
+  {
+    "id": "25",
+    "name": "Weekly pipeline report",
+    "on": [
+      "pipeline.weekly"
+    ],
+    "purpose": "internal",
+    "channel": "local",
+    "action": "report",
+    "minutes": [
+      0
+    ],
+    "success": "Job completed",
+    "failure": "Job dead-lettered",
+    "escalation": "Revenue operator"
+  }
+]

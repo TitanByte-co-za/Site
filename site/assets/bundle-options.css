@@ -10,5 +10,4 @@
 .bundle-enquiry{justify-self:start;font-weight:700;text-decoration:underline;text-underline-offset:.18em}
 .subscription-plan .subscription-inclusion{font-size:.87rem}
 .subscription-plan .subscription-action{margin-top:0}
-.studio-plan{align-content:stretch;grid-template-rows:auto auto auto auto 1fr auto auto auto}
 [data-theme="dark"] .bundle-options{background:rgba(118,154,245,.08)}

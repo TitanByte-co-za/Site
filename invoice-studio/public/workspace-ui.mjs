@@ -1,7 +1,11 @@
+import { bundleOffer, installBundleOptions } from '/assets/bundle-options.mjs?v=pricing-1';
 import { esc, renderDocument } from './document.mjs';
 import { get, send, request, download, bizPath, getActiveBusiness, setActiveBusiness, tierName, query, cash, dateLabel, localDay } from './workspace-client.mjs';
 
-try{document.documentElement.dataset.theme=localStorage.getItem('titanbyte-theme')||'light';}catch{}
+try{document.documentElement.dataset.theme=localStorage.getItem('titanbyte-theme')==='dark'?'dark':'light';}catch{}
+window.addEventListener('storage',event=>{
+  if(event.key==='titanbyte-theme') document.documentElement.dataset.theme=event.newValue==='dark'?'dark':'light';
+});
 const $=id=>document.getElementById(id);
 const main=$('finance-main');
 const dlg=$('finance-dialog');
@@ -366,8 +370,12 @@ function renderSubscription(){
       '<p>One daily export credit'+(tier.credits?' plus '+tier.credits+' per month.':'.')+'</p>'+
       '<p>'+esc(planHighlights[tier.key])+'</p><p class="subscription-inclusion">Invoice Studio + Email Signature Studio · '+(tier.features.includes('watermarkRemoval')?'watermark-free':'TitanByte watermark')+'</p><footer class="subscription-action">'+button+'</footer></article>';
   });
-  const tiers=account.plans.map(tier=>'<div><h3>'+esc(tierName(tier.key))+'</h3><ul>'+
-    planFeatures(tier).map(feature=>'<li>'+esc(feature)+'</li>').join('')+'</ul></div>');
+  const tiers=account.plans.map(tier=>'<article><h3>'+esc(tierName(tier.key))+'</h3><ul>'+
+    planFeatures(tier).map(feature=>'<li>'+esc(feature)+'</li>').join('')+'</ul>'+
+    '<h4>Included in '+esc(tierName(tier.key))+'</h4><p>'+tier.includedMeetMinutes+
+    ' minutes of Meet hosting per day and one shared daily export credit'+(tier.credits?' plus '+tier.credits+' shared monthly credits':'')+'.</p>'+
+    (tier.addons?'<h4>Optional add-ons</h4><ul>'+bundleOffer(tier).map(offer=>'<li>'+esc(offer)+'</li>').join('')+
+      '</ul><p class="subscription-selection" data-bundle-comparison="'+esc(tier.key)+'" aria-live="polite"></p>':'')+'</article>');
   body('Subscription','<p class="subscription-lead">Invoice Studio and Email Signature Studio share your plan credits. Every tier includes 30 minutes of Meet hosting per day. Expand a bundle to add more.</p>'+actions(href('/tools/email-signature-studio/','Open Email Signature Studio'))+
     '<div class="subscription-plans" aria-label="Invoice Studio plans">'+tiles.join('')+'</div>'+
     '<details class="subscription-details"><summary>Compare all plan features</summary><div>'+tiers.join('')+'</div></details>'+
@@ -380,9 +388,16 @@ function renderSubscription(){
       ['Meet hosting today',Math.ceil(account.meet.remainingMs/60000)+' / '+account.meet.minutes+' minutes','Resets at midnight SAST.']])+
     '<h2>Credit history</h2>'+table(['Date','Credit used','Purpose'],
       account.history.map(row=>plain(dateLabel(row.day),row.bucket,row.purpose)))+'</section>');
-  import('/assets/bundle-options.mjs').then(({installBundleOptions})=>installBundleOptions(main,account.plans,plan.key,account.addons)).catch(()=>{});
+  const comparisons=new Map([...main.querySelectorAll('[data-bundle-comparison]')].map(node=>[node.dataset.bundleComparison,node]));
+  installBundleOptions(main,account.plans,plan.key,account.addons,(key,summary)=>{
+    const comparison=comparisons.get(key);
+    if(!comparison) return;
+    comparison.textContent=summary.surcharge
+      ? 'Selected bundle: '+summary.benefits.join(' and ')+'. '+summary.price+'.'
+      : 'Base plan selected.';
+  });
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  import('/assets/atmosphere.js').then(({setupAtmosphere})=>setupAtmosphere(motion)).catch(()=>{});
+  import('/assets/atmosphere.js?v=footer-credits-1').then(({setupAtmosphere})=>setupAtmosphere(motion)).catch(()=>{});
   import('/assets/glass-optics.js').then(({setupGlass})=>setupGlass()).catch(()=>{});
 }
 const historyKinds=['businesses','customers','catalogue','documents','payments','reversals','credits','recurring','reminders','jobs','emails','versions'];

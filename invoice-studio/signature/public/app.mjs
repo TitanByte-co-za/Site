@@ -412,7 +412,12 @@ function accountUI(){
  const link=$('account');
  link.hidden=false;
  link.href=account.username?'/account/':'/account/?next=signature';
- link.textContent=account.username?account.username+' · '+account.remaining+' export credits':'Sign in to TitanByte';
+ if(account.username){
+  const name=document.createElement('span');
+  name.textContent=account.username;
+  name.classList.toggle('premium-name',['starter','pro','elite'].includes(account.tier));
+  link.replaceChildren(name,' · '+account.remaining+' export credits');
+ }else link.textContent='Sign in to TitanByte';
  link.title=account.username?account.daily+' daily, '+account.monthly+' shared monthly, '+account.extra+' signature pack credits':'';
 }
 async function syncAccount(){

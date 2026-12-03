@@ -6,6 +6,8 @@ RUN npm ci && npx playwright install --with-deps chromium && chmod -R a+rX /opt/
 COPY invoice-studio/*.mjs ./
 COPY invoice-studio/migrations ./migrations
 COPY invoice-studio/public ./public
+COPY invoice-studio/revenue ./revenue
+COPY docs/seo/faq-knowledge.json /app/docs/seo/faq-knowledge.json
 COPY invoice-studio/meet ./meet
 COPY invoice-studio/signature ./signature
 RUN npm run build:meet && npm prune --omit=dev

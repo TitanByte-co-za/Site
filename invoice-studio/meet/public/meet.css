@@ -144,3 +144,13 @@ textarea { resize: vertical; }
 @media(prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; } }
 
 .meet-connection { color: var(--link); font-size: .88rem; font-weight: 650; }
+
+.meet-avatar { position: relative; overflow: hidden; flex: none; }
+.meet-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #dce8ff; }
+.meet-avatar:has(img) > span { visibility: hidden; }
+.meet-avatar--compact { width: 2rem; height: 2rem; font-size: .73rem; color: #fff; }
+.meet-roster-person { display: flex; align-items: center; flex-wrap: wrap; gap: .38rem; }
+.meet-preview-identity { display: grid; justify-items: center; gap: .45rem; padding: .5rem; text-align: center; }
+.meet-preview-identity[hidden] { display: none; }
+.meet-preview-identity .meet-avatar { width: clamp(3.25rem, 12vw, 5.25rem); height: auto; aspect-ratio: 1; }
+.meet-preview-identity p { margin: 0; }

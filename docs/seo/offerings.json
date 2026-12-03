@@ -1,0 +1,528 @@
+{
+  "services": [
+    [
+      "web-design",
+      "Web design",
+      "Web design and development for Johannesburg businesses",
+      "A website should make it easy for people to understand what you offer and take the next step.",
+      "TitanByte provides web design and development for Johannesburg businesses that need customers to find reliable information and make enquiries without friction. We plan the page structure, build responsive layouts and connect the agreed enquiry flow so your team can maintain an effective business website. Site menus support mobile and desktop enquiries.",
+      "Brand assets, content ownership, migration redirects, forms, editing requirements and hosting.",
+      "/work/",
+      "Business website concept",
+      [
+        [
+          "What does a business website cost?",
+          "Scope determines the quote. Page templates, copy, integrations and migration add different kinds of work."
+        ],
+        [
+          "How long does a website build take?",
+          "The schedule follows content readiness, review cycles and the number of templates. Set milestones after discovery."
+        ],
+        [
+          "Can you upgrade a live site?",
+          "Yes, after reviewing where it is hosted and which URLs, forms and integrations must be preserved."
+        ],
+        [
+          "Can I edit my own content?",
+          "Yes, where editing is part of scope. Agree who can publish and which areas need a CMS."
+        ],
+        [
+          "Does the quote include hosting?",
+          "Hosting is a separate scope decision. Confirm ownership, renewal costs and support before launch."
+        ],
+        [
+          "Will the layout work on phones?",
+          "Responsive design is part of the build. Test real tasks such as navigation and enquiry submission on narrow screens."
+        ],
+        [
+          "Will I rank on Google after launch?",
+          "Rankings are uncertain. The build can support discovery with accessible HTML, descriptive titles and redirects."
+        ],
+        [
+          "Who owns the site and domain?",
+          "Ownership and licensing are set in the agreement. Register or retain the domain under the appropriate business account."
+        ],
+        [
+          "Can the site take payments?",
+          "A compatible provider can be scoped. Checkout, taxes and refunds need separate approval and testing."
+        ],
+        [
+          "Can I keep my existing links?",
+          "Where relevant, keep existing addresses or map them to equivalent destinations using permanent redirects."
+        ]
+      ]
+    ],
+    [
+      "custom-software-development",
+      "Custom software development",
+      "Custom software development for Johannesburg businesses",
+      "Replace workarounds with a system that reflects how your team operates.",
+      "TitanByte provides custom software development for Johannesburg businesses whose spreadsheets and disconnected tools make daily work difficult to track. We map roles, records and approval rules, then engineer an application around those requirements so teams can share reliable data and trace important decisions. Start with the most important job first.",
+      "Users, process rules, data migration, acceptance criteria and operational ownership.",
+      "/work/",
+      "Operational reporting concept",
+      [
+        [
+          "When does custom software make sense?",
+          "It makes sense when an off-the-shelf tool cannot meet essential process, data or permission requirements."
+        ],
+        [
+          "Can existing systems stay in use?",
+          "Yes, where their interfaces and terms allow it. We identify which system remains authoritative for each record."
+        ],
+        [
+          "How is a project estimated?",
+          "Estimate it from workflows, user roles, integrations, data migration and acceptance criteria."
+        ],
+        [
+          "How do you scope a first release?",
+          "Choose an end-to-end workflow that can prove value before adding further roles or features."
+        ],
+        [
+          "Can you modernise an existing application?",
+          "Yes, after reviewing the code, dependencies, data and deployment so the replacement can be phased."
+        ],
+        [
+          "How do you manage sensitive records?",
+          "Identify data classes and access roles early. Confirm retention and hosting requirements in the delivery scope."
+        ],
+        [
+          "Who owns the code?",
+          "The agreement assigns ownership and licences separately for customer deliverables and reusable components."
+        ],
+        [
+          "What goes into handover?",
+          "Agree on source access, environment documentation, operational ownership and training in the statement of work."
+        ],
+        [
+          "Can the system grow over time?",
+          "Yes, where growth assumptions are designed and tested. Scale depends on the actual workload and infrastructure."
+        ],
+        [
+          "What happens after release?",
+          "Agree on defect support, updates, maintenance ownership and later feature work before release."
+        ]
+      ]
+    ],
+    [
+      "application-development",
+      "Application development",
+      "Application development for Johannesburg teams",
+      "Give staff or customers a shorter path through tasks they repeat.",
+      "TitanByte provides application development for Johannesburg teams that need staff or customers to complete work reliably on everyday devices. We define user actions, permissions and data flows before choosing a browser or mobile delivery approach, so the application supports the task from start to finish. The first release is scoped around priority tasks.",
+      "User journeys, device coverage, accessibility, connectivity and release responsibilities.",
+      "/work/",
+      "Application interface demonstration",
+      [
+        [
+          "Should we build a web app or mobile app?",
+          "Choose based on browser reach, offline use, device functions and how users will install updates."
+        ],
+        [
+          "Can the app work offline?",
+          "Some tasks can. Local storage, conflicts and syncing rules must be scoped for the specific workflow."
+        ],
+        [
+          "Can you integrate our login?",
+          "Possibly. Check account roles, identity provider support and how permissions will be enforced on the server."
+        ],
+        [
+          "Can staff and customers use the same app?",
+          "Yes, if the workflows fit. Model separate roles and prohibit access to other users’ records."
+        ],
+        [
+          "Do you handle app-store release?",
+          "Make distribution responsibilities part of scope. Store accounts, reviews and required policies can affect timing."
+        ],
+        [
+          "How is an application tested?",
+          "Test the main tasks on supported devices, plus back navigation, failed requests and permission boundaries."
+        ],
+        [
+          "How early can users try it?",
+          "A prototype can be tested early, with real data kept separate until the required controls are ready."
+        ],
+        [
+          "How does app development affect price?",
+          "Supported devices, data flows, integrations, release channels and maintenance all affect the quote."
+        ],
+        [
+          "Can an app copy an existing website?",
+          "It can reuse the underlying service where appropriate. Design the interface around the tasks users need to finish."
+        ],
+        [
+          "How are updates handed over?",
+          "Confirm the owner of deployment access, signing credentials, release notes and support after launch."
+        ]
+      ]
+    ],
+    [
+      "saas-development",
+      "SaaS development",
+      "SaaS development for Johannesburg businesses",
+      "Validate the product with a focused release and an operating model your team can support.",
+      "TitanByte provides SaaS development for Johannesburg businesses launching software that multiple customers will use. We design account and data boundaries, agree how entitlements work and plan how the product is operated, giving founders a basis for rollout and later product decisions. Start with one paid workflow and plan for ongoing support from day one.",
+      "Tenant isolation, access levels, usage rules, payment-provider scope and operational costs.",
+      "/tools/",
+      "TitanByte browser tools",
+      [
+        [
+          "What should a SaaS MVP include?",
+          "Start with one valuable customer workflow, measurable adoption criteria and the minimum required operational controls."
+        ],
+        [
+          "Do customers share a database?",
+          "They can, if isolation is enforced and tested. Dedicated storage depends on risk, contract and commercial scope."
+        ],
+        [
+          "Can you implement subscription billing?",
+          "It can be scoped around an approved provider and explicit decisions on taxes, renewals and cancellations."
+        ],
+        [
+          "How are limits and credits implemented?",
+          "Define which operation uses an entitlement, when it resets and what happens on a concurrent or failed action."
+        ],
+        [
+          "What determines initial cost?",
+          "User journeys, tenancy, billing, integrations, migrations and the reliability target influence effort and hosting."
+        ],
+        [
+          "Can we add plans after launch?",
+          "Yes, if entitlement changes and existing subscriber rules are modelled before the update."
+        ],
+        [
+          "How is onboarding designed?",
+          "Plan the first valuable user action, account permissions and recovery contact before adding optional steps."
+        ],
+        [
+          "Can data be exported?",
+          "Export formats and portability should be scoped before launch, including access control and retention."
+        ],
+        [
+          "Is a prototype production-ready?",
+          "Production readiness also requires security review, backup and recovery, monitoring, and support arrangements."
+        ],
+        [
+          "Who operates the service?",
+          "Agree who owns infrastructure, incident response, billing operations and future changes in the contract."
+        ]
+      ]
+    ],
+    [
+      "business-process-automation",
+      "Business process automation",
+      "Business process automation for Johannesburg teams",
+      "Cut repeated hand-offs while keeping approvals and exceptions visible.",
+      "TitanByte provides business process automation for Johannesburg teams that rely on manual hand-offs between email, forms and spreadsheets. We identify the trigger, decisions and exceptions in a process and connect the approved steps so routine work moves forward while staff retain control of important outcomes. Teams can see and resolve exceptions faster.",
+      "Process owners, exceptions, safe retries, audit trails and monitored handover.",
+      "/work/",
+      "Connected automation demonstration",
+      [
+        [
+          "What should we automate first?",
+          "Start with a repeated, stable workflow with clear ownership, measurable delays and manageable exceptions."
+        ],
+        [
+          "Can automation handle approvals?",
+          "Yes. Define who can approve, deadlines and what happens if a request is rejected or ignored."
+        ],
+        [
+          "Does it replace current tools?",
+          "Only if needed. Often the most effective change connects systems that already work."
+        ],
+        [
+          "How are duplicate actions prevented?",
+          "Record a unique event reference and make retries recognise actions that already succeeded."
+        ],
+        [
+          "Can we undo a failed step?",
+          "Some actions can be reversed. For irreversible actions, define an approval gate and a recovery procedure."
+        ],
+        [
+          "How do we know it is helping?",
+          "Measure manual effort, delays, error rates and throughput before and after the pilot."
+        ],
+        [
+          "Does automation require AI?",
+          "Usually it does not. Use predictable rules where inputs and decisions are well understood."
+        ],
+        [
+          "Can staff deal with exceptions?",
+          "Yes. Give people a clear queue, enough context and permission to resolve or escalate safely."
+        ],
+        [
+          "What influences the quote?",
+          "Process variants, integrations, authorisations, data sensitivity and support expectations affect the scope."
+        ],
+        [
+          "What happens when an API changes?",
+          "Tests and monitoring can detect failures. Confirm who owns updates and which changes fall under support."
+        ]
+      ]
+    ],
+    [
+      "ai-integration",
+      "AI integration",
+      "AI integration for Johannesburg businesses",
+      "Use AI on work where uncertainty can be measured and people can intervene.",
+      "TitanByte provides AI integration for Johannesburg businesses that want assistance with repeatable text and information tasks without giving up oversight. We select practical use cases, define what data is permitted and test output quality so staff can review uncertain results before relying on them. Evaluate errors and operating costs during the pilot.",
+      "Provider review, evaluation cases, information handling, human approval and cost limits.",
+      "/services/business-process-automation/",
+      "Rule-based automation context",
+      [
+        [
+          "Which tasks are suitable for AI?",
+          "Start with bounded classification, extraction or drafts where staff can judge the output."
+        ],
+        [
+          "How do you check accuracy?",
+          "Test against approved examples and measure wrong answers, omissions and appropriate escalation."
+        ],
+        [
+          "Can AI handle customer records?",
+          "Only after reviewing data purpose, provider terms, retention, access and transfer requirements."
+        ],
+        [
+          "What are the ongoing costs?",
+          "Model usage, storage and review effort affect cost. Estimate with the expected workload before scaling."
+        ],
+        [
+          "Can existing software use an AI service?",
+          "Often yes, if its APIs support a controlled data flow and identity boundaries."
+        ],
+        [
+          "Can AI send an answer directly to a customer?",
+          "Only where the scope allows it. Sensitive or commercially binding answers need an approved human process."
+        ],
+        [
+          "How do you guard confidential information?",
+          "Minimise inputs, keep credentials server-side, and restrict the sources the model can access."
+        ],
+        [
+          "What happens when a model is unavailable?",
+          "Design timeouts, safe fallback and human escalation for tasks that cannot wait."
+        ],
+        [
+          "Can we move to another provider?",
+          "A provider interface helps. Re-test prompts, output quality and processing terms before switching."
+        ],
+        [
+          "How can we avoid unpredictable commitments?",
+          "Limit actions, ground answers in approved material and require approval where consequences are material."
+        ]
+      ]
+    ],
+    [
+      "api-and-system-integration",
+      "API and system integration",
+      "API and system integration for Johannesburg businesses",
+      "Keep business records consistent between systems without copying them by hand.",
+      "TitanByte provides API and system integration for Johannesburg businesses losing time moving the same information between tools. We check interface access, map fields and define which system owns each record so information can flow predictably and failed transfers can be investigated. Your team gets a traceable path from source entry to receiving system.",
+      "API access, sandbox credentials, field mapping, sync policy, error recovery and versioning.",
+      "/work/",
+      "Connected workflow demonstration",
+      [
+        [
+          "Can you connect a system with no API?",
+          "Sometimes the vendor supports exports or another approved interface. Confirm what is allowed before committing."
+        ],
+        [
+          "How are credentials secured?",
+          "Keep credentials server-side, scope them to required actions and agree who rotates them."
+        ],
+        [
+          "Should we use webhooks or polling?",
+          "Use webhooks for verified event delivery where available, and polling where the provider requires it."
+        ],
+        [
+          "How do you prevent duplicate records?",
+          "Agree on stable identifiers and use idempotent writes and reconciliation."
+        ],
+        [
+          "How frequently will data update?",
+          "Frequency depends on business requirements, provider limits and how late or repeated events are handled."
+        ],
+        [
+          "Which system owns shared fields?",
+          "Explicitly agree on an authoritative source for each field and rules for conflicting updates."
+        ],
+        [
+          "How do failures get reported?",
+          "Monitor failures and retain enough non-sensitive context to retry or handle an exception manually."
+        ],
+        [
+          "What happens when an API version changes?",
+          "Track provider versions and test replacement endpoints before retiring the existing interface."
+        ],
+        [
+          "Can records be synchronised both ways?",
+          "Yes where supported, but bidirectional sync requires clear conflict and deletion rules."
+        ],
+        [
+          "What will integration cost?",
+          "Cost depends on interface access, mapping, event volumes, reconciliation and ongoing maintenance."
+        ]
+      ]
+    ],
+    [
+      "website-hosting-and-maintenance",
+      "Website hosting and maintenance",
+      "Website hosting and maintenance for Johannesburg businesses",
+      "Keep your website operational and make recovery responsibilities clear.",
+      "TitanByte provides website hosting and maintenance for Johannesburg businesses that need an owner for updates, backups and common operational issues. We review the website and hosting setup, then agree what is monitored, maintained and restored so recovery responsibilities are clear when problems occur. Set support and restore priorities before rollout.",
+      "Hosting account ownership, backup coverage, restoration objectives and support boundaries.",
+      "/services/web-design/",
+      "Website delivery context",
+      [
+        [
+          "Do you have to move our domain?",
+          "No. Hosting, domain registration and DNS ownership can remain separate."
+        ],
+        [
+          "Can you maintain a site you did not build?",
+          "Possibly. Review its software, provider access and existing maintenance obligations first."
+        ],
+        [
+          "What does a backup cover?",
+          "Agree separately on site files, data, configuration, backup frequency and retention."
+        ],
+        [
+          "How do you check whether backups work?",
+          "Restore a copy to a suitable test environment and verify representative pages and data."
+        ],
+        [
+          "What counts as routine maintenance?",
+          "The scope specifies software updates, monitoring, checks and which support requests are included."
+        ],
+        [
+          "Will updates break the site?",
+          "They can. Test important updates in staging and maintain an agreed recovery path."
+        ],
+        [
+          "Who handles an outage?",
+          "Name the responsible host and support owner, and agree how incidents are raised."
+        ],
+        [
+          "Can you maintain email too?",
+          "Email is a separate service decision. Website hosting does not require changing mail configuration."
+        ],
+        [
+          "What influences monthly cost?",
+          "Traffic, resource needs, monitoring, backup retention and support coverage affect the estimate."
+        ],
+        [
+          "Can we move hosts later?",
+          "Confirm domain, data exports, licence portability and migration assistance before agreeing terms."
+        ]
+      ]
+    ],
+    [
+      "technical-seo-and-analytics",
+      "Technical SEO and analytics",
+      "Technical SEO and analytics for Johannesburg businesses",
+      "Make it easier for search engines to crawl your pages and for you to see what visitors do next.",
+      "TitanByte provides technical SEO and analytics for Johannesburg businesses that need to understand why useful pages are hard to find or where potential enquiries stop. We review crawlability, page structure and permitted measurement so your team can prioritise fixes and track changes against a baseline. Use the findings to plan the coming cycle of updates.",
+      "Canonical pages, sitemaps, redirects, crawl checks, analytics permissions and measurement goals.",
+      "/resources/",
+      "Technical SEO resources",
+      [
+        [
+          "What does a technical SEO audit cover?",
+          "It checks crawlability, canonical URLs, index controls, metadata, internal links and technical performance."
+        ],
+        [
+          "Can technical SEO guarantee first place?",
+          "No. It addresses discoverability and site quality, while ranking depends on many factors."
+        ],
+        [
+          "How do we know a page is indexed?",
+          "Use verified Search Console data. A sitemap entry alone does not prove indexing."
+        ],
+        [
+          "Can you improve local visibility?",
+          "Accurate service coverage and consistent entity information help users and search engines understand relevance."
+        ],
+        [
+          "Do we need a different page for every suburb?",
+          "No. Create local pages only when they offer distinct, useful information for that service area."
+        ],
+        [
+          "What should we measure?",
+          "Start with impressions, clicks, qualified enquiries and clearly defined funnel stages."
+        ],
+        [
+          "Should we install analytics immediately?",
+          "Confirm the purpose, event data and required permissions first. Keep personal information out of analytics."
+        ],
+        [
+          "Can changing URL structure lose traffic?",
+          "It can. Keep valid routes or use crawlable redirects and update internal links and sitemaps."
+        ],
+        [
+          "How soon will changes show in search?",
+          "There is no guaranteed time. Measure when pages are crawled and compare performance across appropriate periods."
+        ],
+        [
+          "What determines the scope and fee?",
+          "Site size, templates, access, migration risk and the reporting design determine the work."
+        ]
+      ]
+    ]
+  ],
+  "solutions": [
+    [
+      "online-presence",
+      "Online presence",
+      "Online presence for Johannesburg businesses",
+      "When the site is out of date, customers cannot tell what you offer or where to start.",
+      "TitanByte helps Johannesburg businesses improve their online presence when customers struggle to find clear service information, proof or contact options. We bring the website, navigation and enquiry path together so a visitor can understand the business and take an informed next step. Review mobile navigation and provide a distinct way to request a quote.",
+      "/services/web-design/",
+      "/services/technical-seo-and-analytics/"
+    ],
+    [
+      "business-automation",
+      "Business automation",
+      "Business automation for Johannesburg teams",
+      "When enquiries and approvals live in inboxes, staff spend time chasing progress.",
+      "TitanByte helps Johannesburg teams use business automation to replace repeated hand-offs that hide progress and leave staff copying records. We identify the decisions that need people and the steps systems can handle so work can move through a visible process with clear ownership. Use a clear exception queue so failed steps can be corrected before retrying.",
+      "/services/business-process-automation/",
+      "/services/api-and-system-integration/"
+    ],
+    [
+      "business-intelligence",
+      "Business intelligence",
+      "Business intelligence for Johannesburg businesses",
+      "Teams lose trust in reporting when each department measures the same work differently.",
+      "TitanByte helps Johannesburg businesses build business intelligence around records they can trace when spreadsheets and reports give different answers. We agree on definitions and data sources, then design a workspace that gives decision makers a consistent view of agreed measures. Record how fresh the data is and who owns each named measure in the report.",
+      "/services/custom-software-development/",
+      "/services/api-and-system-integration/"
+    ],
+    [
+      "software-product-launch",
+      "Software product launch",
+      "Software product launch for Johannesburg founders",
+      "A broad feature list can delay learning what customers would pay to use.",
+      "TitanByte helps Johannesburg founders plan a software product launch when a promising idea is too broad to build and test at once. We define the customer workflow, first release and feedback measures so the team can evaluate adoption and refine the product using evidence from real use. Agree how support, billing and customer feedback will work from launch week.",
+      "/services/saas-development/",
+      "/services/application-development/"
+    ],
+    [
+      "customer-portals",
+      "Customer portals",
+      "Customer portals for Johannesburg businesses",
+      "Customers should be able to complete routine tasks without waiting for a reply.",
+      "TitanByte designs customer portals for Johannesburg businesses fielding repeated requests for updates, documents or service information. We define the actions customers need and the records they may access so they can handle routine tasks securely while staff retain responsibility for exceptions. Agree who can access and edit each record before launch.",
+      "/services/application-development/",
+      "/services/custom-software-development/"
+    ],
+    [
+      "search-visibility",
+      "Search visibility",
+      "Search visibility for Johannesburg businesses",
+      "Search visibility is harder to diagnose when pages compete or enquiries are unmeasured.",
+      "TitanByte helps Johannesburg businesses improve search visibility when useful service pages are hard to discover or their results are unclear. We audit which pages represent each customer need and how search visitors reach the enquiry path so your team can improve pages using reliable evidence. Identify weak local pages before spending more on promotion.",
+      "/services/technical-seo-and-analytics/",
+      "/services/web-design/"
+    ]
+  ]
+}

@@ -1,6 +1,10 @@
-# TitanByte · version 2
+# TitanByte · version 3
 
 The complete source includes the TitanByte marketing website, account portal, Invoice Studio, Email Signature Studio and TitanByte Meet. A shared Node gateway serves the website and tools on one origin.
+
+## Version 3
+
+This release adds keyword-aligned service and solution pages, permanent redirects and a generated sitemap. The homepage includes live partner links and three short TitanByte films. Account characters appear in Meet, with additional styles and a prismatic display name for paid tiers. Revenue intake and the 25 automated workflows run in a synthetic-data sandbox. See the [prelaunch implementation report](docs/PRELAUNCH-IMPLEMENTATION.md) and the [showcase asset record](docs/SHOWCASE-ASSETS.md).
 
 ## Run locally
 
@@ -34,4 +38,4 @@ Run `npm test --prefix invoice-studio`. Set `MEET_TEST_LIVEKIT_URL` to an isolat
 
 Use the [gateway Dockerfile](invoice-studio/Dockerfile) with HTTPS and persistent SQLite storage. The [Meet deployment guide](invoice-studio/meet/DEPLOYMENT.md) covers signaling, certificates and firewall rules. Use the [Invoice Studio operations guide](invoice-studio/OPERATIONS.md) for backups, recovery, subscription activation and email delivery.
 
-The historical version 1 ZIP is retained for reference. The committed site and application directories are the version 2 source of truth.
+The historical version 1 ZIP is retained for reference. The committed site and application directories are the version 3 source of truth.

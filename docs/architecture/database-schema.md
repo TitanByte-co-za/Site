@@ -1,0 +1,5 @@
+# Revenue database schema
+
+Migration 008 adds revenue_contacts → revenue_leads → revenue_opportunities and revenue_contacts → revenue_preferences, revenue_scores and revenue_events. Each event has a unique external key and a contact-scoped subject. Events may reference an owned opportunity so separately identified bookings, proposals and invoices can be attributed. Jobs reference their originating event and are unique by event, workflow and step. Each sandbox outbound effect is uniquely linked to its job. Settings control the emergency stop, individual workflows and scoring weights. Audit entries hold actor and reference. The reporting table stores funnel counts by day, service and event.
+
+The prototype records external resource lifecycle via events. It does not create a second payment ledger, issue invoices, own calendar data or persist call recordings. Existing studio billing, credit and appointment functionality is independent. Production retention periods, encryption at rest, regular restore verification, per-role separation and private case evidence require operational approval.

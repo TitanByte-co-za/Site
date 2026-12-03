@@ -1,19 +1,37 @@
 const title=key=>key[0].toUpperCase()+key.slice(1);
 const duration=minutes=>minutes%60?minutes+' minutes':minutes/60+' '+(minutes===60?'hour':'hours');
 const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
-export function installBundleOptions(container,plans,activeTier,active={}){
+export function bundleOffer(plan){
+  const {meet,signature}=plan.addons;
+  return [
+    'TitanByte Meet · R'+meet.monthly+'/month for '+duration(meet.minutes)+' of hosting per day',
+    'Email Signature Studio · R'+signature.monthly+'/month for '+signature.credits+' extra official exports per month'
+  ];
+}
+function bundleSummary(plan,selection){
+  const {meet,signature}=plan.addons;
+  const picksMeet=selection==='meet'||selection==='both';
+  const picksSignature=selection==='signature'||selection==='both';
+  const surcharge=(picksMeet?meet.monthly:0)+(picksSignature?signature.monthly:0);
+  const benefits=[
+    duration(picksMeet?meet.minutes:plan.includedMeetMinutes)+' of Meet hosting per day',
+    ...(picksSignature?[signature.credits+' extra official signature exports per month']:[])
+  ];
+  const monthly='R'+(plan.monthly+surcharge)+'/month with monthly billing';
+  const annual=plan.yearly&&surcharge?' · annual base R'+plan.yearly+'/year + R'+surcharge+'/month for add-ons':'';
+  return {surcharge,benefits,price:monthly+annual};
+}
+export function installBundleOptions(container,plans,activeTier,active={},onSelection=()=>{}){
   for(const card of container.querySelectorAll('[data-bundle-tier]')){
     const plan=plans.find(tier=>tier.key===card.dataset.bundleTier);
     if(!plan?.addons) continue;
-    const {meet,signature}=plan.addons;
     const flags=plan.key===activeTier?active:{};
     const details=element('details','');
     details.className='bundle-options';
     details.append(element('summary','Customize bundle'));
     const content=element('div','');
     const list=element('ul','');
-    list.append(element('li','TitanByte Meet · R'+meet.monthly+'/month for '+duration(meet.minutes)+' of hosting per day.'),
-      element('li','Email Signature Studio · R'+signature.monthly+'/month for '+signature.credits+' extra official exports per month.'));
+    list.append(...bundleOffer(plan).map(offer=>element('li',offer)));
     const label=element('label','Optional add-ons');
     const picker=element('select','');
     for(const [value,text] of [['none','No add-ons'],['meet','TitanByte Meet'],['signature','Signature export pack'],['both','Meet + Signature']]){
@@ -30,12 +48,11 @@ export function installBundleOptions(container,plans,activeTier,active={}){
     enquiry.className='bundle-enquiry';
     function update(){
       const selection=picker.value;
-      const picksMeet=selection==='meet'||selection==='both';
-      const picksSignature=selection==='signature'||selection==='both';
-      const addOnPrice=(picksMeet?meet.monthly:0)+(picksSignature?signature.monthly:0);
-      total.textContent='R'+(plan.monthly+addOnPrice)+'/month with monthly billing'+(plan.yearly&&addOnPrice?' · annual base option R'+plan.yearly+'/year + R'+addOnPrice+'/month':'')+'.';
+      const summary=bundleSummary(plan,selection);
+      total.textContent=summary.price+'.';
+      onSelection(plan.key,summary);
       enquiry.href='/contact/?'+new URLSearchParams({product:'studio-bundle',tier:plan.key,addons:selection})+'#quotation';
-      enquiry.textContent='Enquire about '+title(plan.key)+(addOnPrice?' bundle':' plan');
+      enquiry.textContent='Enquire about '+title(plan.key)+(summary.surcharge?' bundle':' plan');
     }
     picker.addEventListener('change',update);
     update();

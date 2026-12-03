@@ -219,3 +219,31 @@
 @media (max-width: 560px) {
   .subscription-plans { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.identity img.brand-mark--dark,
+[data-theme="dark"] .identity img.brand-mark--light { display: none; }
+[data-theme="dark"] .identity img.brand-mark--dark { display: block; }
+
+.subscription-details > summary {
+  min-height: 44px;
+  align-content: center;
+  padding: .4rem .65rem;
+  border-radius: .65rem;
+}
+.subscription-details[open] > summary { margin-bottom: 1rem; }
+.subscription-details > summary:focus-visible { outline: 2px solid var(--plan-action); outline-offset: 2px; }
+.subscription-details article {
+  min-width: 0;
+  padding: .9rem;
+  border: 1px solid var(--plan-edge);
+  border-radius: .8rem;
+}
+.subscription-details article h4 { margin: .85rem 0 .35rem; }
+.subscription-details article ul { padding-inline-start: 1.1rem; }
+.subscription-selection {
+  margin-top: .75rem;
+  padding-inline-start: .6rem;
+  border-inline-start: 2px solid var(--plan-action);
+  font-weight: 650;
+}

@@ -55,6 +55,7 @@ export function mediaService(config){
   return {
     name,
     health:()=>client.listRooms(),
+    exists:async id=>(await client.listRooms([name(id)])).length>0,
     grants:token=>verifier.verify(token),
     verify:(body,auth)=>receiver.receive(body,auth),
     list:id=>client.listParticipants(name(id)),

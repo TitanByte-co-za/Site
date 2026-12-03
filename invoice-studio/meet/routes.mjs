@@ -1,4 +1,5 @@
 import { meetAllowance } from '../bundles.mjs';
+import { characterIdentity } from '../profile.mjs';
 import express from 'express';
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -74,19 +75,37 @@ export function installMeet(app,db,account,env=process.env){
     if(JSON.parse(r.config).retainChat) return all('SELECT * FROM (SELECT id,author,name,body,created FROM meet_chat WHERE room=? ORDER BY created DESC,id DESC LIMIT 80) ORDER BY created,id',r.id);
     return chat.get(r.id)||[];
   }
-  function state(r,p){
+  function appearance(uid, identities){
+    if(!uid) return {avatar:null,premium:false};
+    if(!identities.has(uid)) {
+      const {avatar,premium}=characterIdentity(db,uid);
+      identities.set(uid,{avatar,premium});
+    }
+    return identities.get(uid);
+  }
+  function state(r,p,identities=new Map()){
     const meeting=safeRoom(r), admitted=p.status==='admitted'&&active(r), roster=admitted?people(r.id):[];
     if(!admitted&&meeting.config.private){meeting.title='Private meeting';meeting.description='';}
-    return {meeting,ready:!!media,member:{id:p.id,name:p.name,status:p.status,role:p.role,share:admitted&&allowedToShare(r,p),mic:!!p.mic},
-      participants:roster.filter(online).map(p=>({id:p.id,name:p.name,role:p.role,raised:!!p.raised})),
-      waiting:managers.includes(p.role)?roster.filter(p=>p.status==='waiting').map(p=>({id:p.id,name:p.name})):[],
-      messages:admitted&&meeting.config.chat?messages(r):[],presenter:admitted?r.presenter:null};
+    const activeMembers=new Map(roster.map(item=>[item.id,item]));
+    const authors=new Map();
+    const history=admitted&&meeting.config.chat?messages(r).map(message=>{
+      if(!authors.has(message.author)){
+        const author=activeMembers.get(message.author)||person(r.id,message.author);
+        authors.set(message.author,appearance(author?.uid,identities).premium);
+      }
+      return {...message,premium:authors.get(message.author)};
+    }):[];
+    return {meeting,ready:!!media,member:{id:p.id,name:p.name,status:p.status,role:p.role,
+        share:admitted&&allowedToShare(r,p),mic:!!p.mic,...appearance(p.uid,identities)},
+      participants:roster.filter(online).map(p=>({id:p.id,name:p.name,role:p.role,raised:!!p.raised,...appearance(p.uid,identities)})),
+      waiting:managers.includes(p.role)?roster.filter(p=>p.status==='waiting').map(p=>({id:p.id,name:p.name,...appearance(p.uid,identities)})):[],
+      messages:history,presenter:admitted?r.presenter:null};
   }
   function broadcast(id){
-    const r=room(id);
+    const r=room(id), identities=new Map();
     for(const client of streams.get(id)||[]){
       const p=person(id,client.id);
-      if(!r||!p||blocked(p.uid)||p.uid&&account(client.req)?.id!==p.uid||!client.res.write('data: '+JSON.stringify(state(r,p))+'\n\n')) client.res.end();
+      if(!r||!p||blocked(p.uid)||p.uid&&account(client.req)?.id!==p.uid||!client.res.write('data: '+JSON.stringify(state(r,p,identities))+'\n\n')) client.res.end();
     }
   }
   function options(input){
@@ -155,7 +174,7 @@ export function installMeet(app,db,account,env=process.env){
   });
   api.use(express.json({limit:'8kb'}));
   api.get('/health',(_req,res)=>res.json({app:true,configured:!!media,media:healthy}));
-  api.get('/account',(req,res)=>res.json({username:req.user?.username||null,admin:cfg.admins.has(req.user?.id),ready:!!media,maxParticipants:cfg.maxPeople}));
+  api.get('/account',(req,res)=>res.json({username:req.user?.username||null,admin:cfg.admins.has(req.user?.id),ready:!!media,maxParticipants:cfg.maxPeople,...characterIdentity(db,req.user)}));
   api.post('/meetings',async(req,res)=>{
     if(!req.user) fail(401,'login','Sign in with TitanByte to host a meeting.');
     const host=req.user.id, input=req.body||{}, title=clean(input.title,100);
@@ -209,7 +228,7 @@ export function installMeet(app,db,account,env=process.env){
         if(!old&&!(await passwordMatches(input.password,r.password))) fail(403,'password','The meeting password is incorrect.');
         live(r);
       }
-      const name=clean(input.name,60)||user?.username, roster=people(id);
+      const name=clean(input.name,60)||clean(characterIdentity(db,user).name,60), roster=people(id);
       if(!name) fail(400,'name','Enter your display name.');
       if(!host&&roster.filter(item=>item.role!=='host'&&online(item)).length>=policy.maxParticipants-1)
         fail(409,'full','This meeting is full.');
@@ -545,5 +564,13 @@ export function installMeet(app,db,account,env=process.env){
   const timer=setInterval(sweep,media?5000:60000);
   timer.unref();
   void sweep();
-  return {close:()=>clearInterval(timer)};
+  return {
+    close:()=>clearInterval(timer),
+    refreshCharacter(uid){
+      for(const id of streams.keys()){
+        const participant=get("SELECT 1 FROM meet_members WHERE room=? AND uid=? AND status IN ('admitted','waiting')",id,uid);
+        if(participant) broadcast(id);
+      }
+    }
+  };
 }

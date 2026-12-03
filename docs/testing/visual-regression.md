@@ -1,0 +1,5 @@
+# Visual regression
+
+Baseline screenshots captured before edits at 1440, 768 and 390 pixels for the homepage, Services, Web Development, Tools and Contact. The search update preserved the homepage composition, typography, existing demo modules, navigation and legal links. Layout changes are confined to revised text, link targets and added commercial sections. The Tools viewport captures matched pixel-for-pixel at three widths. No viewport overflow was observed across the comparison routes.
+
+Browser checks verified desktop, tablet and mobile canonical pages, visible server-rendered primary content with JavaScript disabled, keyboard-operable FAQ details and the synthetic enquiry form. The original comparison loop reported median local DOMContentLoaded of about 60 ms before and 75 ms after over 15 navigations per run. These are lab samples, not Core Web Vitals or production performance. Field LCP, INP and CLS and real search-conversion effects are unmeasured. [Web Vitals](https://web.dev/articles/vitals)

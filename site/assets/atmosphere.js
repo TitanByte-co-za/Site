@@ -89,14 +89,11 @@ function setupCrowd(reducedMotion) {
 
   const controls = document.createElement('div');
   controls.className = 'footer-crowd-controls';
-  const credit = document.createElement('a');
-  credit.href = 'https://skiper-ui.com/v1/skiper39';
-  credit.textContent = 'Canvas Crowd by Skiper UI';
   const pause = document.createElement('button');
   pause.type = 'button';
   pause.hidden = true;
   pause.textContent = 'Pause crowd';
-  controls.append(credit, pause);
+  controls.append(pause);
   section.append(canvas, controls);
   footer.append(section);
 

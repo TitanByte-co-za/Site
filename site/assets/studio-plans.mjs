@@ -1,4 +1,3 @@
-import { installBundleOptions } from './bundle-options.mjs';
 const container=document.querySelector('[data-studio-plans]');
 if(container){
   function make(tag,value,className){
@@ -16,7 +15,6 @@ if(container){
       starter:'Saved invoices, customer and product records, and full-payment tracking.',free:'Unlimited document editing, custom branding and a TitanByte watermark.'};
     container.replaceChildren(...plans.map(plan=>{
       const card=make('article','','tile studio-plan'+(plan.bestValue?' studio-plan-recommended':''));
-      card.dataset.bundleTier=plan.key;
       const details=make('a','View '+label[plan.key],'link');
       details.href='/tools/invoice-studio/workspace.html?page=subscription';
       card.append(make('h3',label[plan.key]+(plan.bestValue?' · Best value':'')),
@@ -25,6 +23,5 @@ if(container){
         make('p','One shared daily export credit'+(plan.credits?' plus '+plan.credits+' per month.':'.')),make('p',offer[plan.key]),make('p','Includes Invoice Studio and Email Signature Studio. '+(plan.features.includes('watermarkRemoval')?'Watermark-free exports.':'TitanByte watermark.')),details);
       return card;
     }));
-    installBundleOptions(container,plans);
   }catch{/* The link remains available when viewing a static preview. */}
 }

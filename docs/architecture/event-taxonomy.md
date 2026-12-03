@@ -1,0 +1,5 @@
+# Event taxonomy and measurement
+
+Website availability in sandbox: service_page_view, primary_cta_click, lead_form_start and lead_form_submit are supported by the consent-aware intake API. Server events include lead.submitted, lead.contacted, lead.qualified, meeting.booked, meeting.attended, proposal.sent, proposal.accepted, deal.won, deal.lost, payment.confirmed and customer.onboarded. The workflow definitions document all accepted triggers. Reports calculate conversion and measured loss for unique eligible test leads in the relevant stages. Sales stage reporting uses a seven-day cohort.
+
+Future consent-enabled GA4 mapping: service and CTA views as custom events; successful lead as generate_lead; resource, booking and meeting actions as custom events; checkout as begin_checkout; provider-verified settlement as purchase where appropriate. Share neither user-entered data nor contact identifiers with analytics. A provider adapter must deduplicate lifecycle and purchase events. Current GA4 and Search Console event forwarding is disabled. Revenue-value and delivery/acceptance analytics await provider evidence.

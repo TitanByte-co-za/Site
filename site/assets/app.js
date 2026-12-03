@@ -250,6 +250,7 @@ function setupPartnerMotion() {
       while (row.track.children.length < copies) {
         const duplicate = row.list.cloneNode(true);
         duplicate.setAttribute('aria-hidden', 'true');
+        for (const link of duplicate.querySelectorAll('a')) link.tabIndex = -1;
         row.track.append(duplicate);
       }
     }
@@ -266,13 +267,14 @@ function setupPartnerMotion() {
       if (!row.distance) continue;
       const pace = 1 + Math.max(-.55, Math.min(.65, velocity / 1300));
       row.position = ((row.position + row.speed * pace * dt) % row.distance + row.distance) % row.distance;
-      row.track.style.transform = 'translate3d(' + (-row.position) + 'px,0,0)';
+      row.track.style.setProperty('--partner-offset', (-row.position) + 'px');
     }
     frame = requestAnimationFrame(tick);
   }
 
   function syncPlayback() {
-    if (visible && !paused && !reducedMotion.matches) {
+    const linkFocused = partners.querySelector('.partner-lane a:focus-visible');
+    if (visible && !paused && !linkFocused && !reducedMotion.matches) {
       if (frame) return;
       lastTime = performance.now();
       lastScroll = window.scrollY;
@@ -292,12 +294,14 @@ function setupPartnerMotion() {
     else {
       for (const row of lanes) {
         while (row.track.children.length > 1) row.track.lastElementChild.remove();
-        row.track.style.transform = '';
+        row.track.style.removeProperty('--partner-offset');
       }
     }
     syncPlayback();
   }
 
+  partners.addEventListener('focusin', syncPlayback);
+  partners.addEventListener('focusout', () => requestAnimationFrame(syncPlayback));
   toggle.addEventListener('click', () => {
     paused = !paused;
     toggle.toggleAttribute('data-paused', paused);
@@ -470,7 +474,7 @@ function setupAccountLink() {
 function loadAtmosphere() {
   import('/assets/glass-optics.js?v=tools-preview-6').then(({ setupGlass }) => setupGlass())
     .catch(error => console.warn('TitanByte glass effects could not load.', error));
-  import('/assets/atmosphere.js?v=tools-preview-6').then(({ setupAtmosphere }) => setupAtmosphere(reducedMotion))
+  import('/assets/atmosphere.js?v=footer-credits-1').then(({ setupAtmosphere }) => setupAtmosphere(reducedMotion))
     .catch(error => console.warn('TitanByte decorative effects could not load.', error));
 }
 

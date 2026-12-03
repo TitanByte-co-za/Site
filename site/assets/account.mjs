@@ -1,4 +1,4 @@
-import { characterOptions, defaultCharacter } from './character-options.mjs';
+import { characterOptions, defaultCharacter } from './character-options.mjs?v=character-2';
 
 const signin = document.querySelector('#signin-panel');
 const profile = document.querySelector('#profile-panel');
@@ -52,8 +52,14 @@ function showCharacter() {
 }
 
 function putProfile(data) {
-  document.querySelector('#profile-title').textContent = data.name || data.username;
-  document.querySelector('#account-username').textContent = '@' + data.username;
+  const name = document.querySelector('#profile-title');
+  const username = document.querySelector('#account-username');
+  name.textContent = data.name || data.username;
+  username.textContent = '@' + data.username;
+  name.classList.toggle('premium-name', data.premium === true);
+  username.classList.toggle('premium-name', data.premium === true);
+  document.querySelector('#character-wardrobe').disabled = data.premium !== true;
+  document.querySelector('#wardrobe-help').hidden = data.premium === true;
   for (const key of ['name', 'email', 'phone']) profileForm.elements[key].value = data[key] || '';
   for (const key of Object.keys(characterOptions)) {
     profileForm.elements[key].value = data.character?.[key] || defaultCharacter[key];

@@ -101,14 +101,14 @@ async function admin(){
 }
 function privacy(){
   app.replaceChildren(heading('Privacy in TitanByte Meet','Review what is shared before joining a meeting.'),
-    el('ul',{class:'meet-privacy'},el('li',{},'Your display name is visible to people in the room. Your devices remain off until you turn them on.'),
+    el('ul',{class:'meet-privacy'},el('li',{},'Your display name and saved TitanByte character are visible to people in the room. Your devices remain off until you turn them on.'),
       el('li',{},'Only the display surface you choose in your browser is shared. TitanByte Meet does not record media.'),
       el('li',{},'Chat is temporary by default. The meeting host may explicitly enable retention.'),
       el('li',{},'Meeting records are retained for a configurable period. Hosts can delete ended meeting history.')),
     el('div',{class:'meet-actions'},link('TitanByte privacy policy','/legal/privacy/'),link('Contact TitanByte about your data','/contact/')));
 }
 try{
-  if(locationPath.startsWith('/meet/room/')) await (await import('./room.bundle.mjs')).startRoom(locationPath.split('/').pop(),signed);
+  if(locationPath.startsWith('/meet/room/')) await (await import('./room.bundle.mjs?v=character-2')).startRoom(locationPath.split('/').pop(),signed);
   else if(locationPath==='/meet/new') await create();
   else if(locationPath==='/meet/join') join();
   else if(locationPath==='/meet/privacy') privacy();

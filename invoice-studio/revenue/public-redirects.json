@@ -1,0 +1,10 @@
+{
+  "/services/web-development/": "/services/web-design/",
+  "/services/software-development/": "/services/custom-software-development/",
+  "/services/app-development/": "/services/application-development/",
+  "/services/automation/": "/services/business-process-automation/",
+  "/services/api-integration/": "/services/api-and-system-integration/",
+  "/services/hosting/": "/services/website-hosting-and-maintenance/",
+  "/services/seo/": "/services/technical-seo-and-analytics/",
+  "/solutions/product-launch/": "/solutions/software-product-launch/"
+}

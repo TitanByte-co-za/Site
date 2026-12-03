@@ -1,0 +1,16 @@
+route,category,primary_intent,faq_count
+/services/web-design/,service,Web design,10
+/services/custom-software-development/,service,Custom software development,10
+/services/application-development/,service,Application development,10
+/services/saas-development/,service,SaaS development,10
+/services/business-process-automation/,service,Business process automation,10
+/services/ai-integration/,service,AI integration,10
+/services/api-and-system-integration/,service,API and system integration,10
+/services/website-hosting-and-maintenance/,service,Website hosting and maintenance,10
+/services/technical-seo-and-analytics/,service,Technical SEO and analytics,10
+/solutions/online-presence/,solution,Online presence,0
+/solutions/business-automation/,solution,Business automation,0
+/solutions/business-intelligence/,solution,Business intelligence,0
+/solutions/software-product-launch/,solution,Software product launch,0
+/solutions/customer-portals/,solution,Customer portals,0
+/solutions/search-visibility/,solution,Search visibility,0

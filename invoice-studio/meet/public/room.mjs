@@ -9,6 +9,12 @@ const viewQuality={
   high:{width:2560,height:1440,frameRate:30}
 };
 const manager=p=>['moderator','host'].includes(p?.role);
+const visibleName=(name,premium)=>el('span',{class:premium?'premium-name':null},name);
+function avatar({name='',avatar:src}, compact=false) {
+  const image=src&&el('img',{src,alt:'',width:160,height:160,decoding:'async',onerror:event=>event.currentTarget.remove()});
+  return el('span',{class:'meet-avatar'+(compact?' meet-avatar--compact':''),'aria-hidden':'true'},
+    el('span',{},name.trim().slice(0,2).toUpperCase()),image);
+}
 const time=milliseconds=>{
   const seconds=Math.max(0,Math.floor(milliseconds/1000));
   return String(Math.floor(seconds/3600)).padStart(2,'0')+':'+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
@@ -74,8 +80,17 @@ export async function startRoom(id,account){
     if(presentationInfo){
       const sharing=shared();
       presentationInfo.hidden=!sharing&&!capture;
-      presentationInfo.textContent=capture?'You are sharing your screen · '+time(Date.now()-captureStarted):
-        sharing?sharing.person.name+' is presenting':'';
+      if(capture) presentationInfo.textContent='You are sharing your screen · '+time(Date.now()-captureStarted);
+      else if(sharing){
+        const presenter=roster().find(item=>item.id===sharing.person.identity);
+        const name=presenter?.name||sharing.person.name||'Participant';
+        const key=name+'\x1f'+Boolean(presenter?.premium);
+        if(presentationInfo.dataset.identity!==key)
+          presentationInfo.replaceChildren(visibleName(name,presenter?.premium),' is presenting');
+        presentationInfo.dataset.identity=key;
+        return;
+      }else presentationInfo.textContent='';
+      delete presentationInfo.dataset.identity;
     }
   }
   function removeTrack(sid){
@@ -102,21 +117,25 @@ export async function startRoom(id,account){
     if(!stage||!room) return;
     const screen=shared();
     const ids=[local(),...room.remoteParticipants.values()];
+    const identities=new Map(roster().map(person=>[person.id,person]));
+    if(state.member) identities.set(state.member.id,state.member);
     const selected=pinned||room.activeSpeakers[0]?.identity;
     const spotlight=layout==='speaker'&&selected;
     const isPresenting=screen&&layout!=='gallery';
     const marker=JSON.stringify([layout,pinned,spotlight,screen?.pub.trackSid,ids.map(item=>[item.identity,item.isSpeaking,
-      item.connectionQuality,[...item.trackPublications.values()].map(p=>[p.trackSid,p.isMuted,tracks.has(p.trackSid)])])]);
+      item.connectionQuality,identities.get(item.identity),[...item.trackPublications.values()].map(p=>[p.trackSid,p.isMuted,tracks.has(p.trackSid)])])]);
     if(marker===lastStage) return;
     lastStage=marker;
     const grid=el('div',{class:'meet-tiles'+(isPresenting?' meet-tiles-strip':'')});
     for(const user of ids){
       if(spotlight&&user.identity!==selected&&!isPresenting) continue;
-      const name=user.name||'Participant';
+      const profile=identities.get(user.identity);
+      const name=profile?.name||user.name||'Participant';
       const camera=[...tracks.values()].find(t=>t.person.identity===user.identity&&t.source===source.Camera&&!t.pub.isMuted);
       const tile=el('article',{class:'meet-tile'+(user.isSpeaking?' meet-speaking':'')},
-        camera?.element||el('div',{class:'meet-avatar','aria-hidden':'true'},name.trim().slice(0,2).toUpperCase()),
-        el('div',{class:'meet-tile-label'},el('span',{},name+(user===local()?' (you)':'')+(user.isSpeaking?' · Speaking':'')),
+        camera?.element||avatar({name,avatar:profile?.avatar}),
+        el('div',{class:'meet-tile-label'},el('span',{},visibleName(name,profile?.premium),
+          (user===local()?' (you)':'')+(user.isSpeaking?' · Speaking':'')),
           button(user.identity===pinned?'Unpin':'Pin',()=>{pinned=pinned===user.identity?null:user.identity;layout=pinned?'speaker':'auto';renderStage();},'meet-pin',{'aria-label':'Pin or unpin '+name}),
           el('small',{},user.connectionQuality&&user.connectionQuality!=='unknown'?user.connectionQuality:'')));
       grid.append(tile);
@@ -135,7 +154,7 @@ export async function startRoom(id,account){
   function renderChat(){
     if(!chatArea||!chatForm) return;
     const messages=state.messages||[];
-    const signature=JSON.stringify(messages.map(item=>item.id));
+    const signature=JSON.stringify(messages.map(item=>[item.id,item.premium]));
     if(signature===lastMessages) return;
     if(messages.length&&newest&&panel!=='chat'){
       const index=messages.findIndex(item=>item.id===newest);
@@ -144,7 +163,7 @@ export async function startRoom(id,account){
     newest=messages.at(-1)?.id||null;lastMessages=signature;
     const priorScroll=chatArea.scrollTop, atBottom=chatArea.scrollHeight-priorScroll-chatArea.clientHeight<68;
     chatArea.replaceChildren(...messages.map(item=>el('article',{class:'meet-message'},
-      el('div',{},el('strong',{},item.name),el('time',{datetime:new Date(item.created).toISOString()},new Date(item.created).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'})),
+      el('div',{},el('strong',{},visibleName(item.name,item.premium)),el('time',{datetime:new Date(item.created).toISOString()},new Date(item.created).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'})),
         manager(state.member)&&button('Delete',()=>act(()=>action('delete-chat',item.id)),'meet-subtle',{'aria-label':'Delete message from '+item.name})),
       el('p',{},...chatParts(item.body)))));
     chatArea.scrollTop=atBottom?chatArea.scrollHeight:priorScroll;
@@ -164,9 +183,9 @@ export async function startRoom(id,account){
           state.member.role==='host'&&button(item.role==='moderator'?'Revoke moderator':'Make moderator',()=>act(()=>action('promote',item.id,item.role!=='moderator'))),
           state.member.role==='host'&&item.role!=='guest'&&button('Transfer host',()=>act(()=>action('transfer',item.id))),
           button('Remove participant',()=>act(()=>action('remove',item.id)),'meet-danger'))):null;
-      return el('li',{},el('strong',{},item.name),el('span',{},' · '+item.role+(item.raised?' · Hand raised':'')),operations);
+      return el('li',{},el('div',{class:'meet-roster-person'},avatar(item,true),el('strong',{},visibleName(item.name,item.premium)),el('span',{},' · '+item.role+(item.raised?' · Hand raised':''))),operations);
     });
-    const waiting=(state.waiting||[]).map(item=>el('li',{},el('strong',{},item.name),
+    const waiting=(state.waiting||[]).map(item=>el('li',{},el('div',{class:'meet-roster-person'},avatar(item,true),el('strong',{},visibleName(item.name,item.premium))),
       el('div',{class:'meet-actions'},button('Admit '+item.name,()=>act(()=>action('admit',item.id))),button('Reject '+item.name,()=>act(()=>action('reject',item.id))))));
     rosterArea.replaceChildren(...[
       state.member.role==='host'&&button(state.meeting.locked?'Unlock room':'Lock room',()=>act(()=>action('lock',null,!state.meeting.locked))),
@@ -280,7 +299,7 @@ export async function startRoom(id,account){
     if(capture&&(!next.member.share||next.presenter&&next.presenter!==next.member.id)) void stopCapture();
     if(!next.member.mic&&local()?.isMicrophoneEnabled) void local().setMicrophoneEnabled(false);
     if(roomInfo) roomInfo.textContent=(next.meeting.locked?'Locked · ':'')+roster().length+' participants';
-    renderPeople();renderChat();refreshControls();
+    renderStage();renderPeople();renderChat();refreshControls();
   }
   function openEvents(){
     sse?.close();
@@ -455,7 +474,12 @@ export async function startRoom(id,account){
     const dateLabel=new Date(r.scheduled).toLocaleString('en-ZA',{dateStyle:'medium',timeStyle:'short'});
     const cameraPreview=el('video',{autoplay:true,muted:true,playsinline:true,class:'meet-preview-video',hidden:true});
     cameraPreview.muted=true;
-    const placeholder=el('p',{},'Camera is off');
+    const currentIdentity=detail.member||account;
+    const name=currentIdentity.name||account.username||'';
+    const placeholder=el('div',{class:'meet-preview-identity'},
+      currentIdentity.avatar&&avatar({name,avatar:currentIdentity.avatar}),
+      name&&visibleName(name,currentIdentity.premium),
+      el('p',{},'Camera is off'));
     previewMeter=el('meter',{min:0,max:1,value:0,'aria-label':'Microphone input level'});
     const devices=el('div',{class:'meet-device-fields'});
     const camToggle=check('Enable camera when joining','camera');
@@ -484,7 +508,7 @@ export async function startRoom(id,account){
       if(event.target.closest('label')?.textContent.startsWith('Microphone')&&startMic) micControl.onchange();
     });
     const form=el('form',{class:'meet-form meet-prejoin-form'},
-      input('Display name','name','text',{maxlength:60,required:true,value:detail.member?.name||account.username,autocomplete:'nickname'}),
+      input('Display name','name','text',{maxlength:60,required:true,value:name,autocomplete:'nickname'}),
       r.password&&!detail.owner&&!detail.member&&input('Meeting password','password','password',{maxlength:128,required:true}),
       el('button',{class:'meet-primary',disabled:!mediaReady||!detail.ready},detail.member?.status==='admitted'?'Rejoin meeting':'Join meeting'),
       !account.username&&logoutPrompt(),link('Meeting privacy','/meet/privacy'));

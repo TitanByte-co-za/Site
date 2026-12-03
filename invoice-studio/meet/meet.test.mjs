@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { addMonths, today } from '../plans.mjs';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -32,7 +34,7 @@ async function backend(t){
   t.after(async()=>{child.kill();await exit;await rm(data,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
   for(let i=0;i<100;i++){
     if(child.exitCode!==null) throw Error(logs);
-    try{if((await fetch(origin+'/api/meet/health')).ok) return {origin,logs:()=>logs};}catch{}
+    try{if((await fetch(origin+'/api/meet/health')).ok) return {origin,data,logs:()=>logs};}catch{}
     await sleep(60);
   }
   throw Error(logs||'Backend did not start');
@@ -107,8 +109,60 @@ test('authenticated meeting lifecycle and membership isolation',async t=>{
   const webhook=await fetch(origin+'/meet/hooks/livekit',{method:'POST',headers:{'Content-Type':'application/webhook+json'},body:'{}'});
   assert.equal(webhook.status,media?401:503);
 });
+test('character customisation follows the paid tier and excludes private profile details from Meet',async t=>{
+  const {origin,data}=await backend(t);
+  const host=(await auth(origin,'avatar-fixture')).cookie;
+  const request=async(body)=>fetch(origin+'/api/profile',{method:'PUT',headers:{'Content-Type':'application/json',Cookie:host},body:JSON.stringify(body)});
+  const base={name:'Profile Name',email:'private@example.test',phone:'+27 82 555 0123',character:{hair:'longCurly',eyes:'bright',expression:'laugh'}};
+  const wardrobe={...base,character:{...base.character,eyewear:'sunglasses2',shirt:'cobalt',tie:'bow',accessory:'prism'}};
+  assert.equal((await request(wardrobe)).status,403);
+  assert.equal((await request(base)).status,200);
+  const billing=change=>{
+    const db=new DatabaseSync(resolve(data,'studio.sqlite'));
+    try{change(db);}finally{db.close();}
+  };
+  const activate=()=>billing(db=>db.prepare("INSERT OR REPLACE INTO subscriptions(uid,plan,interval,starts,ends) VALUES(1,'pro','month',?,?)")
+    .run(today(),addMonths(today(),1)));
+  activate();
+  const updated=await request(wardrobe);
+  assert.equal(updated.status,200);
+  assert.equal((await updated.json()).premium,true);
+  const account=(await call(origin,meet+'/account',undefined,host)).data;
+  assert.equal(account.premium,true);
+  assert.equal(account.name,base.name);
+  assert.equal(account.email,undefined);
+  const image=new URL(account.avatar,origin);
+  assert.equal(image.searchParams.get('eyewear'),'sunglasses2');
+  const svg=await (await fetch(image)).text();
+  assert.match(svg,/data-dicebear-component="accessories"/);
+  assert.match(svg,/#80f1ef/);
+  const created=await call(origin,rooms,{title:'Avatar identities',waiting:true},host);
+  const room=rooms+'/'+created.data.id;
+  const joined=await call(origin,room+'/join',{},host);
+  assert.equal(joined.data.member.name,base.name);
+  assert.equal(joined.data.participants[0].avatar,account.avatar);
+  const guest=await call(origin,room+'/join',{name:'Guest',premium:true,avatar:'/fake.svg'});
+  assert.equal(guest.data.member.avatar,null);
+  assert.equal(guest.data.member.premium,false);
+  assert.deepEqual(guest.data.participants,[]);
+  await call(origin,room+'/actions',{action:'admit',target:guest.data.member.id},host);
+  const admitted=await call(origin,room+'/join',{name:'Guest'},guest.cookie);
+  const identity=admitted.data.participants.find(item=>item.id===joined.data.member.id);
+  assert.equal(identity.avatar,account.avatar);
+  assert.equal(identity.premium,true);
+  assert.equal(identity.email,undefined);
+  billing(db=>db.exec('DELETE FROM subscriptions WHERE uid=1'));
+  const downgraded=(await call(origin,meet+'/account',undefined,host)).data;
+  assert.equal(downgraded.premium,false);
+  assert.equal(new URL(downgraded.avatar,origin).searchParams.get('eyewear'),'none');
+  assert.equal((await request(base)).status,200);
+  activate();
+  const restored=(await call(origin,meet+'/account',undefined,host)).data;
+  assert.equal(restored.avatar,account.avatar);
+});
+
 test('real self-hosted media between independent browsers', {skip:!media&&'Set MEET_TEST_LIVEKIT_URL to run the media acceptance suite',timeout:110000},async t=>{
-  const {origin,logs}=await backend(t);
+  const {origin,data,logs}=await backend(t);
   if(chrome) await access(chrome);
   const browser=await chromium.launch({executablePath:chrome,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   let host, guest;
@@ -152,6 +206,15 @@ test('real self-hosted media between independent browsers', {skip:!media&&'Set M
     }
     const registered=await host.request.post(origin+'/api/auth/register',{data:{username:'browser-host',password:'fixture-meeting-password'}});
     assert.equal(registered.status(),200);
+    const store=new DatabaseSync(resolve(data,'studio.sqlite'));
+    try{store.prepare("INSERT INTO subscriptions(uid,plan,interval,starts,ends) VALUES(1,'pro','month',?,?)").run(today(),addMonths(today(),1));}
+    finally{store.close();}
+    const portrait={name:'Prism Host',character:{hair:'cornrows',eyes:'curious',expression:'smirk',eyewear:'sunglasses',shirt:'teal',tie:'cobalt'}};
+    assert.equal((await host.request.put(origin+'/api/profile',{data:portrait})).status(),200);
+    await host.goto(origin+'/account/');
+    await host.locator('#profile-title.premium-name').waitFor();
+    assert.equal(await host.locator('select[name=eyewear]').isEnabled(),true);
+    const avatarUrl=await host.locator('#character-preview').getAttribute('src');
     const artifact=process.env.MEET_TEST_SCREENSHOTS;
     await host.goto(origin+'/tools/meet/');
     await host.getByRole('heading',{name:'Meet without boundaries.'}).waitFor();
@@ -169,6 +232,8 @@ test('real self-hosted media between independent browsers', {skip:!media&&'Set M
     await host.getByRole('heading',{name:'Your invitation is ready'}).waitFor();
     const url=await host.getByLabel('Invitation link').inputValue();
     await host.getByRole('link',{name:'Open meeting'}).click();
+    await host.locator('.meet-preview-identity .premium-name').waitFor();
+    assert.equal(await host.locator('.meet-preview-identity img').getAttribute('src'),avatarUrl);
     await host.getByRole('button',{name:'Join meeting',exact:true}).click();
     await host.waitForFunction(()=>!document.querySelector('[data-control=screen]')?.disabled&&document.querySelector('.meet-connection')?.textContent==='Connected');
     await guest.goto(url);
@@ -178,6 +243,12 @@ test('real self-hosted media between independent browsers', {skip:!media&&'Set M
     await guest.getByRole('heading',{name:'Waiting for the host'}).waitFor();
     await host.getByRole('button',{name:'Admit Remote guest'}).click();
     await guest.waitForFunction(()=>!document.querySelector('[data-control=screen]')?.disabled&&document.querySelector('.meet-connection')?.textContent==='Connected');
+    await guest.locator('.meet-tile-label .premium-name').waitFor();
+    assert.equal(await guest.locator('.meet-tile .meet-avatar img').getAttribute('src'),avatarUrl);
+    assert.equal(await guest.locator('.meet-roster-person .premium-name').first().textContent(),'Prism Host');
+    portrait.character.hair='longCurly';
+    assert.equal((await host.request.put(origin+'/api/profile',{data:portrait})).status(),200);
+    await guest.waitForFunction(()=>document.querySelector('.meet-tile .meet-avatar img[src*="hair=longCurly"]')?.naturalWidth>0);
     await host.getByRole('button',{name:'Turn camera on'}).click();
     await host.getByRole('button',{name:'Turn microphone on'}).click();
     await guest.waitForFunction(()=>Array.from(document.querySelectorAll('video[data-source=camera]')).some(v=>v.videoWidth>0&&v.currentTime>0));
