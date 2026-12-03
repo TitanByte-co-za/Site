@@ -881,20 +881,24 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     assert.deepEqual(readdirSync(rejectedDirectory), []);
 
+    const rejectedDataBackupDirectory = join(dataDirectory, 'backups');
     await assert.rejects(
-      createDatabaseBackup(sourcePath, join(dataDirectory, 'backups')),
+      createDatabaseBackup(sourcePath, rejectedDataBackupDirectory),
       /outside DATA_DIR/,
     );
+    assert.equal(existsSync(rejectedDataBackupDirectory), false);
     const dataAlias = join(directory, 'data-alias');
     symlinkSync(
       dataDirectory,
       dataAlias,
       process.platform === 'win32' ? 'junction' : 'dir',
     );
+    const rejectedAliasBackupDirectory = join(dataAlias, 'alias-backups');
     await assert.rejects(
-      createDatabaseBackup(sourcePath, join(dataAlias, 'alias-backups')),
+      createDatabaseBackup(sourcePath, rejectedAliasBackupDirectory),
       /outside DATA_DIR/,
     );
+    assert.equal(existsSync(rejectedAliasBackupDirectory), false);
     await assert.rejects(
       createDatabaseBackup(
         sourcePath,

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Reject backup destinations inside `DATA_DIR` before creating destination directories, including paths reached through symlink aliases; assert rejected paths leave no directories behind.
 - Record automated mobile keyboard checks for the skip link, navigation toggle and primary contact controls; verify keyboard access to optional contact details, and record that screen-reader certification remains outstanding.
 - Declare the account username and profile display-name inputs as text controls to match their autocomplete metadata, verified by rerunning the Pa11y account audit and the 26-route accessibility pass.
 - Add a Playwright regression check for the account and contact name controls to keep their text type and autocomplete metadata aligned.

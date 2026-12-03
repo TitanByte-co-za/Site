@@ -34,6 +34,18 @@ function isWithin(parent, candidate) {
   );
 }
 
+function resolveThroughExistingAncestor(candidate) {
+  let existingPath = candidate;
+  while (!existsSync(existingPath)) {
+    const parent = dirname(existingPath);
+    if (parent === existingPath)
+      throw new Error('The backup destination has no existing parent.');
+    existingPath = parent;
+  }
+  const realAncestor = realpathSync(existingPath);
+  return resolve(realAncestor, relative(existingPath, candidate));
+}
+
 function assertDatabaseHealthy(database, label) {
   const integrity = database.prepare('PRAGMA integrity_check').get();
   if (integrity?.integrity_check !== 'ok')
@@ -57,8 +69,22 @@ export async function createDatabaseBackup(
     throw new Error('The configured SQLite database does not exist.');
   if (!Number.isFinite(createdAt.getTime()))
     throw new Error('Invalid backup timestamp.');
-  if (publicRoots.some((root) => isWithin(root, destination)))
+  const sourceDirectory = realpathSync(dirname(source));
+  const destinationBeforeCreation = resolveThroughExistingAncestor(destination);
+  if (
+    publicRoots.some(
+      (root) =>
+        isWithin(root, destination) ||
+        (existsSync(root) &&
+          isWithin(realpathSync(root), destinationBeforeCreation)),
+    )
+  )
     throw new Error('The backup destination must be outside public web roots.');
+  if (
+    isWithin(sourceDirectory, destination) ||
+    isWithin(sourceDirectory, destinationBeforeCreation)
+  )
+    throw new Error('The backup destination must be outside DATA_DIR.');
 
   if (!existsSync(destination))
     mkdirSync(destination, { recursive: true, mode: 0o700 });
@@ -66,7 +92,6 @@ export async function createDatabaseBackup(
   if (destinationStats.isSymbolicLink() || !destinationStats.isDirectory())
     throw new Error('The backup destination must be a real directory.');
 
-  const sourceDirectory = realpathSync(dirname(source));
   const destinationRealPath = realpathSync(destination);
   if (
     publicRoots.some(
