@@ -17,7 +17,12 @@ const path = fileURLToPath(new URL('./public/', import.meta.url));
 const nonce = () => randomBytes(18).toString('base64url');
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const DAY = 86400000;
-const now = Date.now;
+const testClockOffset = Number(process.env.MEET_TEST_CLOCK_OFFSET_MS ?? 0);
+const now = () =>
+  Date.now() +
+  (process.env.NODE_ENV === 'test' && Number.isSafeInteger(testClockOffset)
+    ? testClockOffset
+    : 0);
 const clean = (value, max) =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
 const fail = (status, code, message) => {
@@ -247,7 +252,8 @@ export function installMeet(app, db, account, env = process.env) {
   }
   const quota = (r) =>
     cfg.monthlyMinutes && usage(r.host) >= cfg.monthlyMinutes;
-  const hostTimeUsed = (r) => meetAllowance(db, r.host).remainingMs === 0;
+  const hostTimeUsed = (r) =>
+    meetAllowance(db, r.host, now()).remainingMs === 0;
   function requireHostTime(r) {
     if (hostTimeUsed(r))
       fail(

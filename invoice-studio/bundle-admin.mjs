@@ -34,13 +34,15 @@ try {
     assertCommercialAcceptance(db, user.id, transactionRef);
     const { key, renewal } = subscription(db, user.id, date);
     const previous = db
-      .prepare('SELECT starts FROM subscription_addons WHERE uid=? AND kind=?')
+      .prepare(
+        'SELECT starts,ends FROM subscription_addons WHERE uid=? AND kind=?',
+      )
       .get(user.id, kind);
-    const starts = previous?.starts ?? date;
+    const starts = previous?.ends > date ? previous.starts : date;
     const ends = [end || addMonths(date, 1), renewal].filter(Boolean).sort()[0];
     db.prepare(
       `INSERT INTO subscription_addons VALUES(?,?,?,?,?) ON CONFLICT(uid,kind)
-      DO UPDATE SET tier=excluded.tier,ends=excluded.ends`,
+      DO UPDATE SET tier=excluded.tier,starts=excluded.starts,ends=excluded.ends`,
     ).run(user.id, kind, key, starts, ends);
   });
   console.log('Add-on entitlement updated.');

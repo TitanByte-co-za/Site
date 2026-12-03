@@ -55,6 +55,8 @@ import {
 } from './company-mail.mjs';
 import { renderCompanyQuoteDraftHtml } from './company-quote-pdf.mjs';
 import { createDatabaseBackup } from './backup-db.mjs';
+import { blank as blankSignature } from './signature/public/model.mjs';
+import { signatureAllowance } from './bundles.mjs';
 
 test('account authentication rate limit allows 15 requests per source window', async (t) => {
   const ctx = await start(t);
@@ -869,7 +871,7 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
       restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
-      17,
+      18,
     );
     assert.equal(
       restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
@@ -3209,6 +3211,193 @@ test('Johannesburg midnight, monthly replenishment, and boundary date anchoring'
   } finally {
     store.close();
   }
+});
+test('Signature pack exports charge each successful action and appear in credit history', async (t) => {
+  const ctx = await start(t);
+  const user = await ctx.user('signature-pack-credit-history');
+  ctx.plan(user, 'starter');
+  const date = today();
+  const balance = allowance(ctx.db, user.id, date);
+  ctx.db
+    .prepare('INSERT INTO credits(uid,day,used) VALUES(?,?,?)')
+    .run(user.id, date, 1);
+  const seedMonthly = ctx.db.prepare(
+    'INSERT INTO credit_exports(uid,day,cycle,bucket,purpose,created) VALUES(?,?,?,?,?,?)',
+  );
+  for (let i = 0; i < balance.plan.credits; i++)
+    seedMonthly.run(
+      user.id,
+      date,
+      balance.plan.cycle,
+      'monthly',
+      'Synthetic prior export',
+      '2000-01-01T00:00:00.000Z',
+    );
+  ctx.db
+    .prepare('INSERT INTO subscription_addons VALUES(?,?,?,?,?)')
+    .run(user.id, 'signature', 'starter', date, addMonths(date, 1));
+
+  const exportPath = '/tools/email-signature-studio/api/official-html';
+  const request = {
+    id: '123e4567-e89b-42d3-a456-426614174000',
+    document: blankSignature(),
+    layout: 'universal',
+    hybrid: '',
+  };
+  const first = await ctx.call(exportPath, {
+    cookie: user.cookie,
+    body: request,
+  });
+  assert.equal(first.status, 200);
+  assert.equal(
+    ctx.db
+      .prepare('UPDATE signature_claims SET day=? WHERE uid=? AND request_id=?')
+      .run(addDays(date, -1), user.id, request.id).changes,
+    1,
+  );
+  const retry = await ctx.call(exportPath, {
+    cookie: user.cookie,
+    body: request,
+  });
+  assert.equal(retry.status, 200);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM signature_addon_exports WHERE uid=?')
+      .get(user.id).n,
+    1,
+    'a retry after Johannesburg midnight with the same request ID must not spend twice',
+  );
+
+  const { chromium } = await import('playwright');
+  const installedChrome =
+    'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' && existsSync(installedChrome)
+        ? installedChrome
+        : undefined),
+  });
+  try {
+    const browserContext = await browser.newContext({ acceptDownloads: true });
+    await browserContext.addCookies([
+      {
+        name: 'tb_session',
+        value: user.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    const page = await browserContext.newPage();
+    const requestIds = [];
+    page.on('request', (requestEvent) => {
+      if (requestEvent.url().endsWith('/api/official-html'))
+        requestIds.push(JSON.parse(requestEvent.postData()).id);
+    });
+    await page.goto(ctx.origin + '/tools/email-signature-studio/');
+    await page.locator('#account').waitFor({ state: 'visible' });
+    await page.locator('#export').click();
+    const officialExport = page.getByRole('button', {
+      name: 'Official HTML (shared credit)',
+    });
+    for (let i = 0; i < 2; i++) {
+      const download = page.waitForEvent('download');
+      await officialExport.click();
+      await download;
+    }
+    assert.equal(requestIds.length, 2);
+    assert.equal(new Set(requestIds).size, 2);
+    await browserContext.close();
+  } finally {
+    await browser.close();
+  }
+
+  assert.equal(
+    ctx.db
+      .prepare('SELECT COUNT(*) n FROM signature_addon_exports WHERE uid=?')
+      .get(user.id).n,
+    3,
+  );
+  const account = await ctx.call('/api/studio/account', {
+    cookie: user.cookie,
+  });
+  assert.equal(account.status, 200);
+  const packHistory = account.data.history.filter(
+    (row) => row.bucket === 'signature pack',
+  );
+  assert.equal(packHistory.length, 3);
+  assert.ok(packHistory.every((row) => row.day === date));
+  assert.ok(
+    packHistory.every(
+      (row) => row.purpose === 'Email Signature Studio official HTML',
+    ),
+  );
+});
+
+test('reactivating an expired Signature pack starts a fresh credit cycle', async (t) => {
+  const ctx = await start(t);
+  const user = await ctx.user('signature-pack-reactivation');
+  ctx.plan(user, 'starter');
+  const date = today();
+  const oldStart = addDays(date, -45);
+  const oldCycle = addMonths(oldStart, 1);
+  ctx.db
+    .prepare('INSERT INTO subscription_addons VALUES(?,?,?,?,?)')
+    .run(user.id, 'signature', 'starter', oldStart, date);
+  const priorExport = ctx.db.prepare(
+    'INSERT INTO signature_addon_exports(uid,cycle,created) VALUES(?,?,?)',
+  );
+  for (let i = 0; i < 25; i++)
+    priorExport.run(user.id, oldCycle, '2000-01-01T00:00:00.000Z');
+
+  const result = spawnSync(
+    process.execPath,
+    ['bundle-admin.mjs', user.username, 'signature', 'activate'],
+    {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+      env: { ...process.env, DATA_DIR: ctx.data, NODE_ENV: 'test' },
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const addon = ctx.db
+    .prepare(
+      'SELECT starts,ends FROM subscription_addons WHERE uid=? AND kind=?',
+    )
+    .get(user.id, 'signature');
+  assert.equal(addon.starts, date);
+  assert.equal(addon.ends, addMonths(date, 1));
+  assert.equal(signatureAllowance(ctx.db, user.id, date).extra, 25);
+
+  ctx.db
+    .prepare(
+      'UPDATE subscription_addons SET starts=?,ends=? WHERE uid=? AND kind=?',
+    )
+    .run(oldStart, addMonths(date, 1), user.id, 'signature');
+  const activeCycle = signatureAllowance(ctx.db, user.id, date).cycle;
+  ctx.db
+    .prepare('DELETE FROM signature_addon_exports WHERE uid=?')
+    .run(user.id);
+  for (let i = 0; i < 25; i++)
+    priorExport.run(user.id, activeCycle, '2000-01-01T00:00:00.000Z');
+  const extension = spawnSync(
+    process.execPath,
+    ['bundle-admin.mjs', user.username, 'signature', 'activate'],
+    {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+      env: { ...process.env, DATA_DIR: ctx.data, NODE_ENV: 'test' },
+    },
+  );
+  assert.equal(extension.status, 0, extension.stderr);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT starts FROM subscription_addons WHERE uid=? AND kind=?')
+      .get(user.id, 'signature').starts,
+    oldStart,
+  );
+  assert.equal(signatureAllowance(ctx.db, user.id, date).extra, 0);
 });
 test('existing PDF generator and transaction-safe concurrent exports', async (t) => {
   const ctx = await start(t);

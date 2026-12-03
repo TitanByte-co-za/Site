@@ -64,9 +64,15 @@ export function installWorkspace(app, db, account, exportPdf) {
       .all(req.user.id);
     const history = db
       .prepare(
-        'SELECT day,bucket,purpose FROM credit_exports WHERE uid=? ORDER BY id DESC LIMIT 30',
+        `SELECT day,bucket,purpose FROM (
+          SELECT day,bucket,purpose,created AS happened,id AS sequence,0 AS source
+          FROM credit_exports WHERE uid=?
+          UNION ALL
+          SELECT date(created,'+2 hours'),'signature pack','Email Signature Studio official HTML',created,id,1
+          FROM signature_addon_exports WHERE uid=?
+        ) ORDER BY happened DESC,source DESC,sequence DESC LIMIT 30`,
       )
-      .all(req.user.id);
+      .all(req.user.id, req.user.id);
     const failures = db
       .prepare(
         "SELECT COUNT(*) AS count FROM recurring s JOIN businesses b ON b.id=s.bid WHERE b.uid=? AND s.status='failed'",

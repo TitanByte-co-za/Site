@@ -1337,6 +1337,7 @@ async function performFormat(format) {
     Object.assign(account, result);
     accountUI();
     saveFile(base + '.html', result.html, 'text/html');
+    exportRequest = null;
     return;
   }
   if (format === 'svg')

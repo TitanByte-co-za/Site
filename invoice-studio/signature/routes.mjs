@@ -28,7 +28,7 @@ const digest = (value) =>
 export function installSignatureStudio(app, db, account) {
   const router = express.Router();
   const findClaim = db.prepare(
-    'SELECT digest FROM signature_claims WHERE uid=? AND day=? AND request_id=?',
+    'SELECT digest FROM signature_claims WHERE uid=? AND request_id=? ORDER BY day ASC LIMIT 1',
   );
   const saveClaim = db.prepare(
     'INSERT INTO signature_claims (uid,day,request_id,digest) VALUES (?,?,?,?)',
@@ -120,7 +120,7 @@ export function installSignatureStudio(app, db, account) {
         uid = req.signatureUser.id;
       const fingerprint = digest({ document, hybrid, layout });
       const result = transact(db, () => {
-        const prior = findClaim.get(uid, day, id);
+        const prior = findClaim.get(uid, id);
         if (prior && prior.digest !== fingerprint)
           throw new WorkspaceError(
             409,

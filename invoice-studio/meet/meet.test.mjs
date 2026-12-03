@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { RoomServiceClient } from 'livekit-server-sdk';
@@ -17,7 +18,10 @@ const chrome =
   (process.platform === 'win32'
     ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
     : undefined);
-async function backend(t) {
+async function backend(
+  t,
+  { configuredMedia = Boolean(media), clockOffsetMs = 0 } = {},
+) {
   const data = await mkdtemp(resolve(tmpdir(), 'tb-meet-'));
   const socket = createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -34,12 +38,13 @@ async function backend(t) {
       DATA_DIR: data,
       NODE_ENV: 'test',
       STUDIO_JOB_INTERVAL_MS: '0',
+      MEET_TEST_CLOCK_OFFSET_MS: String(clockOffsetMs),
       MEET_PUBLIC_ORIGIN: origin,
-      MEET_LIVEKIT_URL: media || '',
-      MEET_LIVEKIT_KEY: media
+      MEET_LIVEKIT_URL: configuredMedia ? media || 'ws://127.0.0.1:7880' : '',
+      MEET_LIVEKIT_KEY: configuredMedia
         ? process.env.MEET_TEST_LIVEKIT_KEY || 'devkey'
         : '',
-      MEET_LIVEKIT_SECRET: media
+      MEET_LIVEKIT_SECRET: configuredMedia
         ? process.env.MEET_TEST_LIVEKIT_SECRET || 'secret'
         : '',
       MEET_LIVEKIT_INTERNAL: '',
@@ -68,7 +73,7 @@ async function backend(t) {
     if (child.exitCode !== null) throw Error(logs);
     try {
       if ((await fetch(origin + '/api/meet/health')).ok)
-        return { origin, logs: () => logs };
+        return { origin, logs: () => logs, data, configuredMedia };
     } catch {}
     await sleep(60);
   }
@@ -122,13 +127,13 @@ test('LiveKit grants and room policies are scoped', () => {
   );
 });
 test('authenticated meeting lifecycle and membership isolation', async (t) => {
-  const { origin } = await backend(t);
+  const { origin, configuredMedia } = await backend(t);
   const health = await fetch(origin + meet + '/health').then((response) =>
     response.json(),
   );
   assert.equal(
     health.configured,
-    Boolean(media),
+    configuredMedia,
     'health should match the test media configuration',
   );
   if (!media)
@@ -366,6 +371,64 @@ test('authenticated meeting lifecycle and membership isolation', async (t) => {
     body: '{}',
   });
   assert.equal(webhook.status, media ? 401 : 503);
+});
+
+test('Meet denies new joins and media tokens after the host daily allowance is spent', async (t) => {
+  const nowSast = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const currentMinutes = nowSast.getUTCHours() * 60 + nowSast.getUTCMinutes();
+  const clockOffsetMs = ((120 - currentMinutes + 1440) % 1440) * 60_000;
+  const now = Date.now() + clockOffsetMs;
+  const { origin, data } = await backend(t, {
+    configuredMedia: true,
+    clockOffsetMs,
+  });
+  const host = await auth(origin, 'exhausted-host-fixture');
+  const created = await call(
+    origin,
+    rooms,
+    { title: 'Allowance boundary' },
+    host.cookie,
+  );
+  assert.equal(created.status, 201);
+  const joined = await call(
+    origin,
+    rooms + '/' + created.data.id + '/join',
+    { name: 'Host' },
+    host.cookie,
+  );
+  assert.equal(joined.status, 200);
+
+  const db = new DatabaseSync(resolve(data, 'studio.sqlite'));
+  try {
+    const date = new Date(now + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const dayStart = Date.parse(date + 'T00:00:00+02:00');
+    db.prepare('UPDATE meet_rooms SET started=? WHERE id=?').run(
+      now,
+      created.data.id,
+    );
+    db.prepare(
+      'UPDATE meet_host_time SET started=?,expires=?,ended=? WHERE room=?',
+    ).run(dayStart, now + 60_000, dayStart + 30 * 60_000, created.data.id);
+  } finally {
+    db.close();
+  }
+
+  const join = await call(
+    origin,
+    rooms + '/' + created.data.id + '/join',
+    { name: 'Host' },
+    host.cookie,
+  );
+  assert.equal(join.status, 403);
+  assert.equal(join.data.code, 'host_time');
+  const token = await call(
+    origin,
+    rooms + '/' + created.data.id + '/token',
+    {},
+    host.cookie,
+  );
+  assert.equal(token.status, 403);
+  assert.equal(token.data.code, 'host_time');
 });
 
 test('signaling authorization limits requests by source IP', async (t) => {

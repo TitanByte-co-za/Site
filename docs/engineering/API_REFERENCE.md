@@ -28,7 +28,7 @@ These routes are mounted below `/api/studio` and require a signed-in account. Bu
 ## Email Signature Studio APIs
 
 - `GET /tools/email-signature-studio/api/account` returns feature availability and the caller's signature allowance; anonymous visitors receive the public free-tier balance without an account identity.
-- `POST /tools/email-signature-studio/api/official-html` requires a signed-in account and same-origin JSON request. It generates official signature HTML and is limited to 18 requests per account per minute. The generated export spends the applicable signature credit; repeated request IDs with identical content are handled idempotently.
+- `POST /tools/email-signature-studio/api/official-html` requires a signed-in account and same-origin JSON request. It generates official signature HTML and is limited to 18 requests per account per minute. Each new request ID spends the applicable signature credit; retrying the same account and request ID with identical content returns the prior export without another charge, including retries after Johannesburg midnight.
 
 ## TitanByte Meet APIs
 
@@ -39,6 +39,7 @@ Meet JSON routes are mounted below `/api/meet`. The health and account-status ro
 - Meeting actions are `POST /api/meet/meetings/:id/join`, `/token`, `/share`, `/leave`, `/chat`, and `/actions`; `GET /api/meet/meetings/:id/events` reads authorized event updates. Grants, current admission, membership, and action permissions are validated by the service.
 - Meet administration uses `GET /api/meet/admin` and `POST /api/meet/admin` and is restricted to configured Meet administrator accounts.
 - `GET /meet/hooks/signal` is the LiveKit signaling ingress. It allows at most 120 requests per source IP per minute in the single gateway process, then validates the forwarded `/rtc` request and signed token and checks active meeting admission and publish permissions. This process-local limit complements trusted `forward_auth`; it does not replace edge/provider abuse controls or host/firewall restrictions, which remain unverified. `POST /meet/hooks/livekit` accepts provider webhooks only when their signature is valid.
+
 ## Legal records and privacy requests
 
 - `GET /api/legal/registration` is public and returns the registration gate state, current Terms document ID/version/checksum, effective date when approved, and legal page paths. In production, account registration remains unavailable unless the configured legal approval matches the current Terms checksum and required verified particulars.

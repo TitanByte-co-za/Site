@@ -9,6 +9,9 @@
 - Harden backup publication by rejecting symlinked or multiply-linked database sources, rechecking source and destination identity and permissions, and publishing with no-overwrite semantics. Reject unsafe restore parents before creating the requested destination.
 - Add a CI policy check for Meet Caddy/Compose ingress: public webhook denial, `forward_auth` before LiveKit, loopback gateway binding and no Docker port mappings. It does not validate deployed firewall rules.
 - Limit Meet signaling authorization to 120 requests per source IP per minute in the single gateway process, with an integration check for excess requests.
+- Charge each deliberate Signature official-export action once, retain idempotent same-request retries across Johannesburg midnight, include signature-pack spends in credit history and restart add-on credit cycles after a lapse.
+- Add migration 018 with an account/request index for cross-day Signature retry lookup.
+- Verify Meet join and token denial after the host daily allowance is exhausted; document the active-room sweep interval and possible delay.
 - Add migration 017 with an expiry index for account sessions and purge expired sessions during scheduled maintenance.
 - Add a role-gated, cursor-paginated quote history endpoint and dashboard view for immutable draft snapshots; keep history read-only and bounded to 20 versions per page.
 - Add optional fixed discounts, currency, VAT rate and expiry to quote drafts; calculate the draft VAT base from the explicitly entered discount and keep authority and tax treatment unapproved.
