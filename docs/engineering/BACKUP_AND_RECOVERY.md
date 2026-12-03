@@ -25,6 +25,15 @@ DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
 
 It refuses destinations inside `DATA_DIR` or the application's public web roots, requires owner-only POSIX directory permissions, creates a uniquely named snapshot, checks integrity and foreign keys before publishing the file, and sets the completed file to mode `0600` on POSIX. The command does not encrypt or upload backups, apply a retention policy, or replace the recovery test. On Windows, restrict the destination with filesystem ACLs.
 
+From the repository root in Windows PowerShell, use Windows paths and set `DATA_DIR` for the current shell:
+
+```powershell
+$env:DATA_DIR = 'C:\TitanByte\data'
+npm --prefix invoice-studio run backup:db -- 'D:\Private Backups\TitanByte'
+```
+
+The destination must be an existing private directory or a new path that the command can create. Review its inherited Windows ACLs before storing database backups there.
+
 Require `integrity_check` to return `ok` and `foreign_key_check` to return no rows. Encrypt the backup before it leaves its protected host, restrict access to named operators, record its source revision and creation time in a separate protected inventory, and verify that the backup can be read after transfer. Do not put backup credentials or customer information in shell history or logs.
 
 Backups need their own expiry and deletion policy. The application's hourly retention purge does not delete records from older backups. Do not retain backups indefinitely or claim a privacy deletion is complete while recoverable copies remain outside the approved retention process.
