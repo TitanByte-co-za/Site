@@ -40,6 +40,7 @@ import {
   deliverCompanyOutbox,
 } from './company-mail.mjs';
 import { hashPassword } from './password-hash.mjs';
+import { drainServer } from './server-lifecycle.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../site/', import.meta.url));
@@ -95,6 +96,17 @@ if (
   );
 const db = new DatabaseSync(databasePath);
 if (process.platform !== 'win32') chmodSync(databasePath, 0o600);
+const backgroundTimers = new Set();
+const backgroundTasks = new Set();
+const trackBackgroundTask = (operation) => {
+  const task = Promise.resolve().then(operation);
+  backgroundTasks.add(task);
+  void task.then(
+    () => backgroundTasks.delete(task),
+    () => backgroundTasks.delete(task),
+  );
+  return task;
+};
 db.exec(`PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT);
@@ -132,6 +144,7 @@ const cookie = {
   path: '/',
 };
 const app = express();
+const shutdownComponents = new Set();
 app.disable('x-powered-by');
 if (process.env.TRUST_SINGLE_PROXY === '1') app.set('trust proxy', 1);
 const port = Number(process.env.PORT || 8080);
@@ -185,7 +198,8 @@ app.use(['/admin', '/contact'], (req, res, next) => {
   }
   next();
 });
-installMeet(app, db, account);
+const meetLifecycle = installMeet(app, db, account);
+shutdownComponents.add(meetLifecycle.close);
 installSignatureStudio(app, db, account);
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
@@ -199,7 +213,10 @@ app.get('/healthz', (_req, res) => {
 });
 installProfiles(app, db, account);
 installLegal(app, db, account);
-installCompanyOperations(app, db, account, { renderQuoteDraftPdf });
+const companyLifecycle = installCompanyOperations(app, db, account, {
+  renderQuoteDraftPdf,
+});
+shutdownComponents.add(companyLifecycle.close);
 if (process.env.COMPANY_OUTBOX_ENABLED === 'true') {
   const mail = smtpSettings(),
     origin = process.env.COMPANY_PUBLIC_ORIGIN;
@@ -232,12 +249,14 @@ if (process.env.COMPANY_OUTBOX_ENABLED === 'true') {
     throw new Error('Invalid company outbox interval.');
   const transport = createSmtpTransport();
   const sendQueued = () =>
-    deliverCompanyOutbox(db, {
-      from: mail.from,
-      to: mail.to,
-      origin: publicOrigin,
-      transport,
-    }).catch((error) => {
+    trackBackgroundTask(() =>
+      deliverCompanyOutbox(db, {
+        from: mail.from,
+        to: mail.to,
+        origin: publicOrigin,
+        transport,
+      }),
+    ).catch((error) => {
       const code =
         typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
           ? error.code
@@ -246,6 +265,7 @@ if (process.env.COMPANY_OUTBOX_ENABLED === 'true') {
     });
   const mailTimer = setInterval(sendQueued, interval);
   mailTimer.unref();
+  backgroundTimers.add(mailTimer);
   void sendQueued();
 }
 app.use(
@@ -540,9 +560,14 @@ if (
 )
   throw Error('Invalid studio scheduler interval.');
 if (cadence) {
-  const timer = setInterval(tick, cadence);
+  const runScheduledWork = () =>
+    trackBackgroundTask(tick).catch(() =>
+      console.error('Invoice Studio scheduled processing failed.'),
+    );
+  const timer = setInterval(runScheduledWork, cadence);
   timer.unref();
-  void tick();
+  backgroundTimers.add(timer);
+  void runScheduledWork();
 }
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -582,6 +607,44 @@ app.use((req, res) => {
     return res.status(404).sendFile(site + '404.html');
   res.sendStatus(404);
 });
-app.listen(port, process.env.HOST || '127.0.0.1', () =>
-  console.log('TitanByte is listening on port ' + port),
-);
+const shutdownGraceMs = Number(process.env.SHUTDOWN_GRACE_MS || 30000);
+if (
+  !Number.isSafeInteger(shutdownGraceMs) ||
+  shutdownGraceMs < 1000 ||
+  shutdownGraceMs > 300000
+)
+  throw new Error('Invalid shutdown grace period.');
+const server = app.listen(port, process.env.HOST || '127.0.0.1', () => {
+  console.log('TitanByte is listening on port ' + port);
+  let shutdownStarted = false;
+  const shutdown = (signal) => {
+    if (shutdownStarted) {
+      server.closeAllConnections?.();
+      process.exit(1);
+    }
+    shutdownStarted = true;
+    console.log(`Received ${signal}; draining requests and background work.`);
+    void drainServer({
+      server,
+      timers: backgroundTimers,
+      backgroundTasks,
+      stopComponents: shutdownComponents,
+      closeDatabase: () => db.close(),
+      graceMs: shutdownGraceMs,
+    })
+      .then((drained) => {
+        if (!drained) {
+          console.error('Shutdown grace period expired.');
+          process.exit(1);
+        }
+        console.log('Shutdown complete.');
+      })
+      .catch(() => {
+        console.error('Graceful shutdown failed.');
+        server.closeAllConnections?.();
+        process.exit(1);
+      });
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+});

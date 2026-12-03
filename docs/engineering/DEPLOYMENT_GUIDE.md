@@ -11,6 +11,7 @@ This guide describes the current source configuration only. No host, production 
 - Set `NODE_ENV=production` only when serving HTTPS; the session cookie's `Secure` attribute depends on it.
 - Set `TRUST_SINGLE_PROXY=1` only when exactly one trusted reverse proxy fronts the app. Rate limiting and origin checks require correct proxy configuration.
 - `STUDIO_JOB_INTERVAL_MS` controls existing recurring work (default 60 seconds; `0` disables its worker).
+- `SHUTDOWN_GRACE_MS` controls SIGTERM/SIGINT drain time (default 30 seconds; allowed range 1–300 seconds). Set the service/container stop timeout longer than this grace period; for Docker, use `docker stop --time 35 <container>` with the default setting.
 - Online enquiry collection is off by default. Enable it only after review using `ENQUIRY_INTAKE_ENABLED=true`, `ENQUIRY_PRIVACY_NOTICE_VERSION=<approved-version>`, and `ENQUIRY_RETENTION_DAYS=<approved-1-to-3650-days>`. Define backup expiration separately.
 
 `GET /healthz` checks SQLite readiness. Before traffic, run migrations from the matching source version, confirm writable persistent storage, perform an encrypted SQLite backup and restore validation, verify SMTP/Cloudflare/hosting controls through their own approved procedures, and test account recovery and operational alerting. Staff enquiry SMTP delivery is implemented but gated; see [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md). Pending outbox rows remain queued while the worker is disabled.

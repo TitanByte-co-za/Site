@@ -39,6 +39,7 @@ export function installMeet(app, db, account, env = process.env) {
   const queues = new Map(),
     streams = new Map(),
     chat = new Map(),
+    sweepTasks = new Set(),
     limits = createRateLimiter();
   let healthy = null,
     errors = 0,
@@ -549,7 +550,7 @@ export function installMeet(app, db, account, env = process.env) {
     streams.set(r.id, group);
     res.set({ 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
-    const client = { id: p.id, req, res };
+    const client = { id: p.id, req, res, timer: null };
     group.add(client);
     res.write('data: ' + JSON.stringify(state(r, p)) + '\n\n');
     const timer = setInterval(() => {
@@ -571,6 +572,7 @@ export function installMeet(app, db, account, env = process.env) {
           p.id,
         );
     }, 20000);
+    client.timer = timer;
     res.on('close', () => {
       clearInterval(timer);
       group.delete(client);
@@ -1269,8 +1271,29 @@ export function installMeet(app, db, account, env = process.env) {
       sweeping = false;
     }
   }
-  const timer = setInterval(sweep, media ? 5000 : 60000);
+  const runSweep = () => {
+    const task = sweep();
+    sweepTasks.add(task);
+    void task.then(
+      () => sweepTasks.delete(task),
+      () => sweepTasks.delete(task),
+    );
+    return task;
+  };
+  const timer = setInterval(runSweep, media ? 5000 : 60000);
   timer.unref();
-  void sweep();
-  return { close: () => clearInterval(timer) };
+  void runSweep();
+  return {
+    close: async () => {
+      clearInterval(timer);
+      for (const group of streams.values()) {
+        for (const client of group) {
+          clearInterval(client.timer);
+          if (!client.res.writableEnded) client.res.end();
+        }
+      }
+      streams.clear();
+      await Promise.allSettled([...sweepTasks]);
+    },
+  };
 }

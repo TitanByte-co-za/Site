@@ -1241,6 +1241,7 @@ export function installCompanyOperations(
     });
     res.json({ id, revokedSessions: count });
   });
+  return { close: () => clearInterval(retentionTimer) };
 }
 
 export function assignCompanyRole(db, uid, role) {
