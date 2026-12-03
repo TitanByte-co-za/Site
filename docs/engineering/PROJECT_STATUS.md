@@ -26,7 +26,7 @@ Restricted suspension to actual staff accounts, tested that suspended staff cann
 
 ## Latest verification (2026-12-03)
 
-Pa11y 9.1.1 WCAG 2.1 AA checks now cover all 26 public static HTML routes: an account-page autocomplete type mismatch was fixed and the route re-check is clean. axe-core checks on the homepage, services, contact and pricing are clean. Playwright mobile keyboard simulation also covers the skip link, navigation toggle, primary contact controls and the opened optional disclosure. The optional disclosure's business, budget and requirements controls are keyboard reachable in the simulated tab sequence; no screen-reader certification was performed. Performance, viewport and Lighthouse results are recorded in [TEST_REPORT.md](TEST_REPORT.md). The local test servers used for this pass have been stopped.
+Pa11y 9.1.1 WCAG 2.1 AA checks now cover all 26 public static HTML routes: an account-page autocomplete type mismatch was fixed and the route re-check is clean. axe-core checks on the homepage, services, contact and pricing are clean. Account Lighthouse audits on desktop and mobile scored 100 for accessibility and best practices; the 69 SEO score reflects its intentional `noindex` directive. Playwright mobile keyboard simulation also covers the skip link, navigation toggle, primary contact controls and the opened optional disclosure. The optional disclosure's business, budget and requirements controls are keyboard reachable in the simulated tab sequence; no screen-reader certification was performed. Performance, viewport and Lighthouse results are recorded in [TEST_REPORT.md](TEST_REPORT.md). The local test servers used for this pass have been stopped.
 
 ## In progress / blocked
 
