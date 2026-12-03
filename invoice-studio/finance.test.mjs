@@ -2915,16 +2915,41 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .waitFor();
     const quoteSearch = page.locator('#quote-search'),
       quoteStatus = page.locator('#quote-status');
-    await quoteSearch.fill('no matching quote');
-    await page
-      .locator('#quote-list')
-      .getByText('No quote drafts match these filters.')
-      .waitFor();
+    let releaseSlowSearch, startSlowSearch;
+    const slowSearchStarted = new Promise((resolve) => {
+      startSlowSearch = resolve;
+    });
+    await page.route(
+      /\/api\/company\/admin\/quotes\?q=slow-query$/,
+      async (route) => {
+        startSlowSearch();
+        await new Promise((resolve) => {
+          releaseSlowSearch = resolve;
+        });
+        await route.continue();
+      },
+    );
+    const slowSearchResponse = page.waitForResponse((response) =>
+      response.url().endsWith('?q=slow-query'),
+    );
+    await quoteSearch.fill('slow-query');
+    await slowSearchStarted;
     await quoteSearch.fill('Internal website estimate');
     await page
       .locator('#quote-list')
       .getByText('Internal website estimate')
       .waitFor();
+    releaseSlowSearch();
+    await slowSearchResponse;
+    await page.waitForTimeout(50);
+    assert.equal(
+      await page
+        .locator('#quote-list')
+        .getByText('No quote drafts match these filters.')
+        .count(),
+      0,
+    );
+    await page.unroute(/\/api\/company\/admin\/quotes\?q=slow-query$/);
     await quoteStatus.selectOption('review');
     await page
       .locator('#quote-list')

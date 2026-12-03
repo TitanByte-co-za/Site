@@ -2,6 +2,7 @@ const status = document.querySelector('#admin-status');
 const summary = document.querySelector('#admin-summary');
 const list = document.querySelector('#enquiry-list');
 let canManageQuoteDrafts = false;
+let quoteRenderSequence = 0;
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -176,15 +177,23 @@ function draftForm(customer, quote = null) {
 async function drawQuotes() {
   const host = document.querySelector('#quote-list');
   if (!host) return;
+  const sequence = ++quoteRenderSequence;
   const query = document.querySelector('#quote-search')?.value.trim() || '',
     state = document.querySelector('#quote-status')?.value || '',
     params = new URLSearchParams();
   if (query) params.set('q', query);
   if (state) params.set('status', state);
   const queryString = params.toString(),
-    { quotes } = await request(
-      '/quotes' + (queryString ? '?' + queryString : ''),
-    );
+    path = '/quotes' + (queryString ? '?' + queryString : '');
+  let data;
+  try {
+    data = await request(path);
+  } catch (error) {
+    if (sequence !== quoteRenderSequence) return;
+    throw error;
+  }
+  if (sequence !== quoteRenderSequence) return;
+  const { quotes } = data;
   if (!quotes.length) {
     host.innerHTML =
       query || state
