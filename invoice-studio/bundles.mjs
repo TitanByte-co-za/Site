@@ -50,7 +50,12 @@ function packCycle(addon, date) {
 export function signatureAllowance(db, uid, date = today()) {
   const shared = allowance(db, uid, date);
   const addon = activeAddons(db, uid, shared.plan.key, date).signature;
-  const cycle = addon ? packCycle(addon, date) : null;
+  const generation = db
+    .prepare('SELECT generation FROM signature_addon_generations WHERE uid=?')
+    .get(uid)?.generation;
+  const cycle = addon
+    ? packCycle(addon, date) + (generation ? ':' + generation : '')
+    : null;
   const spent = cycle
     ? db
         .prepare(

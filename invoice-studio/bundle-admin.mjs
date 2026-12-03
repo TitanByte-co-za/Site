@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { addMonths, subscription, today, transact } from './plans.mjs';
 import { validDate } from './records.mjs';
@@ -38,7 +39,13 @@ try {
         'SELECT starts,ends FROM subscription_addons WHERE uid=? AND kind=?',
       )
       .get(user.id, kind);
-    const starts = previous?.ends > date ? previous.starts : date;
+    const active = previous?.ends > date;
+    const starts = active ? previous.starts : date;
+    if (kind === 'signature' && !active)
+      db.prepare(
+        `INSERT INTO signature_addon_generations(uid,generation) VALUES(?,?)
+        ON CONFLICT(uid) DO UPDATE SET generation=excluded.generation`,
+      ).run(user.id, randomUUID());
     const ends = [end || addMonths(date, 1), renewal].filter(Boolean).sort()[0];
     db.prepare(
       `INSERT INTO subscription_addons VALUES(?,?,?,?,?) ON CONFLICT(uid,kind)

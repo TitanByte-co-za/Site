@@ -871,7 +871,7 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
       restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
-      18,
+      19,
     );
     assert.equal(
       restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
@@ -3369,6 +3369,32 @@ test('reactivating an expired Signature pack starts a fresh credit cycle', async
   assert.equal(addon.starts, date);
   assert.equal(addon.ends, addMonths(date, 1));
   assert.equal(signatureAllowance(ctx.db, user.id, date).extra, 25);
+
+  const originalCycle = signatureAllowance(ctx.db, user.id, date).cycle;
+  priorExport.run(user.id, originalCycle, '2000-01-01T00:00:00.000Z');
+  const removal = spawnSync(
+    process.execPath,
+    ['bundle-admin.mjs', user.username, 'signature', 'remove'],
+    {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+      env: { ...process.env, DATA_DIR: ctx.data, NODE_ENV: 'test' },
+    },
+  );
+  assert.equal(removal.status, 0, removal.stderr);
+  const sameDayReactivation = spawnSync(
+    process.execPath,
+    ['bundle-admin.mjs', user.username, 'signature', 'activate'],
+    {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+      env: { ...process.env, DATA_DIR: ctx.data, NODE_ENV: 'test' },
+    },
+  );
+  assert.equal(sameDayReactivation.status, 0, sameDayReactivation.stderr);
+  const reactivated = signatureAllowance(ctx.db, user.id, date);
+  assert.notEqual(reactivated.cycle, originalCycle);
+  assert.equal(reactivated.extra, 25);
 
   ctx.db
     .prepare(

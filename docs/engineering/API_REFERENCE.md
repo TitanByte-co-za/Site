@@ -28,7 +28,7 @@ These routes are mounted below `/api/studio` and require a signed-in account. Bu
 ## Email Signature Studio APIs
 
 - `GET /tools/email-signature-studio/api/account` returns feature availability and the caller's signature allowance; anonymous visitors receive the public free-tier balance without an account identity.
-- `POST /tools/email-signature-studio/api/official-html` requires a signed-in account and same-origin JSON request. It generates official signature HTML and is limited to 18 requests per account per minute. Each new request ID spends the applicable signature credit; retrying the same account and request ID with identical content returns the prior export without another charge, including retries after Johannesburg midnight.
+- `POST /tools/email-signature-studio/api/official-html` requires a signed-in account and same-origin JSON request. It generates official signature HTML and is limited to 18 requests per account per minute. Each new request ID spends the applicable signature credit. A retry with the same account, request ID and content is recognized without another charge, including after Johannesburg midnight. The server regenerates the HTML using the account's current watermark entitlement, so retry output can differ after an entitlement change.
 
 ## TitanByte Meet APIs
 
