@@ -99,7 +99,7 @@ p{font-size:16px;line-height:1.75;color:var(--muted)}
 .sidebar div{padding:10px;border-radius:6px;margin-bottom:5px}
 .sidebar div:first-child{background:#164dff;color:white}
 .dash-main{padding:22px;color:white}
-.dash-main h3{font-size:19px}
+.dash-main .dash-heading{font-size:19px;font-weight:700;margin-block:1em}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .metric{background:#ffffff0e;border:1px solid #ffffff13;border-radius:10px;padding:13px}
 .metric strong{display:block;font-size:clamp(18px,3vw,27px);margin:10px 0 0}
