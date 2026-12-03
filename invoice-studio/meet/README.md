@@ -51,6 +51,9 @@ To configure an external Chrome executable use `CHROMIUM_PATH`. Set `MEET_TEST_S
 
 All JSON routes are under `/api/meet`. Errors return HTTP status with `code` and `error`. Mutations require JSON and accept only same-origin browser requests.
 
+GET /api/meet/health returns pp, configured, and media. pp reports that the gateway route is responding; it does not mean the media service is ready. configured reports whether LiveKit settings are present. media is 
+ull when media is unconfigured or has not yet completed a health check, 	rue after a successful check, and alse after a failed check.
+
 | Method and route | Function |
 |---|---|
 | GET /health, /account | Media configuration and health, signed-in capabilities |
