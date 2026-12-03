@@ -194,6 +194,24 @@ test('public legal pages disclose draft status and unverified supplier particula
   assert.match(terms,/Verified supplier particulars are not included in this draft/);
 });
 
+test('public name controls explicitly use text types for their autocomplete tokens',async t=>{
+  const ctx=await start(t);
+  const {chromium}=await import('playwright');
+  const {existsSync}=await import('node:fs');
+  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
+  try{
+    const page=await browser.newPage();
+    for(const [path,selectors] of [
+      ['/account/',['input[name="username"][autocomplete="username"]','input[name="name"][autocomplete="name"]']],
+      ['/contact/',['input[name="Name"][autocomplete="name"]','input[name="Business"][autocomplete="organization"]']]
+    ]){
+      await page.goto(ctx.origin+path);
+      for(const selector of selectors) assert.equal(await page.locator(selector).getAttribute('type'),'text',`${path} ${selector}`);
+    }
+  }finally{await browser.close();}
+});
+
 test('staff enquiry queue renders visitor markup as text without executing it',async t=>{
   const ctx=await start(t,{enquiryEnabled:true});
   const staff=await ctx.user('xss-review-admin');
