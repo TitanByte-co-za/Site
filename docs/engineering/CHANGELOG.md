@@ -6,6 +6,7 @@
 
 - Add an operator restore command that validates a SQLite snapshot and creates `studio.sqlite` only in a new or empty private data directory; reject corrupt backups, symlink targets and overwrites.
 - Restore through SQLite's online backup API so committed WAL transactions are included; validate required tables, contiguous migration history and schema structure against the recorded migrations.
+- Harden backup publication by rejecting symlinked or multiply-linked database sources, rechecking source and destination identity and permissions, and publishing with no-overwrite semantics. Reject unsafe restore parents before creating the requested destination.
 - Add migration 017 with an expiry index for account sessions and purge expired sessions during scheduled maintenance.
 - Add a role-gated, cursor-paginated quote history endpoint and dashboard view for immutable draft snapshots; keep history read-only and bounded to 20 versions per page.
 - Add optional fixed discounts, currency, VAT rate and expiry to quote drafts; calculate the draft VAT base from the explicitly entered discount and keep authority and tax treatment unapproved.

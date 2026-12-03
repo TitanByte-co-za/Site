@@ -41,6 +41,27 @@ function resolveThroughExistingAncestor(candidate) {
   return resolve(realpathSync(existingPath), relative(existingPath, candidate));
 }
 
+function assertTrustedParent(candidate) {
+  let parent = dirname(candidate);
+  while (!existsSync(parent)) {
+    const ancestor = dirname(parent);
+    if (ancestor === parent)
+      throw new Error('The restore directory has no existing parent.');
+    parent = ancestor;
+  }
+  const parentStats = lstatSync(realpathSync(parent));
+  if (!parentStats.isDirectory())
+    throw new Error('The restore directory parent must be a real directory.');
+  if (
+    process.platform !== 'win32' &&
+    (parentStats.mode & 0o022) !== 0 &&
+    (parentStats.mode & 0o1000) === 0
+  )
+    throw new Error(
+      'The restore directory must have a trusted parent or a sticky-bit parent.',
+    );
+}
+
 function quoteIdentifier(identifier) {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
@@ -204,6 +225,7 @@ export async function restoreDatabaseBackup(backupPath, dataDirectory) {
   );
   if (publicRootsReal.some((root) => isWithin(root, destination)))
     throw new Error('The restore directory must be outside public web roots.');
+  assertTrustedParent(destination);
 
   const sourceDatabase = new DatabaseSync(realpathSync(source), {
     readOnly: true,
@@ -237,13 +259,7 @@ export async function restoreDatabaseBackup(backupPath, dataDirectory) {
       throw new Error(
         'The restore directory must not grant group or other access.',
       );
-    if (process.platform !== 'win32') {
-      const parentStats = lstatSync(dirname(destinationRealPath));
-      if ((parentStats.mode & 0o022) !== 0 && (parentStats.mode & 0o1000) === 0)
-        throw new Error(
-          'The restore directory must have a trusted parent or a sticky-bit parent.',
-        );
-    }
+    assertTrustedParent(destinationRealPath);
 
     const suffix = randomBytes(8).toString('hex');
     const temporaryPath = join(
