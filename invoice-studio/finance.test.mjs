@@ -212,6 +212,39 @@ test('public name controls explicitly use text types for their autocomplete toke
   }finally{await browser.close();}
 });
 
+test('browser: contact enquiry controls remain keyboard reachable through optional details',async t=>{
+  const ctx=await start(t);
+  const {chromium}=await import('playwright');
+  const {existsSync}=await import('node:fs');
+  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    await page.goto(ctx.origin+'/contact/');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement.matches('.skip')),true,'first Tab should focus the skip link');
+    let summaryFocused=false;
+    for(let i=0;i<30;i++){
+      await page.keyboard.press('Tab');
+      if(await page.locator('details.plan-details > summary').evaluate(element=>element===document.activeElement)){
+        summaryFocused=true;
+        break;
+      }
+    }
+    assert.equal(summaryFocused,true,'Tab sequence should reach the optional-details disclosure');
+    await page.keyboard.press('Enter');
+    await page.locator('input[name="Business"]').waitFor({state:'visible'});
+    await page.waitForTimeout(150);
+    const expected=[['Business','input'],['Budget','select'],['Requirements','textarea']];
+    for(const [name,tag] of expected){
+      await page.keyboard.press('Tab');
+      assert.deepEqual(await page.evaluate(()=>({name:document.activeElement.name,tag:document.activeElement.tagName.toLowerCase()})),{name,tag},`${name} should follow in keyboard order`);
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineWidth),'3px',`${name} should show its focus indicator`);
+    }
+    assert.equal(await page.locator('input[name="website"]').evaluate(element=>element.tabIndex),-1,'honeypot must remain out of the tab order');
+  }finally{await browser.close();}
+});
+
 test('staff enquiry queue renders visitor markup as text without executing it',async t=>{
   const ctx=await start(t,{enquiryEnabled:true});
   const staff=await ctx.user('xss-review-admin');
