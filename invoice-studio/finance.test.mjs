@@ -2211,6 +2211,85 @@ test('company enquiry intake is disabled unless explicitly configured', async (t
   );
 });
 
+test('quote calculations accept the safe-integer limit and reject subtotal or VAT overflow', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  const enquiry = await ctx.call('/api/company/enquiries', {
+    body: {
+      name: 'Boundary Test',
+      email: 'boundary@example.test',
+      phone: '',
+      service: 'Web Development',
+      goal: 'Build something new',
+      business: 'Boundary Test Co',
+      budget: 'Not yet determined',
+      requirements: 'Synthetic arithmetic test only',
+      privacyAcknowledged: true,
+      privacyNoticeVersion: 'test-notice-1',
+    },
+  });
+  assert.equal(enquiry.status, 201);
+  const staff = await ctx.user('quote-boundary-staff');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(staff.id, new Date().toISOString());
+  const converted = await ctx.call(
+    '/api/company/admin/enquiries/' + enquiry.data.id,
+    { cookie: staff.cookie, method: 'PATCH', body: { status: 'converted' } },
+  );
+  assert.equal(converted.status, 200);
+  const quoteUrl =
+    '/api/company/admin/customers/' + converted.data.customerId + '/quotes';
+  const boundaryLines = [
+    {
+      description: 'Primary amount',
+      quantityMilli: 1000,
+      unitPriceCents: 9_000_000_000_000_000,
+    },
+    {
+      description: 'Remainder',
+      quantityMilli: 1000,
+      unitPriceCents: 7_199_254_740_991,
+    },
+  ];
+  const exactLimit = await ctx.call(quoteUrl, {
+    cookie: staff.cookie,
+    body: {
+      title: 'Safe integer limit',
+      vatRateBps: 0,
+      lineItems: boundaryLines,
+    },
+  });
+  assert.equal(exactLimit.status, 201, JSON.stringify(exactLimit.data));
+  assert.equal(exactLimit.data.subtotalCents, Number.MAX_SAFE_INTEGER);
+  assert.equal(exactLimit.data.vatCents, 0);
+  assert.equal(exactLimit.data.totalCents, Number.MAX_SAFE_INTEGER);
+
+  const subtotalOverflow = await ctx.call(quoteUrl, {
+    cookie: staff.cookie,
+    body: {
+      title: 'Subtotal overflow',
+      vatRateBps: 0,
+      lineItems: [
+        ...boundaryLines,
+        {
+          description: 'One more cent',
+          quantityMilli: 1000,
+          unitPriceCents: 1,
+        },
+      ],
+    },
+  });
+  assert.equal(subtotalOverflow.status, 400);
+
+  const vatOverflow = await ctx.call(quoteUrl, {
+    cookie: staff.cookie,
+    body: { title: 'VAT overflow', vatRateBps: 1, lineItems: boundaryLines },
+  });
+  assert.equal(vatOverflow.status, 400);
+});
+
 test('browser: staff converts an enquiry and creates an unapproved quote draft', async (t) => {
   const ctx = await start(t, { enquiryEnabled: true });
   const { chromium } = await import('playwright');

@@ -8,6 +8,8 @@ Ran `npm test --prefix invoice-studio` with self-hosted LiveKit v1.13.11 bound t
 
 A subsequent full-suite run on 3 December used the updated branch and again passed all 35 tests with zero failures and zero skips against the same checksum-verified LiveKit v1.13.11 Windows amd64 binary. The server bound only to 127.0.0.1; the media test passed between independent Chromium browser contexts. This run validates the new shared password-hash limiter alongside the prior app and media coverage. It still does not verify physical screen selection, public signaling/ingress, TURN relay, or production network behavior.
 
+On 3 December, the current branch's dedicated `npm run test:meet --prefix invoice-studio` run passed all 3 Meet tests with zero failures and zero skips, including `real self-hosted media between independent browsers`. It used the checksum-verified LiveKit v1.13.11 Windows amd64 binary bound only to `127.0.0.1:7880`; test server state and logs were kept outside the preserved `work/` directory. The temporary SFU was stopped after the run, and port 7880 was confirmed closed. The latest full Windows suite passed 47 of 50 tests, with 3 skips: two POSIX-only checks and optional LiveKit media when no endpoint is configured. It still does not verify physical screen selection, public signaling/ingress, TURN relay, or production network behavior.
+
 ## Acceptance matrix
 
 | Requested check | Result | Evidence |
