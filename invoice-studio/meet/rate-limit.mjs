@@ -15,30 +15,39 @@ export function createRateLimiter({
     nextCapacityPurgeAt = Math.max(nextCapacityPurgeAt, at + purgeIntervalMs);
     return removed;
   };
+  const take = (key, { limit, windowMs = 60000 }) => {
+    const at = clock();
+    let entry = entries.get(key);
+    if (entry && entry.until <= at) {
+      entries.delete(key);
+      entry = null;
+    }
+    if (!entry && entries.size >= maxKeys) {
+      if (at >= nextCapacityPurgeAt) purgeExpired(at);
+      if (entries.size >= maxKeys) return null;
+    }
+    entry ??= { count: 0, until: at + windowMs };
+    if (entry.count >= limit) return null;
+    entry.count++;
+    entries.set(key, entry);
+    return entry;
+  };
   return {
     purgeExpired,
-    release(key) {
-      const entry = entries.get(key);
-      if (!entry || entry.count <= 0) return false;
-      entry.count--;
-      return true;
+    reserve(key, options) {
+      const entry = take(key, options);
+      if (!entry) return null;
+      let released = false;
+      return () => {
+        if (released) return false;
+        released = true;
+        if (entries.get(key) !== entry || entry.count <= 0) return false;
+        entry.count--;
+        return true;
+      };
     },
-    hit(key, { limit, windowMs = 60000 }) {
-      const at = clock();
-      let entry = entries.get(key);
-      if (entry && entry.until <= at) {
-        entries.delete(key);
-        entry = null;
-      }
-      if (!entry && entries.size >= maxKeys) {
-        if (at >= nextCapacityPurgeAt) purgeExpired(at);
-        if (entries.size >= maxKeys) return false;
-      }
-      entry ??= { count: 0, until: at + windowMs };
-      if (entry.count >= limit) return false;
-      entry.count++;
-      entries.set(key, entry);
-      return true;
+    hit(key, options) {
+      return Boolean(take(key, options));
     },
   };
 }

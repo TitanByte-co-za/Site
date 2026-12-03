@@ -299,9 +299,12 @@ app.post('/api/auth/:mode', async (req, res) => {
   const { mode } = req.params;
   if (!['register', 'login'].includes(mode)) return res.sendStatus(404);
   const now = Date.now();
-  if (!attempts.hit(req.ip, { limit: 15, windowMs: 600_000 }))
+  const releaseAttempt = attempts.reserve(req.ip, {
+    limit: 15,
+    windowMs: 600_000,
+  });
+  if (!releaseAttempt)
     return res.status(429).json({ error: 'Try again in a few minutes.' });
-  const releaseAttempt = () => attempts.release(req.ip);
   const username =
     typeof req.body?.username === 'string'
       ? req.body.username.trim().toLowerCase()

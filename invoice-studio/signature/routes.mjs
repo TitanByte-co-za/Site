@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { clean, assetURL } from './public/model.mjs';
 import { compile } from './public/email.mjs';
 import { today, transact, WorkspaceError } from '../plans.mjs';
+import { createRateLimiter } from '../meet/rate-limit.mjs';
 
 import { signatureAllowance, spendSignatureCredit } from '../bundles.mjs';
 
@@ -32,7 +33,7 @@ export function installSignatureStudio(app, db, account) {
   const saveClaim = db.prepare(
     'INSERT INTO signature_claims (uid,day,request_id,digest) VALUES (?,?,?,?)',
   );
-  const recent = new Map();
+  const recent = createRateLimiter({ maxKeys: 5000 });
   router.use((req, res, next) => {
     res.set({
       'Content-Security-Policy': policy,
@@ -74,16 +75,10 @@ export function installSignatureStudio(app, db, account) {
           .json({ error: 'Start the export from the TitanByte site.' });
       if (!req.is('application/json'))
         return res.status(415).json({ error: 'Use application/json.' });
-      const at = Date.now();
-      for (const [id, entry] of recent)
-        if (entry.until <= at) recent.delete(id);
-      const entry = recent.get(user.id) ?? { count: 0, until: at + 60000 };
-      if (entry.count >= 18 || (!recent.has(user.id) && recent.size >= 5000))
+      if (!recent.hit(user.id, { limit: 18, windowMs: 60000 }))
         return res
           .status(429)
           .json({ error: 'Too many export requests. Try again shortly.' });
-      entry.count++;
-      recent.set(user.id, entry);
       req.signatureUser = user;
       next();
     },

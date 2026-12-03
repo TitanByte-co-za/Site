@@ -37,17 +37,32 @@ test('bounded rate limiter refreshes an expired key and enforces its window', ()
   assert.equal(rate.hit('visitor', { limit: 2, windowMs: 100 }), true);
 });
 
-test('bounded rate limiter releases a rejected attempt without changing its window', () => {
+test('bounded rate limiter releases a reservation without changing its window', () => {
   let at = 1000;
   const rate = createRateLimiter({ maxKeys: 1, clock: () => at });
-  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
-  assert.equal(rate.release('visitor'), true);
+  const release = rate.reserve('visitor', { limit: 1, windowMs: 100 });
+  assert.equal(typeof release, 'function');
+  assert.equal(release(), true);
+  assert.equal(release(), false);
   at = 1050;
   assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
-  assert.equal(rate.release('missing'), false);
   at = 1099;
   assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), false);
   at = 1100;
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
+});
+
+test('bounded rate limiter cannot release a replacement window through a stale reservation', () => {
+  let at = 1000;
+  const rate = createRateLimiter({ maxKeys: 1, clock: () => at });
+  const releaseOld = rate.reserve('visitor', { limit: 1, windowMs: 100 });
+  at = 1100;
+  const releaseCurrent = rate.reserve('visitor', { limit: 1, windowMs: 100 });
+  assert.equal(typeof releaseOld, 'function');
+  assert.equal(typeof releaseCurrent, 'function');
+  assert.equal(releaseOld(), false);
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), false);
+  assert.equal(releaseCurrent(), true);
   assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
 });
 

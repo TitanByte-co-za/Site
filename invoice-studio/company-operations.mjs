@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { transact } from './plans.mjs';
+import { createRateLimiter } from './meet/rate-limit.mjs';
 
 const services = new Set([
   'Web Development',
@@ -129,7 +130,7 @@ export function installCompanyOperations(
     Number.isSafeInteger(retentionDays) &&
     retentionDays >= 1 &&
     retentionDays <= 3650;
-  const attempts = new Map();
+  const attempts = createRateLimiter({ maxKeys: 5000 });
   app.get('/api/company/enquiries/config', (_req, res) =>
     res.json({
       enabled: configured,
@@ -144,17 +145,11 @@ export function installCompanyOperations(
       });
     if (clean(req.body?.website, 120))
       return res.status(200).json({ reference: null });
-    const now = Date.now();
-    for (const [key, value] of attempts)
-      if (value.until <= now) attempts.delete(key);
     const key = req.ip || 'unknown';
-    const entry = attempts.get(key) || { count: 0, until: now + 600_000 };
-    if (entry.count >= 5 || (!attempts.has(key) && attempts.size >= 5000))
+    if (!attempts.hit(key, { limit: 5, windowMs: 600_000 }))
       return res
         .status(429)
         .json({ error: 'Please wait before submitting another enquiry.' });
-    entry.count++;
-    attempts.set(key, entry);
     const b = req.body || {};
     const name = clean(b.name, 100),
       email = clean(b.email, 254),
