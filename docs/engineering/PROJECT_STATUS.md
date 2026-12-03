@@ -24,6 +24,10 @@ Added migration `013-account-suspension.sql`; admin/super-admin status controls 
 
 Restricted suspension to actual staff accounts, tested that suspended staff cannot receive new assignments while their historical enquiries remain editable, and moved offline role bootstrap's last-super-admin check into its transaction.
 
+## Latest verification (2026-12-03)
+
+The latest local accessibility pass added axe-core/Pa11y zero-issue checks on contact and pricing and a Playwright mobile keyboard simulation for the skip link, navigation toggle and primary contact controls. The project-details disclosure subfields still need a complete manual keyboard check; no screen-reader certification was performed. Performance, viewport and Lighthouse results are recorded in [TEST_REPORT.md](TEST_REPORT.md). The local test servers used for this pass have been stopped.
+
 ## In progress / blocked
 
 CRM prospect management now exists for converted enquiries, with expiring project metadata, but standalone customers, project documents, communications and full CRM workflows are incomplete. Quote drafts have an internal-only PDF; approved quote numbering, legal terms, customer delivery and acceptance are intentionally not implemented. Intake configuration must be approved before use with real visitors; staff accounts still need approved identities and role assignments. MFA, password reset, quote/VAT/legal approval, Afrihost SMTP values and sender/recipient details remain open. Failed and uncertain internal alerts can now be queued for an audited manual retry, but uncertain delivery still needs administrator judgment and may duplicate a message. Hosting and production deployment remain unselected and explicitly gated.
