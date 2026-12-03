@@ -186,7 +186,67 @@ async function drawQuotes() {
                 currency: quote.currency,
               }).format((quote.totalCents ?? quote.subtotalCents) / 100)
             : 'Calculated amount · currency unset';
-      card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button><p role="status"></p><div></div>`;
+      card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button> <button class="btn secondary" type="button" data-history>Version history</button><p role="status"></p><div></div><div data-version-history></div>`;
+      card
+        .querySelector('[data-history]')
+        .addEventListener('click', async (event) => {
+          const button = event.currentTarget,
+            history = card.querySelector('[data-version-history]'),
+            message = card.querySelector('[role="status"]');
+          button.disabled = true;
+          try {
+            const loadVersions = async (before = null) => {
+              const query = new URLSearchParams({ limit: '10' });
+              if (before !== null) query.set('before', String(before));
+              const page = await request(
+                `/quotes/${quote.id}/versions?${query}`,
+              );
+              for (const version of page.versions) {
+                const snapshot = version.snapshot,
+                  details = document.createElement('details'),
+                  summary = document.createElement('summary'),
+                  body = document.createElement('div'),
+                  heading = document.createElement('p'),
+                  lineList = document.createElement('ul');
+                summary.textContent = `Saved ${new Date(version.createdAt).toLocaleString()}`;
+                heading.textContent = `Title: ${snapshot.title}; currency: ${snapshot.currency || 'unset'}; VAT rate: ${snapshot.vat_rate_bps === null ? 'unset' : `${snapshot.vat_rate_bps} basis points`}; subtotal (minor units): ${snapshot.subtotal_cents ?? 'unset'}; VAT (minor units): ${snapshot.vat_cents ?? 'unset'}; total (minor units): ${snapshot.total_cents ?? 'unset'}; expiry: ${snapshot.expires_on || 'unset'}`;
+                for (const line of snapshot.lines || []) {
+                  const item = document.createElement('li');
+                  item.textContent = `${line.description} · quantity ${line.quantityMilli / 1000} · unit price (minor units): ${line.unitPriceCents ?? 'unset'}`;
+                  lineList.append(item);
+                }
+                body.append(heading, lineList);
+                details.append(summary, body);
+                history.append(details);
+              }
+              if (page.nextBefore !== null) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'btn secondary';
+                more.textContent = 'Load earlier versions';
+                more.addEventListener('click', async () => {
+                  more.disabled = true;
+                  try {
+                    more.remove();
+                    await loadVersions(page.nextBefore);
+                  } catch (error) {
+                    showMessage(message, error.message);
+                    more.disabled = false;
+                    history.append(more);
+                  }
+                });
+                history.append(more);
+              }
+            };
+            history.replaceChildren();
+            await loadVersions();
+            showMessage(message, 'Saved draft versions loaded.');
+          } catch (error) {
+            showMessage(message, error.message);
+          } finally {
+            button.disabled = false;
+          }
+        });
       card
         .querySelector('[data-edit]')
         .addEventListener('click', async (event) => {

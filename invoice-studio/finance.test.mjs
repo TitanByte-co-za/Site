@@ -1665,6 +1665,43 @@ test('company enquiries require configured privacy acceptance and are visible on
   });
   assert.equal(priced.data.subtotalCents, 400000);
   assert.equal(priced.data.totalCents, null);
+  const versionsPath =
+    '/api/company/admin/quotes/' + draft.data.id + '/versions';
+  assert.equal((await ctx.call(versionsPath + '?limit=1')).status, 401);
+  const latestVersion = await ctx.call(versionsPath + '?limit=1', {
+    cookie: staff.cookie,
+  });
+  assert.equal(latestVersion.status, 200);
+  assert.equal(latestVersion.data.versions.length, 1);
+  assert.equal(latestVersion.data.versions[0].snapshot.lines.length, 2);
+  assert.equal(latestVersion.data.versions[0].snapshot.subtotal_cents, 400000);
+  assert.ok(latestVersion.data.nextBefore);
+  const firstVersion = await ctx.call(
+    versionsPath + '?limit=1&before=' + latestVersion.data.nextBefore,
+    { cookie: staff.cookie },
+  );
+  assert.equal(firstVersion.status, 200);
+  assert.equal(firstVersion.data.versions.length, 1);
+  assert.equal(firstVersion.data.versions[0].snapshot.lines.length, 1);
+  assert.equal(firstVersion.data.nextBefore, null);
+  assert.equal(
+    (await ctx.call(versionsPath + '?limit=21', { cookie: staff.cookie }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await ctx.call(versionsPath + '?before=1.5', { cookie: staff.cookie }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/999999/versions', {
+        cookie: staff.cookie,
+      })
+    ).status,
+    404,
+  );
   assert.equal(
     (await ctx.call('/api/company/admin/quotes', { cookie: staff.cookie })).data
       .quotes.length,
@@ -1911,6 +1948,15 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(
     (await ctx.call('/api/company/admin/quotes', { cookie: readonly.cookie }))
       .status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/quotes/' + draft.data.id + '/versions',
+        { cookie: readonly.cookie },
+      )
+    ).status,
     403,
   );
   assert.equal(
@@ -2311,6 +2357,13 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .locator('#quote-list')
       .getByText('Internal website estimate')
       .waitFor();
+    await quoteCard.getByRole('button', { name: 'Version history' }).click();
+    const versionHistory = quoteCard.locator('[data-version-history]');
+    await versionHistory.locator('details').first().waitFor();
+    for (const version of await versionHistory.locator('details').all())
+      await version.locator('summary').click();
+    assert.match(await versionHistory.innerText(), /Initial discovery/);
+    assert.match(await versionHistory.innerText(), /Optional maintenance/);
     const pdfCard = page.locator('#quote-list article').first(),
       creditsBefore = ctx.db
         .prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?')

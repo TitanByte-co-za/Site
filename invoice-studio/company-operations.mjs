@@ -895,11 +895,58 @@ export function installCompanyOperations(
     res.json({
       ...quote,
       approved: false,
-      versions: db
-        .prepare(
-          'SELECT id,author_uid authorUid,created_at createdAt FROM company_quote_versions WHERE quote_id=? ORDER BY id',
-        )
-        .all(quote.id),
+    });
+  });
+  app.get('/api/company/admin/quotes/:id/versions', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canReadCompanyRecords.has(role))
+      return res.status(403).json({ error: 'Company staff access required.' });
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1)
+      return res.status(404).json({ error: 'Quote draft not found.' });
+    if (!db.prepare('SELECT id FROM company_quotes WHERE id=?').get(id))
+      return res.status(404).json({ error: 'Quote draft not found.' });
+    const limitValue = req.query.limit,
+      beforeValue = req.query.before,
+      limit =
+        limitValue === undefined
+          ? 20
+          : typeof limitValue === 'string' && /^\d+$/.test(limitValue)
+            ? Number(limitValue)
+            : Number.NaN,
+      before =
+        beforeValue === undefined
+          ? null
+          : typeof beforeValue === 'string' && /^\d+$/.test(beforeValue)
+            ? Number(beforeValue)
+            : Number.NaN;
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 20 ||
+      (before !== null && (!Number.isSafeInteger(before) || before < 1))
+    )
+      return res.status(400).json({
+        error: 'Use a version page size from 1 to 20 and a positive cursor.',
+      });
+    const rows = db
+      .prepare(
+        `SELECT id,author_uid authorUid,snapshot,created_at createdAt
+        FROM company_quote_versions
+        WHERE quote_id=? AND (? IS NULL OR id<?)
+        ORDER BY id DESC LIMIT ?`,
+      )
+      .all(id, before, before, limit + 1);
+    const hasMore = rows.length > limit,
+      page = rows.slice(0, limit);
+    res.json({
+      versions: page.map(({ snapshot, ...version }) => ({
+        ...version,
+        snapshot: JSON.parse(snapshot),
+      })),
+      nextBefore: hasMore ? page.at(-1).id : null,
     });
   });
   app.get('/api/company/admin/quotes/:id/draft.pdf', async (req, res) => {
