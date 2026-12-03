@@ -49,6 +49,14 @@ DATA_DIR=/data npm run backup:db -- /private-backups/titanbyte
 
 The command verifies SQLite integrity and foreign keys before publishing the uniquely named file. It refuses destinations inside `DATA_DIR` or either public web root and requires owner-only permissions on POSIX. It does not encrypt, upload or expire backups; encrypt and transfer the file only under an approved storage and retention process. On Windows, restrict the destination with filesystem ACLs.
 
+To restore a verified snapshot, stop all writers, keep an incident copy of the existing database, and restore to a new or empty private data directory:
+
+```sh
+npm run restore:db -- /private-backups/titanbyte-2026-12-03.sqlite /private/recovery-data
+```
+
+The restore command validates SQLite integrity, foreign keys, and TitanByte migration history before and after copying. It refuses non-empty directories and public web roots, then atomically creates `studio.sqlite` with private POSIX permissions. It does not replace an existing database or select the matching application version. On Windows, review the target directory's inherited ACLs. Start the matched source version in an isolated recovery environment and verify sign-in and representative records before reopening service.
+
 ```text
 sqlite3 /data/studio.sqlite ".backup '/private-backups/studio-YYYY-MM-DD.sqlite'"
 sqlite3 /private-backups/studio-YYYY-MM-DD.sqlite "PRAGMA integrity_check;"

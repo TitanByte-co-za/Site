@@ -841,6 +841,7 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
   const sourcePath = join(dataDirectory, 'studio.sqlite');
   const source = new DatabaseSync(sourcePath);
   let restored;
+  let restoredProbe;
 
   try {
     source.exec(`
@@ -848,8 +849,10 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       PRAGMA foreign_keys=ON;
       CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
       CREATE TABLE notes(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), body TEXT NOT NULL);
+      CREATE TABLE studio_migrations(name TEXT PRIMARY KEY, applied TEXT NOT NULL);
       INSERT INTO customers VALUES(1, 'Synthetic customer');
       INSERT INTO notes VALUES(1, 1, 'Synthetic backup fixture');
+      INSERT INTO studio_migrations VALUES('001-test.sql', '2026-12-03T00:00:00.000Z');
     `);
 
     const backupPath = await createDatabaseBackup(
@@ -869,6 +872,92 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       restored.prepare('SELECT body FROM notes WHERE id=1').get().body,
       'Synthetic backup fixture',
     );
+
+    const restoreDirectory = join(directory, 'restored-data');
+    const restore = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        backupPath,
+        restoreDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.equal(restore.status, 0, restore.stderr);
+    assert.match(restore.stdout, /restored to an empty data directory/);
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(restoreDirectory).mode & 0o777, 0o700);
+      assert.equal(
+        statSync(join(restoreDirectory, 'studio.sqlite')).mode & 0o777,
+        0o600,
+      );
+    }
+    const restoredDatabase = new DatabaseSync(
+      join(restoreDirectory, 'studio.sqlite'),
+      { readOnly: true },
+    );
+    try {
+      assert.equal(
+        restoredDatabase.prepare('PRAGMA integrity_check').get()
+          .integrity_check,
+        'ok',
+      );
+      assert.deepEqual(
+        restoredDatabase.prepare('PRAGMA foreign_key_check').all(),
+        [],
+      );
+      assert.equal(
+        restoredDatabase.prepare('SELECT body FROM notes WHERE id=1').get()
+          .body,
+        'Synthetic backup fixture',
+      );
+      assert.equal(
+        restoredDatabase
+          .prepare('SELECT COUNT(*) n FROM studio_migrations')
+          .get().n,
+        1,
+      );
+    } finally {
+      restoredDatabase.close();
+    }
+    const refuseOverwrite = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        backupPath,
+        restoreDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(refuseOverwrite.status, 0);
+    assert.match(refuseOverwrite.stderr, /must be empty/);
+    restoredProbe = new DatabaseSync(join(restoreDirectory, 'studio.sqlite'), {
+      readOnly: true,
+    });
+    assert.equal(
+      restoredProbe.prepare('SELECT body FROM notes WHERE id=1').get().body,
+      'Synthetic backup fixture',
+    );
+    const emptyRestoreTarget = join(directory, 'empty-restore-target');
+    const restoreAlias = join(directory, 'restore-alias');
+    mkdirSync(emptyRestoreTarget, { mode: 0o700 });
+    symlinkSync(
+      emptyRestoreTarget,
+      restoreAlias,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const refuseSymlink = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        backupPath,
+        restoreAlias,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(refuseSymlink.status, 0);
+    assert.match(refuseSymlink.stderr, /must not be a symbolic link/);
+    assert.deepEqual(readdirSync(emptyRestoreTarget), []);
     if (process.platform !== 'win32') {
       assert.equal(statSync(backupPath).mode & 0o777, 0o600);
       assert.equal(statSync(destinationDirectory).mode & 0o777, 0o700);
@@ -925,6 +1014,19 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       INSERT INTO children VALUES(404);
     `);
     invalidSource.close();
+    const invalidRestoreDirectory = join(directory, 'invalid-restored-data');
+    const invalidRestore = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        invalidSourcePath,
+        invalidRestoreDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(invalidRestore.status, 0);
+    assert.match(invalidRestore.stderr, /foreign-key violations/);
+    assert.equal(existsSync(invalidRestoreDirectory), false);
     const rejectedDirectory = join(directory, 'rejected-backups');
     mkdirSync(rejectedDirectory, { mode: 0o700 });
     await assert.rejects(
@@ -968,6 +1070,7 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       );
     }
   } finally {
+    restoredProbe?.close();
     restored?.close();
     source.close();
     const temporaryRoot = resolve(tmpdir());
