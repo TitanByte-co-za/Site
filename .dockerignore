@@ -22,3 +22,4 @@
 invoice-studio/meet/infrastructure
 **/*.zip
 **/*.test.mjs
+**/room.bundle.mjs

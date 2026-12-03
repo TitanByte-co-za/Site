@@ -1,9 +1,0 @@
-**/node_modules
-**/data
-**/.env
-.git
-
-**/livekit.yaml
-**/turn-tls
-**/room.bundle.mjs
-**/egress.yaml
