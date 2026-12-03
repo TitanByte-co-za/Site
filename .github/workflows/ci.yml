@@ -44,6 +44,8 @@ jobs:
         run: npm run --prefix invoice-studio check:site-links
       - name: Check Docker context exclusions
         run: npm run --prefix invoice-studio check:docker-context
+      - name: Check Meet ingress policy
+        run: npm run --prefix invoice-studio check:meet-ingress
       - name: Run test suite
         run: npm test --prefix invoice-studio
       - name: Audit dependencies

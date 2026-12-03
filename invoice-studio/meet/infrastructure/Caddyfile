@@ -5,7 +5,7 @@
 }
 {$MEET_DOMAIN} {
   header Strict-Transport-Security "max-age=31536000"
-  @webhook path /meet/hooks/*
+  @webhook path /meet/hooks /meet/hooks/*
   respond @webhook 404
   reverse_proxy 127.0.0.1:8080
 }

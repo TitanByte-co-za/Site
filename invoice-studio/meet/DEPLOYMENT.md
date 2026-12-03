@@ -26,6 +26,8 @@ Use the two generated values as the LiveKit key and secret in both files. Set th
 
 Before starting services, verify the effective host **and provider** firewall from an independent external network. Public TCP 7880 must not accept direct LiveKit HTTP/Twirp or WebSocket signaling; ports 8080 and 6789 must remain private. The public `/rtc` WSS endpoint should be reachable only through Caddy's `forward_auth` gate. Repeat the direct-port and re-entry checks on staging after firewall or proxy changes. Do not rely on the Compose file alone to enforce these host-network firewall rules.
 
+The documented production deployment uses the checked-in `Caddyfile` and `compose.production.yml`. Run `npm run check:meet-ingress --prefix invoice-studio` against the release checkout to validate those files before deployment. This static repository check does not inspect effective host/provider firewall rules or replace the external staging acceptance; manually selected Compose overrides need separate review.
+
 ```sh
 sh deploy.sh
 docker compose -f compose.production.yml ps
