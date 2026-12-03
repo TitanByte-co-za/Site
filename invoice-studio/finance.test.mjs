@@ -783,7 +783,6 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
   const dataDirectory = join(directory, 'data');
   const destinationDirectory = join(directory, 'private-backups');
   mkdirSync(dataDirectory, { mode: 0o700 });
-  mkdirSync(destinationDirectory, { mode: 0o700 });
   const sourcePath = join(dataDirectory, 'studio.sqlite');
   const source = new DatabaseSync(sourcePath);
   let restored;
@@ -835,6 +834,16 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     assert.equal(cli.status, 0, cli.stderr);
     assert.match(cli.stdout, /Verified SQLite backup created/);
+    const missingDestination = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL('./backup-db.mjs', import.meta.url))],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, DATA_DIR: dataDirectory },
+      },
+    );
+    assert.notEqual(missingDestination.status, 0);
+    assert.match(missingDestination.stderr, /Usage: npm run backup:db/);
     const cliBackups = readdirSync(cliDirectory).filter((name) =>
       name.endsWith('.sqlite'),
     );
