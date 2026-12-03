@@ -10,6 +10,7 @@
 - Test SQLite online backup through app restart with synthetic password login, preserved session, role enforcement and enquiry retrieval; document the production recovery requirements still outstanding.
 - Add ESLint 10 recommended correctness rules for first-party JavaScript and run lint in CI before syntax checks; remove unused declarations and preserve the original cause of screen-capture errors.
 - Establish Prettier 3.10.1 formatting for application and static-site JavaScript, JSON, CSS and HTML, with generated output excluded and a CI format check.
+- Declare repository text normalization for predictable Windows/Linux Git checkouts and mark the checked-in ZIP archive as binary.
 - Extend the integration server readiness timeout to 10 seconds after a slow Windows startup exceeded the prior 4-second limit.
 - Verify the authenticated account page in desktop/mobile Lighthouse runs: accessibility and best-practices score 100; document the expected SEO score for its `noindex` directive.
 - Make the contact name and business-name inputs explicitly text-typed so their autocomplete tokens match valid text controls.
