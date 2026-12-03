@@ -55,7 +55,7 @@ To restore a verified snapshot, stop all writers, keep an incident copy of the e
 npm run restore:db -- /private-backups/titanbyte-2026-12-03.sqlite /private/recovery-data
 ```
 
-The restore command uses SQLite's online backup API so committed WAL transactions are included. It validates integrity, foreign keys, core account tables and a contiguous prefix of known TitanByte migrations before and after the snapshot, refuses non-empty directories and public web roots, then atomically creates `studio.sqlite` with private POSIX permissions. It does not replace an existing database or select the matching application version. On Windows, review the target directory's inherited ACLs. Start the matched source version in an isolated recovery environment and verify sign-in and representative records before reopening service.
+The restore command uses SQLite's online backup API so committed WAL transactions are included. It validates integrity, foreign keys, required account tables, a contiguous prefix of known TitanByte migrations, and the table, column, index and trigger structure expected from that migration prefix before and after the snapshot. It refuses non-empty directories and public web roots, then atomically creates `studio.sqlite` with private POSIX permissions. It does not replace an existing database or select the matching application version. On Windows, review the target directory's inherited ACLs. Start the matched source version in an isolated recovery environment and verify sign-in and representative records before reopening service.
 
 ```text
 sqlite3 /data/studio.sqlite ".backup '/private-backups/studio-YYYY-MM-DD.sqlite'"

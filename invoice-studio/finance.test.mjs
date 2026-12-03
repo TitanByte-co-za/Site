@@ -825,7 +825,6 @@ test('public name controls explicitly use text types for their autocomplete toke
 test('SQLite online backup restores the migrated schema and synthetic operational data', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'tb-restore-drill-'));
   const restoredData = join(directory, 'restored-data');
-  mkdirSync(restoredData);
   const ctx = await start(t, { enquiryEnabled: true });
   const owner = await ctx.user('backup-drill-owner');
   ctx.db
@@ -849,9 +848,19 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
   });
   assert.equal(enquiry.status, 201, JSON.stringify(enquiry.data));
   assert.equal(ctx.db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
-  const backupPath = join(restoredData, 'studio.sqlite');
+  const backupPath = join(directory, 'application-backup.sqlite');
   await backup(ctx.db, backupPath);
-  const restored = new DatabaseSync(backupPath);
+  const restore = spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+      backupPath,
+      restoredData,
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(restore.status, 0, restore.stderr);
+  const restored = new DatabaseSync(join(restoredData, 'studio.sqlite'));
   try {
     assert.equal(
       restored.prepare('PRAGMA integrity_check').get().integrity_check,
@@ -912,16 +921,19 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     source.exec(`
       PRAGMA journal_mode=WAL;
       PRAGMA foreign_keys=ON;
-      CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, salt TEXT, hash TEXT);
+      CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT);
       CREATE TABLE sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER);
       CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));
-      CREATE TABLE restore_fixtures(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
-      CREATE TABLE restore_notes(id INTEGER PRIMARY KEY, fixture_id INTEGER NOT NULL REFERENCES restore_fixtures(id), body TEXT NOT NULL);
+      CREATE TABLE profiles (
+        uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, character TEXT NOT NULL
+      );
     `);
     migrate(source);
     source.exec(`
-      INSERT INTO restore_fixtures VALUES(1, 'Synthetic fixture');
-      INSERT INTO restore_notes VALUES(1, 1, 'Synthetic backup fixture');
+      INSERT INTO users(id, username, salt, hash) VALUES(1, 'synthetic-backup-user', 'salt', 'hash');
+      INSERT INTO sessions VALUES('synthetic-session', 1, 1893456000000);
+      INSERT INTO credits VALUES(1, '2026-12-03', 7);
     `);
     assert.equal(existsSync(sourcePath + '-wal'), true);
 
@@ -932,8 +944,8 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     assert.equal(existsSync(backupPath), true);
     assert.equal(
-      source.prepare('SELECT COUNT(*) AS n FROM restore_notes').get().n,
-      1,
+      source.prepare('SELECT username FROM users WHERE id=1').get().username,
+      'synthetic-backup-user',
     );
     restored = new DatabaseSync(backupPath, { readOnly: true });
     assert.equal(
@@ -942,8 +954,8 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(
-      restored.prepare('SELECT body FROM restore_notes WHERE id=1').get().body,
-      'Synthetic backup fixture',
+      restored.prepare('SELECT used FROM credits WHERE uid=1').get().used,
+      7,
     );
 
     const restoreDirectory = join(directory, 'restored-data');
@@ -980,10 +992,9 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
         [],
       );
       assert.equal(
-        restoredDatabase
-          .prepare('SELECT body FROM restore_notes WHERE id=1')
-          .get().body,
-        'Synthetic backup fixture',
+        restoredDatabase.prepare('SELECT username FROM users WHERE id=1').get()
+          .username,
+        'synthetic-backup-user',
       );
       assert.equal(
         restoredDatabase
@@ -1013,10 +1024,9 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     );
     try {
       assert.equal(
-        liveWalDatabase
-          .prepare('SELECT body FROM restore_notes WHERE id=1')
-          .get().body,
-        'Synthetic backup fixture',
+        liveWalDatabase.prepare('SELECT username FROM users WHERE id=1').get()
+          .username,
+        'synthetic-backup-user',
       );
       assert.equal(
         liveWalDatabase.prepare('PRAGMA integrity_check').get().integrity_check,
@@ -1025,6 +1035,33 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
     } finally {
       liveWalDatabase.close();
     }
+    const incompleteSchemaPath = join(
+      dataDirectory,
+      'incomplete-schema.sqlite',
+    );
+    await backup(source, incompleteSchemaPath);
+    const incompleteSchema = new DatabaseSync(incompleteSchemaPath);
+    incompleteSchema.exec('DROP INDEX sessions_expiry');
+    incompleteSchema.close();
+    const incompleteSchemaDirectory = join(
+      directory,
+      'incomplete-schema-restored-data',
+    );
+    const refuseIncompleteSchema = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./restore-db.mjs', import.meta.url)),
+        incompleteSchemaPath,
+        incompleteSchemaDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.notEqual(refuseIncompleteSchema.status, 0);
+    assert.match(
+      refuseIncompleteSchema.stderr,
+      /schema does not match its recorded TitanByte migration history/,
+    );
+    assert.equal(existsSync(incompleteSchemaDirectory), false);
     const refuseOverwrite = spawnSync(
       process.execPath,
       [
@@ -1040,9 +1077,9 @@ test('backup CLI verifies WAL snapshots and requires a private destination outsi
       readOnly: true,
     });
     assert.equal(
-      restoredProbe.prepare('SELECT body FROM restore_notes WHERE id=1').get()
-        .body,
-      'Synthetic backup fixture',
+      restoredProbe.prepare('SELECT username FROM users WHERE id=1').get()
+        .username,
+      'synthetic-backup-user',
     );
     const emptyRestoreTarget = join(directory, 'empty-restore-target');
     const restoreAlias = join(directory, 'restore-alias');

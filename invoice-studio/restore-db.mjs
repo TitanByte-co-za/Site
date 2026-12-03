@@ -5,6 +5,7 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   unlinkSync,
@@ -40,6 +41,79 @@ function resolveThroughExistingAncestor(candidate) {
   return resolve(realpathSync(existingPath), relative(existingPath, candidate));
 }
 
+function quoteIdentifier(identifier) {
+  return `"${identifier.replaceAll('"', '""')}"`;
+}
+
+function schemaShape(database) {
+  const tables = database
+    .prepare(
+      "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    )
+    .all()
+    .map(({ name, sql }) => {
+      const table = quoteIdentifier(name);
+      return {
+        name,
+        definition: sql?.replaceAll(/\s+/g, ' ').trim(),
+        columns: database.prepare(`PRAGMA table_xinfo(${table})`).all(),
+        foreignKeys: database
+          .prepare(`PRAGMA foreign_key_list(${table})`)
+          .all(),
+        indexes: database
+          .prepare(`PRAGMA index_list(${table})`)
+          .all()
+          .map((index) => ({
+            ...index,
+            columns: database
+              .prepare(`PRAGMA index_xinfo(${quoteIdentifier(index.name)})`)
+              .all(),
+          })),
+      };
+    });
+  const objects = database
+    .prepare(
+      "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('index','trigger','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
+    )
+    .all()
+    .map((object) => ({
+      ...object,
+      sql:
+        object.type === 'trigger'
+          ? object.sql?.replaceAll(/\s+/g, ' ').trim()
+          : undefined,
+    }));
+  return { tables, objects };
+}
+
+function expectedSchema(migrationCount) {
+  const database = new DatabaseSync(':memory:');
+  try {
+    database.exec(`
+      PRAGMA foreign_keys=ON;
+      CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash TEXT);
+      CREATE TABLE sessions(token TEXT PRIMARY KEY, uid INTEGER, expires INTEGER);
+      CREATE TABLE credits(uid INTEGER, day TEXT, used INTEGER, PRIMARY KEY(uid,day));
+      CREATE TABLE profiles (
+        uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, character TEXT NOT NULL
+      );
+      CREATE TABLE studio_migrations(name TEXT PRIMARY KEY, applied TEXT NOT NULL);
+    `);
+    for (const name of migrationNames.slice(0, migrationCount)) {
+      database.exec(
+        readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8'),
+      );
+      database
+        .prepare('INSERT INTO studio_migrations(name, applied) VALUES(?, ?)')
+        .run(name, 'schema-validation');
+    }
+    return schemaShape(database);
+  } finally {
+    database.close();
+  }
+}
+
 function validateDatabase(database, label) {
   if (
     database.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok'
@@ -70,6 +144,45 @@ function validateDatabase(database, label) {
     throw new Error(
       `${label} has no contiguous, recognizable TitanByte migration history.`,
     );
+  const actualSchema = schemaShape(database);
+  const recordedSchema = expectedSchema(orderedMigrations.length);
+  if (JSON.stringify(actualSchema) !== JSON.stringify(recordedSchema)) {
+    const actualTables = new Map(
+      actualSchema.tables.map((table) => [table.name, table]),
+    );
+    const recordedTables = new Map(
+      recordedSchema.tables.map((table) => [table.name, table]),
+    );
+    const actualObjects = new Map(
+      actualSchema.objects.map((object) => [
+        `${object.type}:${object.name}`,
+        object,
+      ]),
+    );
+    const recordedObjects = new Map(
+      recordedSchema.objects.map((object) => [
+        `${object.type}:${object.name}`,
+        object,
+      ]),
+    );
+    const tableDifferences = [
+      ...new Set([...actualTables.keys(), ...recordedTables.keys()]),
+    ].filter(
+      (name) =>
+        JSON.stringify(actualTables.get(name)) !==
+        JSON.stringify(recordedTables.get(name)),
+    );
+    const objectDifferences = [
+      ...new Set([...actualObjects.keys(), ...recordedObjects.keys()]),
+    ].filter(
+      (name) =>
+        JSON.stringify(actualObjects.get(name)) !==
+        JSON.stringify(recordedObjects.get(name)),
+    );
+    throw new Error(
+      `${label} schema does not match its recorded TitanByte migration history (tables: ${tableDifferences.join(', ') || 'none'}; objects: ${objectDifferences.join(', ') || 'none'}).`,
+    );
+  }
 }
 
 export async function restoreDatabaseBackup(backupPath, dataDirectory) {
