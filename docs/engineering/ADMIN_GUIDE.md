@@ -22,7 +22,7 @@ Public intake is disabled unless the approved notice version and bounded retenti
 
 Quotes are unapproved drafts. Currency, VAT rate, expiry and prices require deliberate entry; legal terms and commercial approval are not supplied by the application. Staff with company-record read access may download an internal review PDF. It is watermarked and states it is not an offer. There are no approval, customer-delivery or acceptance actions.
 
-The outbox stores internal enquiry alerts. SMTP delivery remains off by default. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md) before configuring an approved provider, sender and recipient. Review failed/uncertain deliveries before any out-of-band replay; the application does not provide automatic retry or a replay action.
+The outbox stores internal enquiry alerts. SMTP delivery remains off by default. See [EMAIL_CONFIGURATION.md](EMAIL_CONFIGURATION.md) before configuring an approved provider, sender and recipient. Administrators can queue failed notifications for another attempt. An uncertain notification may already have reached its recipient; the administrator must confirm the possible duplicate before queueing another attempt. These controls add an audited queue entry only; delivery occurs later through the configured worker and is not guaranteed.
 
 ## Privacy requests
 

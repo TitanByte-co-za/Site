@@ -80,8 +80,22 @@ function drawOverview(data,stats){
   }
   const quoteCounts=Object.fromEntries(data.quotes.map(item=>[item.status,item.count]));
   const recent=data.recentActivity?.length?data.recentActivity.slice(0,8).map(item=>`<li>${esc(item.action)} · ${esc(item.entityType)} #${esc(item.entityId)} · ${esc(item.createdAt)}</li>`).join(''):'<li>No activity recorded.</li>';
-  const notifications=data.pendingNotificationRows?.length?data.pendingNotificationRows.map(item=>`<li>${esc(item.reference)} · ${esc(item.status)} · ${esc(item.createdAt)}${item.status==='pending'?' · waiting for SMTP delivery':''}</li>`).join(''):'<li>No queued notification records.</li>';
+  const canRetryNotifications=['admin','super_admin'].includes(data.role);
+  const notifications=data.pendingNotificationRows?.length?data.pendingNotificationRows.map(item=>{
+    const uncertain=item.status==='uncertain',retryable=canRetryNotifications&&(uncertain||item.status==='failed');
+    const detail=uncertain?' · delivery may have reached the recipient; retry can create a duplicate':item.status==='pending'?' · waiting for SMTP delivery':'';
+    return `<li>${esc(item.reference)} · ${esc(item.status)} · ${esc(item.createdAt)}${detail}${retryable?` <button class="btn secondary" type="button" data-notification-retry="${esc(item.id)}" data-duplicate-risk="${uncertain}">${uncertain?'Review and queue retry':'Queue retry'}</button>`:''}<span role="status" data-notification-retry-status></span></li>`;
+  }).join(''):'<li>No queued notification records.</li>';
   summary.innerHTML=`<p><strong>${stats.total||0}</strong> enquiries · <strong>${stats.new||0}</strong> new · <strong>${stats.inProgress||0}</strong> in progress · <strong>${stats.waiting||0}</strong> waiting · <strong>${stats.converted||0}</strong> converted · <strong>${stats.closed||0}</strong> closed</p><p><strong>${data.customerCount}</strong> CRM prospects/customers · <strong>${quoteCounts.draft||0}</strong> quote drafts · <strong>${data.pendingNotifications}</strong> queued/sending notices · <strong>${data.failedNotifications}</strong> failed · <strong>${data.uncertainNotifications}</strong> uncertain · <strong>${data.outstandingActions}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>${data.role==='management_readonly'?'':`<h2>Notification queue</h2><ul>${notifications}</ul><h2>Recent activity</h2><ul>${recent}</ul>`}`;
+  for(const button of summary.querySelectorAll('[data-notification-retry]'))button.addEventListener('click',async event=>{
+    const control=event.currentTarget,uncertain=control.dataset.duplicateRisk==='true';
+    if(uncertain&&!window.confirm('The alert may already have reached the recipient. Queueing it again can send a duplicate. Continue?'))return;
+    control.disabled=true;
+    try{
+      await request('/notifications/'+encodeURIComponent(control.dataset.notificationRetry)+'/retry',{method:'POST',body:JSON.stringify(uncertain?{acknowledgePossibleDuplicate:true}:{})});
+      await load();
+    }catch(error){showMessage(control.parentElement.querySelector('[data-notification-retry-status]'),error.message);control.disabled=false;}
+  });
 }
 
 async function drawCustomers(query=''){

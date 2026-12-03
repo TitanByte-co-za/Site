@@ -222,6 +222,31 @@ export function installCompanyOperations(app, db, account, {renderQuoteDraftPdf}
     if(role==='management_readonly')return res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,failedNotifications:notificationStatus.failed,uncertainNotifications:notificationStatus.uncertain,outstandingActions:openEnquiries+quoteDrafts+notificationStatus.failed+notificationStatus.uncertain});
     res.json({role,customerCount:db.prepare('SELECT COUNT(*) n FROM company_customers').get().n,quotes,pendingNotifications,failedNotifications:notificationStatus.failed,uncertainNotifications:notificationStatus.uncertain,pendingNotificationRows,outstandingActions:openEnquiries+quoteDrafts+notificationStatus.failed+notificationStatus.uncertain,recentActivity:db.prepare('SELECT action,entity_type entityType,entity_id entityId,created_at createdAt FROM company_audit_log ORDER BY id DESC LIMIT 20').all()});
   });
+  app.post('/api/company/admin/notifications/:id/retry',(req,res)=>{
+    const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
+    if(!canManageStaff.has(roleOf(db,user.id)))return res.status(403).json({error:'Administrator access required.'});
+    const id=Number(req.params.id),body=req.body;
+    if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:'Notification not found.'});
+    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>key!=='acknowledgePossibleDuplicate')||
+      (body.acknowledgePossibleDuplicate!==undefined&&typeof body.acknowledgePossibleDuplicate!=='boolean'))
+      return res.status(400).json({error:'Invalid retry request.'});
+    const result=transact(db,()=>{
+      const notification=db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(id);
+      if(!notification)return {status:'missing'};
+      if(!['failed','uncertain'].includes(notification.status))return {status:'conflict'};
+      if(notification.status==='uncertain'&&body.acknowledgePossibleDuplicate!==true)return {status:'acknowledgement_required'};
+      const now=new Date().toISOString();
+      const changed=db.prepare("UPDATE company_notification_outbox SET status='pending',last_error_category=NULL,updated_at=? WHERE id=? AND status=?").run(now,id,notification.status).changes;
+      if(!changed)return {status:'conflict'};
+      const action=notification.status==='uncertain'?'notification.uncertain_retry_acknowledged':'notification.retry_queued';
+      db.prepare('INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)').run(user.id,action,'notification',id,now);
+      return {status:'queued',duplicateRiskAccepted:notification.status==='uncertain'};
+    });
+    if(result.status==='missing')return res.status(404).json({error:'Notification not found.'});
+    if(result.status==='conflict')return res.status(409).json({error:'Only failed or uncertain notifications can be queued for retry.'});
+    if(result.status==='acknowledgement_required')return res.status(409).json({error:'This delivery may already have reached the recipient. Explicitly acknowledge the possible duplicate before retrying.'});
+    res.status(202).json({id,status:'pending',queueOnly:true,duplicateRiskAccepted:result.duplicateRiskAccepted});
+  });
   app.get('/api/company/admin/quotes',(req,res)=>{
     const user=account(req);if(!user)return res.status(401).json({error:'Sign in required.'});
     const role=roleOf(db,user.id);if(!role||!canReadCompanyRecords.has(role))return res.status(403).json({error:'Company staff access required.'});

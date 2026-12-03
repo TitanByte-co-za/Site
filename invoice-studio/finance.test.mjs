@@ -74,6 +74,82 @@ test('company API rejects cross-site PATCH mutations before route handling',asyn
   assert.match(sameOrigin.data.error,/project not found/i);
 });
 
+test('staff alert outbox retry is role-gated, audited, and acknowledges uncertain delivery',async t=>{
+  const ctx=await start(t,{enquiryEnabled:true});
+  const admin=await ctx.user('outbox-retry-admin'),sales=await ctx.user('outbox-retry-sales');
+  const now=new Date().toISOString();
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'admin',?)").run(admin.id,now);
+  ctx.db.prepare("INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)").run(sales.id,now);
+  const submitted=await ctx.call('/api/company/enquiries',{body:{name:'Synthetic Outbox Contact',email:'outbox@example.test',service:'Web Development',goal:'Build something new',privacyAcknowledged:true,privacyNoticeVersion:'test-notice-1'}});
+  assert.equal(submitted.status,201);
+  const outboxId=ctx.db.prepare('SELECT id FROM company_notification_outbox WHERE enquiry_id=?').get(submitted.data.id).id;
+  const path='/api/company/admin/notifications/'+outboxId+'/retry';
+  assert.equal((await ctx.call(path,{body:{}})).status,401);
+  assert.equal((await ctx.call(path,{cookie:sales.cookie,body:{}})).status,403);
+  assert.equal((await ctx.call(path,{cookie:admin.cookie,body:{unexpected:true}})).status,400);
+
+  ctx.db.prepare("UPDATE company_notification_outbox SET status='failed',attempts=1,last_error_category='recipient_rejected' WHERE id=?").run(outboxId);
+  const crossSite=await ctx.call(path,{cookie:admin.cookie,body:{},headers:{Origin:'https://attacker.example','Sec-Fetch-Site':'cross-site'}});
+  assert.equal(crossSite.status,403);
+  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'failed');
+  const retried=await ctx.call(path,{cookie:admin.cookie,body:{}});
+  assert.equal(retried.status,202);
+  assert.deepEqual(retried.data,{id:outboxId,status:'pending',queueOnly:true,duplicateRiskAccepted:false});
+  assert.deepEqual({...ctx.db.prepare('SELECT status,attempts,last_error_category FROM company_notification_outbox WHERE id=?').get(outboxId)},{status:'pending',attempts:1,last_error_category:null});
+  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.retry_queued' AND entity_id=?").get(admin.id,outboxId).n,1);
+  assert.equal((await ctx.call(path,{cookie:admin.cookie,body:{}})).status,409);
+
+  ctx.db.prepare("UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?").run(outboxId);
+  const unacknowledged=await ctx.call(path,{cookie:admin.cookie,body:{}});
+  assert.equal(unacknowledged.status,409);
+  assert.match(unacknowledged.data.error,/possible duplicate/i);
+  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'uncertain');
+  const competing=await Promise.all([
+    ctx.call(path,{cookie:admin.cookie,body:{acknowledgePossibleDuplicate:true}}),
+    ctx.call(path,{cookie:admin.cookie,body:{acknowledgePossibleDuplicate:true}})
+  ]);
+  assert.deepEqual(competing.map(result=>result.status).sort(),[202,409]);
+  assert.equal(competing.find(result=>result.status===202).data.duplicateRiskAccepted,true);
+  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='notification.uncertain_retry_acknowledged' AND entity_id=?").get(admin.id,outboxId).n,1);
+  assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+
+  const {chromium}=await import('playwright');
+  const {existsSync}=await import('node:fs');
+  const installedChrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'&&existsSync(installedChrome)?installedChrome:undefined)});
+  try{
+    const context=await browser.newContext();
+    await context.addCookies([{name:'tb_session',value:admin.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
+    const page=await context.newPage();
+    ctx.db.prepare("UPDATE company_notification_outbox SET status='failed',last_error_category='recipient_rejected' WHERE id=?").run(outboxId);
+    await page.goto(ctx.origin+'/admin/');
+    const failedRetry=page.getByRole('button',{name:'Queue retry'});
+    await failedRetry.waitFor();
+    await failedRetry.click();
+    await page.locator('[data-notification-retry]').waitFor({state:'detached'});
+    assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+
+    ctx.db.prepare("UPDATE company_notification_outbox SET status='uncertain',last_error_category='transport' WHERE id=?").run(outboxId);
+    await page.reload();
+    const uncertainRetry=page.getByRole('button',{name:'Review and queue retry'});
+    await uncertainRetry.waitFor();
+    let warning='';
+    page.once('dialog',async dialog=>{warning=dialog.message();await dialog.accept();});
+    await uncertainRetry.click();
+    await page.locator('[data-notification-retry]').waitFor({state:'detached'});
+    assert.match(warning,/may (?:already )?have reached the recipient.*duplicate/i);
+    assert.equal(ctx.db.prepare('SELECT status FROM company_notification_outbox WHERE id=?').get(outboxId).status,'pending');
+
+    const salesContext=await browser.newContext();
+    await salesContext.addCookies([{name:'tb_session',value:sales.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
+    const salesPage=await salesContext.newPage();
+    await salesPage.goto(ctx.origin+'/admin/');
+    await salesPage.locator('#admin-summary li').first().waitFor();
+    assert.equal(await salesPage.locator('[data-notification-retry]').count(),0);
+    await salesContext.close();
+  }finally{await browser.close();}
+});
+
 test('staff account suspension revokes sessions, is audited and protects the last active super administrator',async t=>{
   const ctx=await start(t);
   const admin=await ctx.user('suspension-admin'),superUser=await ctx.user('suspension-super'),staff=await ctx.user('suspension-staff'),customer=await ctx.user('suspension-customer');

@@ -19,7 +19,7 @@ Company enquiry intake is disabled by default. When enabled, configuration requi
 - Cookie security and origin behavior depend on correct `NODE_ENV` and trusted proxy config.
 - Auth, export and enquiry rate limits are process-local and do not coordinate across instances.
 - No general password reset endpoint was identified.
-- Staff SMTP delivery has no provider credentials or approved sender/recipient configured, and has not been verified against Afrihost. Ambiguous outcomes are held as `uncertain`; there is not yet a staff replay/reconciliation workflow.
+- Staff SMTP delivery has no provider credentials or approved sender/recipient configured, and has not been verified against Afrihost. Ambiguous outcomes are held as `uncertain`; a role-restricted retry action now requires explicit duplicate-risk acknowledgement and records the action in the audit log. Delivery/reconciliation against a real provider remains unverified.
 - External penetration testing and deployed-header verification have not been completed; the source/package review cannot establish production controls.
 - The LiveKit example uses host networking and a wildcard listener for TCP 7880. The deployment guide requires this internal HTTP/Twirp listener to be denied at the host and provider firewall, but actual rules are unavailable in the repository snapshot; verify that boundary before staging or production exposure.
 - Public website fetch returned HTTP 520 here; public response headers and live legal pages were not verified.
