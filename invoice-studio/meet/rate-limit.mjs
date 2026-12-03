@@ -17,6 +17,12 @@ export function createRateLimiter({
   };
   return {
     purgeExpired,
+    release(key) {
+      const entry = entries.get(key);
+      if (!entry || entry.count <= 0) return false;
+      entry.count--;
+      return true;
+    },
     hit(key, { limit, windowMs = 60000 }) {
       const at = clock();
       let entry = entries.get(key);

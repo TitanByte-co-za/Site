@@ -41,6 +41,7 @@ import {
 } from './company-mail.mjs';
 import { hashPassword } from './password-hash.mjs';
 import { drainServer } from './server-lifecycle.mjs';
+import { createRateLimiter } from './meet/rate-limit.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../site/', import.meta.url));
@@ -293,21 +294,14 @@ app.get('/api/session', (req, res) => {
       : { username: null, limit: 1 },
   );
 });
-const attempts = new Map();
+const attempts = createRateLimiter({ maxKeys: 5000 });
 app.post('/api/auth/:mode', async (req, res) => {
   const { mode } = req.params;
   if (!['register', 'login'].includes(mode)) return res.sendStatus(404);
   const now = Date.now();
-  for (const [key, entry] of attempts)
-    if (entry.until <= now) attempts.delete(key);
-  const entry = attempts.get(req.ip) || { count: 0, until: now + 600_000 };
-  if (entry.count >= 15 || (!attempts.has(req.ip) && attempts.size >= 5000))
+  if (!attempts.hit(req.ip, { limit: 15, windowMs: 600_000 }))
     return res.status(429).json({ error: 'Try again in a few minutes.' });
-  entry.count++;
-  attempts.set(req.ip, entry);
-  const releaseAttempt = () => {
-    if (attempts.get(req.ip) === entry) entry.count--;
-  };
+  const releaseAttempt = () => attempts.release(req.ip);
   const username =
     typeof req.body?.username === 'string'
       ? req.body.username.trim().toLowerCase()

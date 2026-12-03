@@ -37,6 +37,20 @@ test('bounded rate limiter refreshes an expired key and enforces its window', ()
   assert.equal(rate.hit('visitor', { limit: 2, windowMs: 100 }), true);
 });
 
+test('bounded rate limiter releases a rejected attempt without changing its window', () => {
+  let at = 1000;
+  const rate = createRateLimiter({ maxKeys: 1, clock: () => at });
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
+  assert.equal(rate.release('visitor'), true);
+  at = 1050;
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
+  assert.equal(rate.release('missing'), false);
+  at = 1099;
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), false);
+  at = 1100;
+  assert.equal(rate.hit('visitor', { limit: 1, windowMs: 100 }), true);
+});
+
 test('bounded rate limiter sweeper removes only expired keys', () => {
   let at = 1000;
   const rate = createRateLimiter({ maxKeys: 2, clock: () => at });

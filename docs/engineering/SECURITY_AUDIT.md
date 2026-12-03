@@ -18,7 +18,7 @@ Company enquiry intake is disabled by default. When enabled, configuration requi
 - The company role set, offline bootstrap, role-change audit, staff role screen and session revocation now exist. No MFA, general password reset/recovery or production bootstrap authorization exists. Meet admin remains separately scoped.
 - Enquiry retention runs in-process and depends on scheduled startup/hourly purge; multiple application replicas, backup expiration and legal holds are not addressed. Production retention/privacy approval is still required.
 - Cookie security and origin behavior depend on correct `NODE_ENV` and trusted proxy config.
-- Auth, export and enquiry rate limits are process-local and do not coordinate across instances.
+- Auth, Meet, export and enquiry rate limits are process-local and do not coordinate across instances. Account and Meet bucket cleanup is bounded and throttled under map pressure; cleanup still has a short synchronous scan cost at capacity.
 - Meet limiter capacity pressure can still temporarily reject new keys while the bounded map is full; cleanup now runs at most once per configured interval (one second by default), so expired keys may wait for the next scan. Review proxy IP normalization and multi-instance behavior before public deployment.
 - The scrypt work cap shares one Node process and has not been capacity-tested on production hardware. The hash-resource finding from the pre-remediation scan is addressed in source/tests, but public exposure, proxy normalization and multi-instance controls remain deployment checks.
 - No general password reset endpoint was identified.
