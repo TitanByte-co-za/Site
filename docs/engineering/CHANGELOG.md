@@ -5,6 +5,7 @@
 ### Added
 
 - Add an audited CRM communication history with capped staff-entered summaries, customer-linked expiry and no message-body field or mail sending.
+- Cap CRM communication-log JSON bodies at 8 KB before the general parser and return a bounded 413 response for oversized requests.
 - Limit test-file concurrency to two and extend the POSIX shutdown-test startup window for resource-constrained Linux runs.
 - Add a filtered LiveKit room-existence check for stale-room cleanup, with focused media-adapter coverage.
 - Require an active super administrator to remain after both online role changes and offline role assignment; reject suspended accounts as satisfying that safeguard.

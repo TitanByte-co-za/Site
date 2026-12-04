@@ -2102,6 +2102,20 @@ test('company enquiries require configured privacy acceptance and are visible on
     ).status,
     400,
   );
+  const oversizedCommunication = await ctx.call(communicationsPath, {
+    cookie: staff.cookie,
+    method: 'POST',
+    body: {
+      channel: 'email',
+      direction: 'inbound',
+      summary: 'x'.repeat(16 * 1024),
+    },
+  });
+  assert.equal(oversizedCommunication.status, 413);
+  assert.equal(
+    oversizedCommunication.data.error,
+    'Communication log request is too large.',
+  );
   const communication = await ctx.call(communicationsPath, {
     cookie: staff.cookie,
     method: 'POST',
