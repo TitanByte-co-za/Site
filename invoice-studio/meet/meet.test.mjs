@@ -14,7 +14,7 @@ import {
   configFrom,
   publication,
   allowedToShare,
-  roomExists,
+  mediaService,
 } from './config.mjs';
 
 const media = process.env.MEET_TEST_LIVEKIT_URL;
@@ -131,7 +131,7 @@ test('LiveKit grants and room policies are scoped', () => {
     }),
   );
 });
-test('LiveKit room existence checks only the requested room name', async () => {
+test('LiveKit media adapter checks only the requested room name', async () => {
   const requested = [];
   const client = {
     async listRooms(names) {
@@ -139,15 +139,25 @@ test('LiveKit room existence checks only the requested room name', async () => {
       return [{ name: 'tb-meet-room-a' }];
     },
   };
-  const name = (id) => 'tb-meet-' + id;
-  assert.equal(await roomExists(client, name, 'room-a'), true);
+  const service = mediaService(
+    configFrom({
+      MEET_LIVEKIT_URL: 'ws://localhost:7880',
+      MEET_LIVEKIT_KEY: 'devkey',
+      MEET_LIVEKIT_SECRET: 'secret',
+    }),
+    client,
+  );
+  assert.equal(await service.exists('room-a'), true);
   assert.deepEqual(requested, [['tb-meet-room-a']]);
   assert.equal(
-    await roomExists(
+    await mediaService(
+      configFrom({
+        MEET_LIVEKIT_URL: 'ws://localhost:7880',
+        MEET_LIVEKIT_KEY: 'devkey',
+        MEET_LIVEKIT_SECRET: 'secret',
+      }),
       { listRooms: async () => [{ name: 'tb-meet-other' }] },
-      name,
-      'room-a',
-    ),
+    ).exists('room-a'),
     false,
   );
 });

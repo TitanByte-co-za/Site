@@ -77,7 +77,7 @@ export function configFrom(env) {
   };
 }
 export const TOKEN_SECONDS = 45;
-export async function roomExists(client, name, id) {
+async function roomExists(client, name, id) {
   const roomName = name(id);
   return (await client.listRooms([roomName])).some(
     (room) => room.name === roomName,
@@ -108,14 +108,13 @@ export function allowedToShare(room, member) {
     (policy === 'individual' && member.share === 1)
   );
 }
-export function mediaService(config) {
+export function mediaService(config, clientOverride) {
   if (!config.media) return null;
-  const client = new RoomServiceClient(
-    config.internal,
-    config.key,
-    config.secret,
-    { requestTimeout: 5_000 },
-  );
+  const client =
+    clientOverride ??
+    new RoomServiceClient(config.internal, config.key, config.secret, {
+      requestTimeout: 5_000,
+    });
   const verifier = new TokenVerifier(config.key, config.secret);
   const receiver = new WebhookReceiver(config.key, config.secret);
   const name = (id) => 'tb-meet-' + id;
