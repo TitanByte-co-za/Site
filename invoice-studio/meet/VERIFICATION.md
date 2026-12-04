@@ -58,6 +58,7 @@ The final full suite reported 13 passed, zero failed. Additional checks passed f
 
 A checksum-verified LiveKit CLI v2.20.1 ran one combined video/audio publisher plus 24 simulated subscribers for 12 seconds after connection, in one Windows loopback SFU room. Intel Core i7-10700, 16 logical processors, about 7.8 GiB host RAM. All 48 track subscriptions completed, with zero reported packet loss and about 12.2 Mbit/s of summed subscriber bitrate. This was a synthetic media forwarding check, with client and server on the same machine. It does not measure conferencing capacity on a production network, production CPU load, or capacity with 25 cameras. The Windows build reports that SFU capacity management is unavailable.
 
+
 ## Manual release acceptance
 
 1. Deploy a staging gateway with a trusted certificate and the documented DNS and firewall configuration. Have one participant use broadband and another use a separate cellular hotspot or a distinct external network.
@@ -66,3 +67,7 @@ A checksum-verified LiveKit CLI v2.20.1 ran one combined video/audio publisher p
 4. Test microphone, camera, permission denial, device switching and mobile viewing on real Chrome, Edge, Firefox, Safari and phone hardware. Repeat with an access network change, sleep/wake and refresh.
 5. For the relay check, use an authorised network policy that denies direct media and permits the dedicated TURN endpoint. Observe a selected relay ICE candidate in browser WebRTC statistics while screen motion and audio continue. Repeat with TLS/443 and a representative restricted network.
 6. Confirm the current media node and application logs, backup restore and rollback. Run representative sustained load tests at target tiers before publishing concurrency or latency figures.
+
+## Repeat loopback media acceptance (2026-12-04)
+
+After local commit `76ffca5`, the dedicated `npm run test:meet --prefix invoice-studio` run passed all 5 tests with zero failures or skips, including `real self-hosted media between independent browsers`. The LiveKit v1.13.11 Windows amd64 archive matched the recorded official SHA-256 (`5d071ea43339f0140d24a66f0b2ff8a7bf6c4d0dceb19b30abca835670213667`). The temporary server listened only on `127.0.0.1:7880`, was stopped after the run, and the port was confirmed closed. This remains loopback-only evidence; public ingress, TURN relay, physical screen selection and production network behavior are separate acceptance checks.
