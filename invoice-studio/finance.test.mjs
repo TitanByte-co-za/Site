@@ -2052,6 +2052,87 @@ test('company enquiries require configured privacy acceptance and are visible on
     { cookie: staff.cookie },
   );
   assert.equal(profile.data.customer.enquiryReference, created.data.reference);
+  const communicationsPath =
+    '/api/company/admin/customers/' +
+    converted.data.customerId +
+    '/communications';
+  assert.equal(
+    (await ctx.call(communicationsPath, { method: 'POST', body: {} })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await ctx.call(communicationsPath, {
+        cookie: staff.cookie,
+        method: 'POST',
+        body: {
+          channel: 'unknown',
+          direction: 'inbound',
+          summary: 'Synthetic test only',
+        },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call(communicationsPath, {
+        cookie: staff.cookie,
+        method: 'POST',
+        body: {
+          channel: 'email',
+          direction: 'inbound',
+          summary: '😀',
+        },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call(communicationsPath, {
+        cookie: staff.cookie,
+        method: 'POST',
+        body: {
+          channel: 'email',
+          direction: 'outbound',
+          summary: 'x'.repeat(1001),
+        },
+      })
+    ).status,
+    400,
+  );
+  const communication = await ctx.call(communicationsPath, {
+    cookie: staff.cookie,
+    method: 'POST',
+    body: {
+      channel: 'email',
+      direction: 'inbound',
+      summary: 'Synthetic communication history entry',
+    },
+  });
+  assert.equal(communication.status, 201, JSON.stringify(communication.data));
+  assert.equal(
+    communication.data.summary,
+    'Synthetic communication history entry',
+  );
+  const profileWithCommunication = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId,
+    { cookie: staff.cookie },
+  );
+  assert.deepEqual(profileWithCommunication.data.communications[0], {
+    id: communication.data.id,
+    channel: 'email',
+    direction: 'inbound',
+    summary: 'Synthetic communication history entry',
+    createdAt: communication.data.createdAt,
+    author: 'company-staff',
+  });
+  assert.ok(
+    profileWithCommunication.data.activity.some(
+      (event) => event.action === 'customer.communication_logged',
+    ),
+  );
   assert.equal(
     (
       await ctx.call(
@@ -2106,6 +2187,20 @@ test('company enquiries require configured privacy acceptance and are visible on
       "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)",
     )
     .run(projectReader.id, new Date().toISOString());
+  assert.equal(
+    (
+      await ctx.call(communicationsPath, {
+        cookie: projectReader.cookie,
+        method: 'POST',
+        body: {
+          channel: 'phone',
+          direction: 'outbound',
+          summary: 'Read-only account must not create this entry',
+        },
+      })
+    ).status,
+    403,
+  );
   assert.equal(
     (
       await ctx.call(
@@ -3036,6 +3131,25 @@ test('company enquiries require configured privacy acceptance and are visible on
     (await ctx.call('/api/company/enquiries', { body: submission })).status,
     429,
   );
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT COUNT(*) n FROM company_customer_communications WHERE customer_id=?',
+      )
+      .get(converted.data.customerId).n,
+    1,
+  );
+  ctx.db
+    .prepare('DELETE FROM company_customers WHERE id=?')
+    .run(converted.data.customerId);
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT COUNT(*) n FROM company_customer_communications WHERE customer_id=?',
+      )
+      .get(converted.data.customerId).n,
+    0,
+  );
 });
 
 test('dashboard outstanding actions count open unarchived enquiries for management and assigned staff', async (t) => {
@@ -3372,6 +3486,25 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .locator('#customer-list article')
       .filter({ hasText: 'UI Prospect' });
     await customer.locator('details').first().locator('summary').click();
+    const communications = customer.locator('[data-customer-communications]');
+    await communications.locator('summary').click();
+    const communicationForm = communications.locator(
+      '[data-communication-form]',
+    );
+    await communicationForm.locator('[name="channel"]').selectOption('phone');
+    await communicationForm
+      .locator('[name="summary"]')
+      .fill('Synthetic browser call recap');
+    await communicationForm
+      .getByRole('button', { name: 'Log communication' })
+      .click();
+    await communicationForm
+      .getByRole('status')
+      .getByText('Communication logged. No email was sent.')
+      .waitFor();
+    await communications
+      .getByText(/inbound phone · admin-ui-user · Synthetic browser call recap/)
+      .waitFor();
     await customer
       .locator('[data-customer-edit] [name="business"]')
       .fill('UI Prospect Updated');

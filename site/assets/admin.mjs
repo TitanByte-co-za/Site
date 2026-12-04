@@ -462,7 +462,7 @@ async function drawCustomers(query = '', state = '') {
     ...data.customers.map((customer) => {
       const row = document.createElement('article');
       row.className = 'feature';
-      row.innerHTML = `<h3>${esc(customer.name)}</h3><p>${esc(customer.business)} · ${esc(customer.status)} · from ${esc(customer.enquiryReference)}</p><p>${esc(customer.email)} ${customer.phone ? `· ${esc(customer.phone)}` : ''}</p><details><summary>Customer profile and internal notes</summary><p>${esc(customer.service)}</p><label>Internal note <input maxlength="2000" aria-label="Note for ${esc(customer.name)}"></label> <button type="button" class="btn" data-note-save>Save note</button><p role="status" data-note-status></p><fieldset data-customer-edit><legend>Customer details</legend><label>Name <input name="name" maxlength="100" value="${esc(customer.name)}" required></label><label>Email <input name="email" type="email" maxlength="254" value="${esc(customer.email)}" required></label><label>Phone <input name="phone" maxlength="32" value="${esc(customer.phone)}"></label><label>Business <input name="business" maxlength="150" value="${esc(customer.business)}"></label><label>Customer status <select name="status"><option value="prospect">Prospect</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="button" class="btn secondary" data-customer-save>Save customer details</button><p role="status" data-customer-status></p></fieldset></details><details data-projects><summary>Projects</summary><button type="button" class="btn secondary" data-project-refresh>Refresh projects</button> <button type="button" class="btn secondary" data-project-new>New project</button><div data-project-list><p>Open Projects to load this customer's project list.</p></div><form data-project-form hidden><label>Project title <input name="title" maxlength="120" required></label><label>Description <textarea name="description" maxlength="2000" rows="3"></textarea></label><button type="submit" class="btn">Create project</button><p role="status"></p></form></details><details data-customer-quotes><summary>Quotes</summary><div data-customer-quote-list><p>Open Quotes to load this customer's quote list.</p></div></details><details data-customer-activity><summary>Recorded activity</summary><div data-customer-activity-list><p>Open Recorded activity to load this customer's audited changes.</p></div></details><button type="button" class="btn secondary" data-quote-new>New quote draft</button><div data-quote-form></div>`;
+      row.innerHTML = `<h3>${esc(customer.name)}</h3><p>${esc(customer.business)} · ${esc(customer.status)} · from ${esc(customer.enquiryReference)}</p><p>${esc(customer.email)} ${customer.phone ? `· ${esc(customer.phone)}` : ''}</p><details><summary>Customer profile and internal notes</summary><p>${esc(customer.service)}</p><label>Internal note <input maxlength="2000" aria-label="Note for ${esc(customer.name)}"></label> <button type="button" class="btn" data-note-save>Save note</button><p role="status" data-note-status></p><fieldset data-customer-edit><legend>Customer details</legend><label>Name <input name="name" maxlength="100" value="${esc(customer.name)}" required></label><label>Email <input name="email" type="email" maxlength="254" value="${esc(customer.email)}" required></label><label>Phone <input name="phone" maxlength="32" value="${esc(customer.phone)}"></label><label>Business <input name="business" maxlength="150" value="${esc(customer.business)}"></label><label>Customer status <select name="status"><option value="prospect">Prospect</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="button" class="btn secondary" data-customer-save>Save customer details</button><p role="status" data-customer-status></p></fieldset></details><details data-customer-communications><summary>Communication history</summary><p>Log a brief business summary only. This does not send email.</p><form data-communication-form><label>Channel <select name="channel"><option value="email">Email</option><option value="phone">Phone</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label><label>Direction <select name="direction"><option value="inbound">Inbound</option><option value="outbound">Outbound</option><option value="internal">Internal</option></select></label><label>Brief summary <textarea name="summary" maxlength="1000" rows="3" required></textarea></label><button type="submit" class="btn">Log communication</button><p role="status" data-communication-status></p></form><div data-communication-list><p>Open Communication history to load entries.</p></div></details><details data-projects><summary>Projects</summary><button type="button" class="btn secondary" data-project-refresh>Refresh projects</button> <button type="button" class="btn secondary" data-project-new>New project</button><div data-project-list><p>Open Projects to load this customer's project list.</p></div><form data-project-form hidden><label>Project title <input name="title" maxlength="120" required></label><label>Description <textarea name="description" maxlength="2000" rows="3"></textarea></label><button type="submit" class="btn">Create project</button><p role="status"></p></form></details><details data-customer-quotes><summary>Quotes</summary><div data-customer-quote-list><p>Open Quotes to load this customer's quote list.</p></div></details><details data-customer-activity><summary>Recorded activity</summary><div data-customer-activity-list><p>Open Recorded activity to load this customer's audited changes.</p></div></details><button type="button" class="btn secondary" data-quote-new>New quote draft</button><div data-quote-form></div>`;
       const detailFields = row.querySelector('[data-customer-edit]');
       detailFields.elements.status.value = customer.status;
       row
@@ -509,6 +509,57 @@ async function drawCustomers(query = '', state = '') {
             button.disabled = false;
           }
         });
+      const communicationDetails = row.querySelector(
+          '[data-customer-communications]',
+        ),
+        communicationList = row.querySelector('[data-communication-list]'),
+        communicationForm = row.querySelector('[data-communication-form]');
+      const loadCommunications = async () => {
+        const details = await request('/customers/' + customer.id);
+        if (!details.communications.length) {
+          communicationList.innerHTML =
+            '<p>No communication history is recorded.</p>';
+          return;
+        }
+        const list = document.createElement('ul');
+        list.append(
+          ...details.communications.map((entry) => {
+            const item = document.createElement('li');
+            item.textContent = `${entry.createdAt} · ${entry.direction} ${entry.channel} · ${entry.author} · ${entry.summary}`;
+            return item;
+          }),
+        );
+        communicationList.replaceChildren(list);
+      };
+      communicationDetails.addEventListener('toggle', () => {
+        if (communicationDetails.open)
+          void loadCommunications().catch((error) =>
+            showMessage(status, error.message),
+          );
+      });
+      communicationForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = communicationForm.querySelector('[type="submit"]'),
+          message = row.querySelector('[data-communication-status]');
+        button.disabled = true;
+        try {
+          await request('/customers/' + customer.id + '/communications', {
+            method: 'POST',
+            body: JSON.stringify({
+              channel: communicationForm.elements.channel.value,
+              direction: communicationForm.elements.direction.value,
+              summary: communicationForm.elements.summary.value,
+            }),
+          });
+          communicationForm.reset();
+          showMessage(message, 'Communication logged. No email was sent.');
+          await loadCommunications();
+        } catch (error) {
+          showMessage(message, error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
       const projectDetails = row.querySelector('[data-projects]'),
         projectList = row.querySelector('[data-project-list]'),
         projectForm = row.querySelector('[data-project-form]');

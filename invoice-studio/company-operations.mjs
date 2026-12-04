@@ -533,6 +533,11 @@ export function installCompanyOperations(
         'SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id',
       )
       .all(id);
+    const communications = db
+      .prepare(
+        'SELECT c.id,c.channel,c.direction,c.summary,c.created_at createdAt,u.username author FROM company_customer_communications c JOIN users u ON u.id=c.author_uid WHERE c.customer_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100',
+      )
+      .all(id);
     const projects = db
       .prepare(
         'SELECT id,reference,title,description,status,created_at createdAt,updated_at updatedAt FROM company_projects WHERE customer_id=? ORDER BY created_at DESC LIMIT 100',
@@ -552,7 +557,55 @@ export function installCompanyOperations(
       ORDER BY a.id DESC LIMIT 100`,
       )
       .all(customer.source_enquiry_id, id, id, id);
-    res.json({ customer, notes, projects, quotes, activity });
+    res.json({ customer, notes, communications, projects, quotes, activity });
+  });
+  app.post('/api/company/admin/customers/:id/communications', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canManage.has(role))
+      return res
+        .status(403)
+        .json({ error: 'This role cannot log customer communications.' });
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1)
+      return res.status(404).json({ error: 'Customer not found.' });
+    if (!db.prepare('SELECT 1 FROM company_customers WHERE id=?').get(id))
+      return res.status(404).json({ error: 'Customer not found.' });
+    const { channel, direction, summary } = req.body || {};
+    const cleanSummary = typeof summary === 'string' ? summary.trim() : '';
+    const summaryLength = Array.from(cleanSummary).length;
+    if (
+      !['email', 'phone', 'meeting', 'other'].includes(channel) ||
+      !['inbound', 'outbound', 'internal'].includes(direction) ||
+      summaryLength < 2 ||
+      summaryLength > 1000
+    )
+      return res.status(400).json({
+        error:
+          'Choose a valid channel and direction, and enter a 2 to 1000 character summary.',
+      });
+    const now = new Date().toISOString();
+    const communicationId = transact(db, () => {
+      const inserted = db
+        .prepare(
+          'INSERT INTO company_customer_communications(customer_id,author_uid,channel,direction,summary,created_at) VALUES(?,?,?,?,?,?)',
+        )
+        .run(id, user.id, channel, direction, cleanSummary, now);
+      const communicationId = Number(inserted.lastInsertRowid);
+      db.prepare(
+        'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+      ).run(user.id, 'customer.communication_logged', 'customer', id, now);
+      return communicationId;
+    });
+    res.status(201).json({
+      id: communicationId,
+      customerId: id,
+      channel,
+      direction,
+      summary: cleanSummary,
+      createdAt: now,
+    });
   });
   app.post('/api/company/admin/customers/:id/projects', (req, res) => {
     const user = account(req);
