@@ -959,10 +959,16 @@ test('SQLite online backup restores the migrated schema and synthetic operationa
       'ok',
     );
     assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), []);
-    assert.equal(
-      restored.prepare('SELECT COUNT(*) n FROM studio_migrations').get().n,
-      19,
-    );
+    const appliedMigrations = restored
+      .prepare('SELECT name FROM studio_migrations ORDER BY name')
+      .all()
+      .map((row) => row.name);
+    const expectedMigrations = readdirSync(
+      new URL('./migrations/', import.meta.url),
+    )
+      .filter((name) => name.endsWith('.sql'))
+      .sort();
+    assert.deepEqual(appliedMigrations, expectedMigrations);
     assert.equal(
       restored.prepare('SELECT username FROM users WHERE id=?').get(owner.id)
         .username,
@@ -2862,6 +2868,15 @@ test('dashboard outstanding actions count open unarchived enquiries for manageme
   const ctx = await start(t),
     admin = await ctx.user('dashboard-actions-admin'),
     technician = await ctx.user('dashboard-actions-tech');
+  const quoteStatusPlan = ctx.db
+    .prepare(
+      'EXPLAIN QUERY PLAN SELECT status,COUNT(*) count FROM company_quotes GROUP BY status',
+    )
+    .all()
+    .map((row) => row.detail)
+    .join('\n');
+  assert.match(quoteStatusPlan, /USING COVERING INDEX company_quotes_status/);
+  assert.doesNotMatch(quoteStatusPlan, /USE TEMP B-TREE FOR GROUP BY/);
   const createdAt = new Date().toISOString(),
     expiry = '2099-01-01T00:00:00.000Z';
   ctx.db
