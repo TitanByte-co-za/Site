@@ -78,6 +78,17 @@ function quoteLines(value) {
     };
   });
 }
+function isSupportedTwoDecimalCurrency(currency) {
+  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))
+    return false;
+  if (!Intl.supportedValuesOf('currency').includes(currency)) return false;
+  return (
+    new Intl.NumberFormat('en-ZA', {
+      style: 'currency',
+      currency,
+    }).resolvedOptions().maximumFractionDigits === 2
+  );
+}
 function quoteSettings(input = {}, current = {}) {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
     return null;
@@ -98,10 +109,7 @@ function quoteSettings(input = {}, current = {}) {
         ? (current.expiresOn ?? null)
         : input.expiresOn;
   if (
-    !(
-      currency === null ||
-      (typeof currency === 'string' && /^[A-Z]{3}$/.test(currency))
-    ) ||
+    !(currency === null || isSupportedTwoDecimalCurrency(currency)) ||
     !(
       vatRateBps === null ||
       (Number.isSafeInteger(vatRateBps) &&
@@ -937,7 +945,7 @@ export function installCompanyOperations(
     if (!settings)
       return res.status(400).json({
         error:
-          'Check the ISO currency code, explicit VAT rate, draft discount and expiry date.',
+          'Use a supported two-decimal ISO currency code, explicit VAT rate, draft discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,
@@ -1295,7 +1303,7 @@ export function installCompanyOperations(
     if (title.length < 2 || !settings)
       return res.status(400).json({
         error:
-          'Check the draft title, ISO currency code, explicit VAT rate, discount and expiry date.',
+          'Check the draft title, supported two-decimal ISO currency code, explicit VAT rate, discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,
@@ -1377,7 +1385,7 @@ export function installCompanyOperations(
         nextRole !== 'super_admin' &&
         db
           .prepare(
-            "SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'",
+            "SELECT COUNT(*) n FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role='super_admin' AND u.disabled_at IS NULL",
           )
           .get().n <= 1
       )
@@ -1536,7 +1544,7 @@ export function assignCompanyRole(db, uid, role) {
       role !== 'super_admin' &&
       db
         .prepare(
-          "SELECT COUNT(*) n FROM company_roles WHERE role='super_admin'",
+          "SELECT COUNT(*) n FROM company_roles r JOIN users u ON u.id=r.uid WHERE r.role='super_admin' AND u.disabled_at IS NULL",
         )
         .get().n <= 1
     )

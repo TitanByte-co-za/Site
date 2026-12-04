@@ -1,12 +1,13 @@
 # Project Status
 
-**Review date:** 2026-12-04 · **Branch:** `codex/production-readiness-foundation` · **Base:** `main` at `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`).
+**Review date:** 2026-12-04 · **Branch:** `codex/production-readiness-foundation` · **Common base:** `86c35905cce7ebf97555fc236c7caed539eb33f7` (`v2.0.0`).
 
 ## Current state
 
 - **VERIFIED:** static corporate site plus Node 24 / Express 5 gateway, SQLite, account auth, Invoice Studio, Email Signature Studio and TitanByte Meet source.
 - **VERIFIED (GitHub read-only check, 2026-12-04):** `TitanByte-co-za/Site` main is at `813421fc15e8767264973c8e592c65f3737fec3c`; main is unprotected, required status checks are off, and the API reports no Actions workflows, workflow runs or pull requests. The checked-in CI workflow exists only on this local feature branch and has not run on GitHub.
-- **VERIFIED (local branch comparison, 2026-12-04):** the feature branch base is `86c35905cce7ebf97555fc236c7caed539eb33f7`; remote main has two commits beyond it, while the feature branch has 193 commits beyond the common base. Both sides modify 54 of the same paths. No branch integration has been performed; reconcile those changes before any PR.
+- **VERIFIED (local branch comparison at feature commit `0c2c420`, 2026-12-04):** fetched `origin/main` is two commits beyond common base `86c35905cce7ebf97555fc236c7caed539eb33f7`; the feature branch is 198 commits beyond that base. Both sides modify 54 of the same paths. No branch integration has been performed; reconcile those changes before any PR.
+- **VERIFIED (local source fixes, 2026-12-04):** this branch preserves an active super administrator during online and offline role changes, rejects quote currencies whose minor-unit exponent is not two, and keeps restore documentation aligned with the migration-discovery test. Full Windows tests passed 75/72/0/3; syntax, lint, formatting and dependency audit passed.
 - **VERIFIED:** working tree was clean before this branch. Baseline `npm test --prefix invoice-studio`: 19 passed, 0 failed, 1 skipped (real media acceptance requires `MEET_TEST_LIVEKIT_URL`). `npm audit --omit=dev --prefix invoice-studio`: zero vulnerabilities.
 - **VERIFIED:** package install on this host reports esbuild's postinstall script pending approval, but current build/test commands can be verified separately.
 - **UNKNOWN:** public live deployment, hosting, actual DNS/mail records, production data, operational backups/restore, monitoring and product availability. Public site fetch returned HTTP 520 from this environment.

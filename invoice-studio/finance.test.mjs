@@ -2594,6 +2594,27 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(calculated.data.totalCents, 414000);
   assert.equal(calculated.data.approved, false);
   assert.equal(calculated.data.termsVersion, null);
+  for (const currency of ['JPY', 'KWD', 'ZZZ']) {
+    assert.equal(
+      (
+        await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+          cookie: staff.cookie,
+          method: 'PATCH',
+          body: { currency },
+        })
+      ).status,
+      400,
+      `${currency} must not be accepted by the two-decimal draft model`,
+    );
+  }
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+      })
+    ).data.currency,
+    'ZAR',
+  );
   assert.equal(
     (
       await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
@@ -2769,6 +2790,30 @@ test('company enquiries require configured privacy acceptance and are visible on
     .prepare("SELECT uid FROM company_roles WHERE role='super_admin'")
     .get().uid;
   const activeRoot = activeRootId === root.id ? root : rootTwo;
+  const suspendedRoot = await ctx.user('company-suspended-root');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'super_admin',?)",
+    )
+    .run(suspendedRoot.id, new Date().toISOString());
+  ctx.db
+    .prepare('UPDATE users SET disabled_at=? WHERE id=?')
+    .run(new Date().toISOString(), suspendedRoot.id);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/staff/' + activeRoot.id + '/role', {
+        cookie: activeRoot.cookie,
+        method: 'PUT',
+        body: { role: 'admin' },
+      })
+    ).status,
+    409,
+    'suspended super-admin accounts must not count toward the active safeguard',
+  );
+  assert.throws(
+    () => assignCompanyRole(ctx.db, activeRoot.id, 'admin'),
+    /last super administrator cannot be removed/,
+  );
   const revocable = await ctx.user('revocable-staff');
   const offline = await ctx.user('offline-bootstrap');
   assignCompanyRole(ctx.db, offline.id, 'technical');

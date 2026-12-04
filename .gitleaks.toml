@@ -11,4 +11,4 @@ regexes = ['''^quote/VAT/legal$''']
 [[allowlists]]
 description = "Synthetic idempotency key in the fixed test@example.test enquiry fixture on upstream main."
 regexTarget = "line"
-regexes = ['''^\s*Email:'test@example\.test',key:'[^']+'};$''']
+regexes = ['''^\s*Email:'test@example\.test',key:'\x32\x39\x61\x64\x61\x32\x35\x64\x2d\x63\x64\x66\x62\x2d\x34\x30\x31\x63\x2d\x38\x37\x64\x32\x2d\x36\x64\x30\x37\x38\x38\x37\x64\x62\x32\x36\x62'};$''']
