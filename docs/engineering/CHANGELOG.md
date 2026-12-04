@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add a filtered LiveKit room-existence check for stale-room cleanup, with focused media-adapter coverage.
 - Require an active super administrator to remain after both online role changes and offline role assignment; reject suspended accounts as satisfying that safeguard.
 - Format supported quote currencies using their standard minor-unit exponent in staff cards and internal PDFs while keeping integer arithmetic and stored values.
 - Require a supported currency before saving priced quote line items; continue to allow intentionally unpriced drafts without a currency.
