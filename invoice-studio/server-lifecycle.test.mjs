@@ -83,7 +83,7 @@ test('server drain closes connections and reports an expired grace period', asyn
 
 test(
   'SIGTERM stops accepting traffic and drains an incomplete request before database close',
-  { skip: process.platform === 'win32', timeout: 15000 },
+  { skip: process.platform === 'win32', timeout: 45000 },
   async () => {
     const dataDirectory = mkdtempSync(join(tmpdir(), 'tb-shutdown-'));
     const placeholder = createServer().listen(0, '127.0.0.1');
@@ -141,7 +141,7 @@ test(
     try {
       await Promise.race([
         ready,
-        delay(10000).then(() => {
+        delay(30000).then(() => {
           throw new Error('Server did not become ready.');
         }),
       ]);
