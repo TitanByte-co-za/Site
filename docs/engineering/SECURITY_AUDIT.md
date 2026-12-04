@@ -6,7 +6,7 @@ A new full-scope Standard Codex Security scan was attempted against the current 
 
 The exact CI Gitleaks 8.30.1 history command initially found a generic-key false positive in an upstream synthetic enquiry-test fixture. A line-scoped allowlist requires the `test@example.test` fixture marker, the full line structure and the exact synthetic value encoded as hex escapes; the subsequent scan after feature commit `b9464ed` covered 212 reachable commits with no findings and 100% redaction. Hosted CI has not run.
 
-Fresh reachable-history scan (2026-12-04, commit `de044fc`): the CI-pinned Gitleaks 8.30.1 command scanned 247 commits reachable from local refs (about 5.07 MB), used 100% redaction and found no leaks. It excludes preserved untracked `work/`, remote-only history and credentials outside the checkout; hosted CI remains unverified.
+Fresh reachable-history scan (2026-12-04, commit `8d8a216`): the CI-pinned Gitleaks 8.30.1 command scanned 249 commits reachable from local refs (about 5.08 MB), used 100% redaction and found no leaks. It excludes preserved untracked `work/`, remote-only history and credentials outside the checkout; hosted CI remains unverified.
 
 The contact-form status copy no longer promises secure submission because the production transport and storage path have not been verified. The public security policy is visibly marked as a draft. Its incident-reporting section now says no secure evidence channel is designated; incident response ownership and recordkeeping, privacy-compromise responsibilities, supplier obligations and policy maintenance remain unconfirmed and require operational/legal review. Current source controls do not establish deployed TLS or hosting configuration.
 
