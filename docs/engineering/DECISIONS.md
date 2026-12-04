@@ -28,7 +28,7 @@
 
 **Context:** Company currency, VAT status/rate, price list, terms, numbering and approval authority are not verified.
 
-**Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. The current minor-unit model accepts only runtime-supported currencies with two decimal places; zero- and three-decimal currencies are rejected until the model is currency-exponent-aware. An audited internal review PDF is allowed only with a clear not-an-offer watermark. There is no quote approval or customer-delivery route.
+**Decision:** Store editable, versioned quote drafts and calculate only entered values with integer arithmetic. Currency, VAT, terms and approval remain unset by default. For a selected runtime-supported currency, stored integer amounts are currency minor units and display using that currency's standard exponent. Staff must choose the currency before entering amounts; changing it reinterprets existing integer values. Existing `*_cents` column names remain for compatibility but now represent currency-scaled minor units. An audited internal review PDF is allowed only with a clear not-an-offer watermark. There is no quote approval or customer-delivery route.
 
 **Consequences:** Staff can prepare internal quote data and review a draft PDF without presenting it as an authorised offer. Management must approve commercial configuration before quote approval or customer delivery is built.
 

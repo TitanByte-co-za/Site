@@ -1,3 +1,5 @@
+import { formatMinorCurrency } from './currency.mjs';
+
 const status = document.querySelector('#admin-status');
 const summary = document.querySelector('#admin-summary');
 const list = document.querySelector('#enquiry-list');
@@ -107,7 +109,7 @@ function draftForm(customer, quote = null, onCancel = null) {
   form.className = 'feature';
   form.innerHTML = `<h4>${quote ? 'Edit draft ' + esc(quote.reference) : 'Create an unapproved quote draft'}</h4>
     <label>Draft title <input name="title" maxlength="160" required value="${esc(quote?.title || '')}" placeholder="Describe the work"></label>
-    <fieldset><legend>Optional draft calculations</legend><label>Currency code (optional) <input name="currency" maxlength="3" pattern="[A-Z]{3}" value="${esc(quote?.currency || '')}" autocomplete="off"></label><label>VAT rate in basis points (optional) <input name="vatRateBps" type="number" min="0" max="10000" step="1" value="${quote?.vat_rate_bps ?? ''}"></label><label>Discount amount in minor units (optional) <input name="discountCents" type="number" min="0" step="1" value="${quote?.discount_cents ?? ''}"></label><label>Draft expiry (optional) <input name="expiresOn" type="date" value="${esc(quote?.expires_on || '')}"></label><p>Currency must use two decimal places with the current minor-unit calculation. A manually entered fixed discount reduces the subtotal before the optional VAT calculation. These figures are internal draft arithmetic only and require review.</p></fieldset>
+    <fieldset><legend>Optional draft calculations</legend><label>Currency code (optional) <input name="currency" maxlength="3" pattern="[A-Z]{3}" value="${esc(quote?.currency || '')}" autocomplete="off"></label><label>VAT rate in basis points (optional) <input name="vatRateBps" type="number" min="0" max="10000" step="1" value="${quote?.vat_rate_bps ?? ''}"></label><label>Discount amount in minor units (optional) <input name="discountCents" type="number" min="0" step="1" value="${quote?.discount_cents ?? ''}"></label><label>Draft expiry (optional) <input name="expiresOn" type="date" value="${esc(quote?.expires_on || '')}"></label><p>Choose the currency before entering prices. Currency sets how each integer minor-unit amount is displayed; changing it reinterprets existing amounts. A manually entered fixed discount reduces the subtotal before the optional VAT calculation. These figures are internal draft arithmetic only and require review.</p></fieldset>
     <div data-lines></div><button class="btn secondary" type="button" data-add>Add line item</button>
     <p>Drafts cannot be sent as commercial offers. The internal review PDF is clearly marked not an offer. Currency, VAT, discount and expiry stay unset by default; manually entered values remain unapproved draft data.</p>
     <button class="btn" type="submit">Save draft</button><button class="btn secondary" type="button" data-cancel>Cancel</button><p role="status"></p>`;
@@ -211,12 +213,10 @@ async function drawQuotes() {
         quote.subtotalCents === null
           ? 'Unpriced'
           : quote.currency
-            ? new Intl.NumberFormat('en-ZA', {
-                style: 'currency',
-                currency: quote.currency,
-              }).format(
-                (quote.totalCents ??
-                  quote.subtotalCents - (quote.discountCents ?? 0)) / 100,
+            ? formatMinorCurrency(
+                quote.totalCents ??
+                  quote.subtotalCents - (quote.discountCents ?? 0),
+                quote.currency,
               ) + (quote.discountCents ? ' after entered draft discount' : '')
             : 'Calculated amount · currency unset';
       card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button> <button class="btn secondary" type="button" data-history>Version history</button><p role="status"></p><div></div><div data-version-history></div>`;

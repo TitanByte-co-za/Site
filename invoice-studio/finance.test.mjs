@@ -32,6 +32,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync, strFromU8 } from 'fflate';
 import { fileURLToPath } from 'node:url';
 import {
+  currencyFractionDigits,
+  decimalStringFromMinorUnits,
+  formatMinorCurrency,
+  isSupportedCurrency,
+} from '../site/assets/currency.mjs';
+import {
   plans,
   today,
   addDays,
@@ -44,6 +50,24 @@ import { recurringBatch, reminderBatch, deliver } from './automation.mjs';
 import { csv, xlsx } from './reports.mjs';
 import { totals, normalize } from './public/document.mjs';
 import { assignCompanyRole } from './company-operations.mjs';
+
+test('quote currency formatting uses exact currency minor-unit scales', () => {
+  assert.equal(isSupportedCurrency('JPY'), true);
+  assert.equal(isSupportedCurrency('ZZZ'), false);
+  assert.equal(currencyFractionDigits('JPY'), 0);
+  assert.equal(currencyFractionDigits('ZAR'), 2);
+  assert.equal(currencyFractionDigits('KWD'), 3);
+  assert.equal(decimalStringFromMinorUnits(250, 'JPY'), '250');
+  assert.equal(decimalStringFromMinorUnits(25000, 'ZAR'), '250.00');
+  assert.equal(decimalStringFromMinorUnits(1234, 'KWD'), '1.234');
+  assert.equal(
+    decimalStringFromMinorUnits(9_007_199_254_740_993n, 'ZAR'),
+    '90071992547409.93',
+  );
+  assert.match(formatMinorCurrency(402500, 'JPY'), /JP¥\s*402\s*500/);
+  assert.match(formatMinorCurrency(1234, 'KWD'), /1,234/);
+  assert.equal(formatMinorCurrency(402500, 'ZZZ'), 'Currency unavailable');
+});
 import { purgeExpiredSessions } from './session-maintenance.mjs';
 import { migrate } from './migrate.mjs';
 import {
@@ -214,6 +238,37 @@ test('internal quote PDF template escapes content and clearly labels an unapprov
   assert.match(html, /&lt;svg onload=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /<script>|<img|<svg/);
   assert.match(html, /currency unset/);
+});
+
+test('internal quote PDF uses the selected currency minor-unit exponent', () => {
+  for (const [currency, amount, display] of [
+    ['JPY', 250, 'JPY 250'],
+    ['ZAR', 25000, 'ZAR 250.00'],
+    ['KWD', 1234, 'KWD 1.234'],
+  ]) {
+    const html = renderCompanyQuoteDraftHtml({
+      reference: 'DRAFT-TB-20261202-CURRENCY',
+      title: 'Currency scale check',
+      customer_name: 'Synthetic Customer',
+      customer_business: null,
+      currency,
+      vat_rate_bps: null,
+      discount_cents: null,
+      subtotal_cents: amount,
+      vat_cents: null,
+      total_cents: amount,
+      expires_on: null,
+      created_at: '2026-12-02T00:00:00.000Z',
+      lines: [
+        {
+          description: 'Test line',
+          quantity_milli: 1000,
+          unit_price_cents: amount,
+        },
+      ],
+    });
+    assert.ok(html.includes(display), `${currency} should display ${display}`);
+  }
 });
 
 test('company mail outbox migration preserves queued rows and enables delivery state tracking', () => {
@@ -2595,26 +2650,37 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(calculated.data.totalCents, 414000);
   assert.equal(calculated.data.approved, false);
   assert.equal(calculated.data.termsVersion, null);
-  for (const currency of ['JPY', 'KWD', 'ZZZ']) {
-    assert.equal(
-      (
-        await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
-          cookie: staff.cookie,
-          method: 'PATCH',
-          body: { currency },
-        })
-      ).status,
-      400,
-      `${currency} must not be accepted by the two-decimal draft model`,
+  for (const currency of ['JPY', 'KWD']) {
+    const updated = await ctx.call(
+      '/api/company/admin/quotes/' + draft.data.id,
+      {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { currency },
+      },
     );
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.currency, currency);
+    assert.equal(updated.data.subtotalCents, 400000);
+    assert.equal(updated.data.totalCents, 414000);
   }
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { currency: 'ZZZ' },
+      })
+    ).status,
+    400,
+  );
   assert.equal(
     (
       await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
         cookie: staff.cookie,
       })
     ).data.currency,
-    'ZAR',
+    'KWD',
   );
   assert.equal(
     (
@@ -3277,7 +3343,7 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await newQuoteButton.click();
     const form = customer.locator('form');
     await form.getByLabel('Draft title').fill('Internal website estimate');
-    await form.getByLabel('Currency code (optional)').fill('ZAR');
+    await form.getByLabel('Currency code (optional)').fill('JPY');
     await form.getByLabel('VAT rate in basis points (optional)').fill('1500');
     await form
       .getByLabel('Discount amount in minor units (optional)')
@@ -3296,6 +3362,10 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .locator('#quote-list')
       .getByText('Internal website estimate')
       .waitFor();
+    assert.match(
+      await page.locator('#quote-list article').first().innerText(),
+      /JP¥\s*402\s*500/,
+    );
     const quoteSearch = page.locator('#quote-search'),
       quoteStatus = page.locator('#quote-status');
     let releaseSlowSearch, startSlowSearch;
@@ -3352,7 +3422,7 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
           .get(),
       },
       {
-        currency: 'ZAR',
+        currency: 'JPY',
         vat_rate_bps: 1500,
         discount_cents: 25000,
         subtotal_cents: 375000,
@@ -3405,7 +3475,7 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
           .get(),
       },
       {
-        currency: 'ZAR',
+        currency: 'JPY',
         vat_rate_bps: 1500,
         discount_cents: 25000,
         subtotal_cents: 475000,

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { transact } from './plans.mjs';
 import { createRateLimiter } from './meet/rate-limit.mjs';
+import { isSupportedCurrency } from '../site/assets/currency.mjs';
 
 const services = new Set([
   'Web Development',
@@ -78,17 +79,6 @@ function quoteLines(value) {
     };
   });
 }
-function isSupportedTwoDecimalCurrency(currency) {
-  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))
-    return false;
-  if (!Intl.supportedValuesOf('currency').includes(currency)) return false;
-  return (
-    new Intl.NumberFormat('en-ZA', {
-      style: 'currency',
-      currency,
-    }).resolvedOptions().maximumFractionDigits === 2
-  );
-}
 function quoteSettings(input = {}, current = {}) {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
     return null;
@@ -109,7 +99,7 @@ function quoteSettings(input = {}, current = {}) {
         ? (current.expiresOn ?? null)
         : input.expiresOn;
   if (
-    !(currency === null || isSupportedTwoDecimalCurrency(currency)) ||
+    !(currency === null || isSupportedCurrency(currency)) ||
     !(
       vatRateBps === null ||
       (Number.isSafeInteger(vatRateBps) &&
@@ -945,7 +935,7 @@ export function installCompanyOperations(
     if (!settings)
       return res.status(400).json({
         error:
-          'Use a supported two-decimal ISO currency code, explicit VAT rate, draft discount and expiry date.',
+          'Use a supported ISO currency code, explicit VAT rate, draft discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,
@@ -1303,7 +1293,7 @@ export function installCompanyOperations(
     if (title.length < 2 || !settings)
       return res.status(400).json({
         error:
-          'Check the draft title, supported two-decimal ISO currency code, explicit VAT rate, discount and expiry date.',
+          'Check the draft title, supported ISO currency code, explicit VAT rate, discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,

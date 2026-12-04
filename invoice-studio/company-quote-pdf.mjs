@@ -1,3 +1,5 @@
+import { decimalStringFromMinorUnits } from '../site/assets/currency.mjs';
+
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -8,10 +10,8 @@ const esc = (value) =>
   );
 const money = (value, currency) => {
   if (value === null || value === undefined) return 'Not calculated';
-  const amount = BigInt(value),
-    major = (amount / 100n).toString(),
-    minor = (amount % 100n).toString().padStart(2, '0');
-  return `${currency ? esc(currency) + ' ' : ''}${major}.${minor}${currency ? '' : ' (currency unset)'}`;
+  const formatted = decimalStringFromMinorUnits(value, currency);
+  return `${currency ? esc(currency) + ' ' : ''}${formatted}${currency ? '' : ' (currency unset)'}`;
 };
 const quantity = (value) =>
   (Number(value) / 1000).toFixed(3).replace(/\.?0+$/, '');
