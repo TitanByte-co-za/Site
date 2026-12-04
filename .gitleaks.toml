@@ -7,3 +7,8 @@ useDefault = true
 description = "Exact plain-text term in a historical project status entry, falsely identified as a generic API key."
 regexTarget = "secret"
 regexes = ['''^quote/VAT/legal$''']
+
+[[allowlists]]
+description = "Synthetic idempotency key in the fixed test@example.test enquiry fixture on upstream main."
+regexTarget = "line"
+regexes = ['''^\s*Email:'test@example\.test',key:'[^']+'};$''']

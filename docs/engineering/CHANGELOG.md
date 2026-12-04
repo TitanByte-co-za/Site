@@ -4,6 +4,7 @@
 
 ### Added
 
+- Allow only the exact synthetic enquiry fixture line on upstream `main` in the redacted Gitleaks history scan; confirm the workflow's command locally across 201 reachable commits.
 - Restore the **New quote draft** button after cancelling its form; cover the cancel-and-reopen flow in the staff browser regression.
 - Set the production gateway's Compose stop grace to 35 seconds and make the Meet source-policy check reject values that would truncate the default 30-second shutdown drain. Document the required override when operators increase `SHUTDOWN_GRACE_MS`.
 - Record a fresh loopback LiveKit media acceptance run: all five Meet tests passed, including media between independent browsers; the temporary listener was stopped and port 7880 was closed.
