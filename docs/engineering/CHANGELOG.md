@@ -4,6 +4,7 @@
 
 ### Added
 
+- Limit test-file concurrency to two and extend the POSIX shutdown-test startup window for resource-constrained Linux runs.
 - Add a filtered LiveKit room-existence check for stale-room cleanup, with focused media-adapter coverage.
 - Require an active super administrator to remain after both online role changes and offline role assignment; reject suspended accounts as satisfying that safeguard.
 - Format supported quote currencies using their standard minor-unit exponent in staff cards and internal PDFs while keeping integer arithmetic and stored values.
