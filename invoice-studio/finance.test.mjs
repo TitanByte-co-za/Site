@@ -2154,6 +2154,23 @@ test('company enquiries require configured privacy acceptance and are visible on
       .data.customerCount,
     1,
   );
+  const pricedWithoutCurrency = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
+    {
+      cookie: staff.cookie,
+      body: {
+        title: 'Missing currency check',
+        lineItems: [
+          {
+            description: 'Priced service',
+            quantityMilli: 1000,
+            unitPriceCents: 100,
+          },
+        ],
+      },
+    },
+  );
+  assert.equal(pricedWithoutCurrency.status, 400);
   const draft = await ctx.call(
     '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
     {
@@ -2174,6 +2191,32 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(draft.data.status, 'draft');
   assert.equal(draft.data.subtotalCents, null);
   assert.equal(draft.data.totalCents, null);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: {
+          lineItems: [
+            {
+              description: 'Priced service',
+              quantityMilli: 1000,
+              unitPriceCents: 100,
+            },
+          ],
+        },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+      })
+    ).data.lines[0].unitPriceCents,
+    null,
+  );
   const profileWithQuote = await ctx.call(
     '/api/company/admin/customers/' + converted.data.customerId,
     { cookie: staff.cookie },
@@ -2198,6 +2241,7 @@ test('company enquiries require configured privacy acceptance and are visible on
     cookie: staff.cookie,
     method: 'PATCH',
     body: {
+      currency: 'ZAR',
       lineItems: [
         {
           description: 'Discovery workshop',
@@ -2658,6 +2702,16 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(calculated.data.totalCents, 414000);
   assert.equal(calculated.data.approved, false);
   assert.equal(calculated.data.termsVersion, null);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + draft.data.id, {
+        cookie: staff.cookie,
+        method: 'PATCH',
+        body: { currency: null },
+      })
+    ).status,
+    400,
+  );
   for (const currency of ['JPY', 'KWD']) {
     const updated = await ctx.call(
       '/api/company/admin/quotes/' + draft.data.id,
@@ -3126,6 +3180,7 @@ test('quote calculations accept the safe-integer limit and reject subtotal or VA
     cookie: staff.cookie,
     body: {
       title: 'Safe integer limit',
+      currency: 'ZAR',
       vatRateBps: 0,
       lineItems: boundaryLines,
     },
@@ -3139,6 +3194,7 @@ test('quote calculations accept the safe-integer limit and reject subtotal or VA
     cookie: staff.cookie,
     body: {
       title: 'Subtotal overflow',
+      currency: 'ZAR',
       vatRateBps: 0,
       lineItems: [
         ...boundaryLines,
@@ -3154,7 +3210,12 @@ test('quote calculations accept the safe-integer limit and reject subtotal or VA
 
   const vatOverflow = await ctx.call(quoteUrl, {
     cookie: staff.cookie,
-    body: { title: 'VAT overflow', vatRateBps: 1, lineItems: boundaryLines },
+    body: {
+      title: 'VAT overflow',
+      currency: 'ZAR',
+      vatRateBps: 1,
+      lineItems: boundaryLines,
+    },
   });
   assert.equal(vatOverflow.status, 400);
 });
@@ -3351,7 +3412,7 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await newQuoteButton.click();
     const form = customer.locator('form');
     await form.getByLabel('Draft title').fill('Internal website estimate');
-    await form.getByLabel('Currency code (optional)').fill('JPY');
+    const quoteCurrency = form.getByLabel('Currency code (optional)');
     await form.getByLabel('VAT rate in basis points (optional)').fill('1500');
     await form
       .getByLabel('Discount amount in minor units (optional)')
@@ -3365,6 +3426,17 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await form
       .getByLabel('Unit price in minor units (optional)')
       .fill('250000');
+    await form.getByRole('button', { name: 'Save draft' }).click();
+    await form
+      .getByRole('status')
+      .getByText('Choose a currency before entering line prices.')
+      .waitFor();
+    assert.equal(
+      await page.locator('#quote-list article').count(),
+      0,
+      'a priced quote without currency should not be submitted',
+    );
+    await quoteCurrency.fill('JPY');
     await form.getByRole('button', { name: 'Save draft' }).click();
     await page
       .locator('#quote-list')

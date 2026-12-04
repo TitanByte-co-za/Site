@@ -121,6 +121,10 @@ function quoteSettings(input = {}, current = {}) {
     return null;
   return { currency, vatRateBps, discountCents, expiresOn };
 }
+const quoteCurrencyMatchesPrices = (settings, lines) =>
+  settings.currency !== null ||
+  lines.every((line) => line.unitPriceCents === null);
+
 function quoteAmounts(lines, vatRateBps, discountCents = null) {
   if (lines.some((line) => line.unitPriceCents === null)) {
     if (discountCents !== null && discountCents !== 0)
@@ -932,10 +936,10 @@ export function installCompanyOperations(
       settings = quoteSettings(req.body);
     if (title.length < 2)
       return res.status(400).json({ error: 'Enter a quote title.' });
-    if (!settings)
+    if (!settings || !quoteCurrencyMatchesPrices(settings, lines))
       return res.status(400).json({
         error:
-          'Use a supported ISO currency code, explicit VAT rate, draft discount and expiry date.',
+          'Choose a supported ISO currency before entering priced line items; check the optional VAT rate, discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,
@@ -1128,7 +1132,12 @@ export function installCompanyOperations(
         discountCents: snapshot?.discount_cents ?? null,
         expiresOn: snapshot?.expires_on ?? null,
       });
-      if (title.length < 2 || !lines || !settings)
+      if (
+        title.length < 2 ||
+        !lines ||
+        !settings ||
+        !quoteCurrencyMatchesPrices(settings, lines)
+      )
         return res
           .status(409)
           .json({ error: 'This saved quote version cannot be restored.' });
@@ -1290,10 +1299,14 @@ export function installCompanyOperations(
       discountCents: current.discount_cents,
       expiresOn: current.expires_on,
     });
-    if (title.length < 2 || !settings)
+    if (
+      title.length < 2 ||
+      !settings ||
+      !quoteCurrencyMatchesPrices(settings, lines)
+    )
       return res.status(400).json({
         error:
-          'Check the draft title, supported ISO currency code, explicit VAT rate, discount and expiry date.',
+          'Choose a supported ISO currency before entering priced line items; check the draft title, optional VAT rate, discount and expiry date.',
       });
     const amounts = quoteAmounts(
         lines,

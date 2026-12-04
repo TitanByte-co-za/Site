@@ -150,6 +150,11 @@ function draftForm(customer, quote = null, onCancel = null) {
       vatRate = form.elements.vatRateBps.value.trim(),
       discount = form.elements.discountCents.value.trim(),
       expiresOn = form.elements.expiresOn.value;
+    if (!currency && lineItems.some((line) => line.unitPriceCents !== null)) {
+      showMessage(message, 'Choose a currency before entering line prices.');
+      button.disabled = false;
+      return;
+    }
     const payload = {
       title: form.elements.title.value,
       lineItems,

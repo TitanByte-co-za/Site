@@ -6,6 +6,7 @@
 
 - Require an active super administrator to remain after both online role changes and offline role assignment; reject suspended accounts as satisfying that safeguard.
 - Format supported quote currencies using their standard minor-unit exponent in staff cards and internal PDFs while keeping integer arithmetic and stored values.
+- Require a supported currency before saving priced quote line items; continue to allow intentionally unpriced drafts without a currency.
 - Correct the recovery guide to describe validation of every ordered migration present in the checkout rather than a stale fixed count.
 - Remove the enquiry form's unsupported “securely submitted” claim while live transport and storage protections remain unverified.
 - Mark the public security policy as a draft and qualify claims about safeguards, governance and source-level controls pending deployment and operational verification.
