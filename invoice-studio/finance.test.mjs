@@ -2875,8 +2875,20 @@ test('dashboard outstanding actions count open unarchived enquiries for manageme
     .all()
     .map((row) => row.detail)
     .join('\n');
-  assert.match(quoteStatusPlan, /USING COVERING INDEX company_quotes_status/);
+  assert.match(
+    quoteStatusPlan,
+    /USING COVERING INDEX company_quotes_status_created/,
+  );
   assert.doesNotMatch(quoteStatusPlan, /USE TEMP B-TREE FOR GROUP BY/);
+  const filteredQuotePlan = ctx.db
+    .prepare(
+      "EXPLAIN QUERY PLAN SELECT q.id,q.reference,q.title,q.status,q.currency,q.vat_rate_bps,q.discount_cents,q.subtotal_cents,q.vat_cents,q.total_cents,q.expires_on,q.created_at,c.id,c.name FROM company_quotes q JOIN company_customers c ON c.id=q.customer_id WHERE q.status='draft' ORDER BY q.created_at DESC,q.id DESC LIMIT 100",
+    )
+    .all()
+    .map((row) => row.detail)
+    .join('\n');
+  assert.match(filteredQuotePlan, /USING INDEX company_quotes_status_created/);
+  assert.doesNotMatch(filteredQuotePlan, /USE TEMP B-TREE FOR ORDER BY/);
   const createdAt = new Date().toISOString(),
     expiry = '2099-01-01T00:00:00.000Z';
   ctx.db

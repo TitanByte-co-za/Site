@@ -5,7 +5,7 @@
 ### Added
 
 - Audit stale SMTP outbox sends when recovering them as uncertain after interruption.
-- Add a covering quote-status index for dashboard aggregation and status filtering, verified against SQLite's query plan.
+- Add a composite quote-status/date index; SQLite query plans verify covering dashboard aggregation and ordered filtered quote lists without temporary sorts.
 - Allow more startup time for the Meet test backend in slower concurrent Linux test runs.
 
 - Add a regression test that requires STARTTLS for configured SMTP submission and verifies implicit TLS mode.
