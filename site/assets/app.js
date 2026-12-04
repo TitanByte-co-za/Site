@@ -1,17 +1,22 @@
 
 const menu = document.querySelector('.menu');
 const nav = document.querySelector('.navlinks');
-if(menu && nav){
- menu.addEventListener('click',()=>{
-   const open=nav.classList.toggle('open');
-   menu.setAttribute('aria-expanded',String(open));
- });
- document.addEventListener('keydown',e=>{
-   if(e.key==='Escape'){
-    nav.classList.remove('open');
-    menu.setAttribute('aria-expanded','false');
-   }
- });
+if (menu && nav) {
+  const compactNav = matchMedia('(max-width: 1200px)');
+  const setMenuOpen = (open) => {
+    nav.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  };
+  menu.addEventListener('click', () => setMenuOpen(!nav.classList.contains('open')));
+  compactNav.addEventListener('change', () => setMenuOpen(false));
+  nav.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setMenuOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !nav.classList.contains('open')) return;
+    setMenuOpen(false);
+    menu.focus({ preventScroll:true });
+  });
 }
 /* Static-site adaptations of Skiper UI's Hover Members and Text Roll. */
 function makeRollWord(value, start = 0) {

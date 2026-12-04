@@ -57,6 +57,7 @@
 .journal-button[hidden], .journal-share [hidden] { display: none; }
 .journal-share { position: relative; z-index: 2; padding: 0; border: 0; }
 .journal-share summary { list-style: none; }
+.journal-share:not([open]) .journal-share-menu { display: none; }
 .journal-share summary::-webkit-details-marker { display: none; }
 .journal-share-menu {
   position: absolute;
@@ -151,9 +152,12 @@
 .client-work .tile .journal-card-identity img { width: 72px; height: 44px; aspect-ratio: auto; object-fit: contain; padding: .25rem; background: #f6f8fc; border: 1px solid #bfcde4; flex: 0 0 auto; }
 @media (max-width: 500px) {
   .journal-header .journal-actions > .btn { flex-basis: 100%; }
-  .journal-header .journal-actions .journal-actions { position: relative; width: 100%; }
+  .journal-header .journal-actions .journal-actions { width: 100%; }
+}
+@media (max-width: 850px) {
+  .journal-header > .journal-actions { position: relative; }
   .journal-header .journal-share { position: static; }
-  .journal-header .journal-share-menu { left: 0; right: auto; z-index: 2; }
+  .journal-header .journal-share-menu { left: 0; right: auto; z-index: 2; max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .journal-button { transition: none; } }
 

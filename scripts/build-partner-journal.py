@@ -12,7 +12,7 @@ ORIGIN = "https://titanbyte.co.za"
 
 def link(label, href, css=""):
     attribute = f' class="{css}"' if css else ""
-    return f'<a{attribute} href="{escape(href)}">{escape(label)} <span aria-hidden="true">↗</span></a>'
+    return f'<a{attribute} href="{escape(href)}">{escape(label)} <svg class="arrow-northeast" aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg></a>'
 
 
 def notes(items):

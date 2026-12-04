@@ -32,7 +32,7 @@ def replace_main(html, main):
     return re.sub(r'<main\b[^>]*>.*?</main>', lambda _: main, html, flags=re.S, count=1)
 
 def button(url, label):
-    return f'<a class="btn" href="{escape(url)}">{escape(label)} <span aria-hidden="true">↗</span></a>'
+    return f'<a class="btn" href="{escape(url)}">{escape(label)} <svg class="arrow-northeast" aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg></a>'
 
 def share_tags(html):
     html=re.sub(r'<meta (?:property|name)="(?:og:image|og:image:alt|twitter:image)" content="[^"]*">\n?', '',html)
