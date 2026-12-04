@@ -240,6 +240,11 @@ app.patch(
   '/api/company/admin/customers/:id',
   boundedCompanyJson('Customer update'),
 );
+app.use(
+  '/api/company/admin/customers/:id/projects',
+  boundedCompanyJson('Project'),
+);
+app.patch('/api/company/admin/projects/:id', boundedCompanyJson('Project'));
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');

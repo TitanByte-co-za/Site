@@ -2279,6 +2279,19 @@ test('company enquiries require configured privacy acceptance and are visible on
   );
   assert.equal(project.status, 201, JSON.stringify(project.data));
   assert.match(project.data.reference, /^PROJ-TB-\d{8}-[A-F0-9]{8}$/);
+  const oversizedProjectCreate = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/projects',
+    {
+      cookie: staff.cookie,
+      method: 'POST',
+      body: { title: 'Synthetic project', description: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedProjectCreate.status, 413);
+  assert.equal(
+    oversizedProjectCreate.data.error,
+    'Project request is too large.',
+  );
   assert.equal(
     project.data.expiresAt,
     ctx.db
@@ -2294,6 +2307,19 @@ test('company enquiries require configured privacy acceptance and are visible on
     },
   );
   assert.equal(activeProject.data.status, 'active');
+  const oversizedProjectUpdate = await ctx.call(
+    '/api/company/admin/projects/' + project.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { description: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedProjectUpdate.status, 413);
+  assert.equal(
+    oversizedProjectUpdate.data.error,
+    'Project request is too large.',
+  );
   assert.equal(
     (
       await ctx.call(
