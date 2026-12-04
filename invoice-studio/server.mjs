@@ -236,6 +236,10 @@ app.use(
   '/api/company/admin/customer-contacts/:contactId',
   boundedCompanyJson('Customer contact'),
 );
+app.patch(
+  '/api/company/admin/customers/:id',
+  boundedCompanyJson('Customer update'),
+);
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');

@@ -2052,6 +2052,19 @@ test('company enquiries require configured privacy acceptance and are visible on
     { cookie: staff.cookie },
   );
   assert.equal(profile.data.customer.enquiryReference, created.data.reference);
+  const oversizedCustomerUpdate = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { business: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedCustomerUpdate.status, 413);
+  assert.equal(
+    oversizedCustomerUpdate.data.error,
+    'Customer update request is too large.',
+  );
   const communicationsPath =
     '/api/company/admin/customers/' +
     converted.data.customerId +
