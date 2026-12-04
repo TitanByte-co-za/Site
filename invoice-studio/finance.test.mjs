@@ -2512,6 +2512,62 @@ test('company enquiries require configured privacy acceptance and are visible on
     ).status,
     'uncertain',
   );
+  const deliveredOutboxId = ctx.db
+    .prepare('SELECT id FROM company_notification_outbox WHERE enquiry_id=?')
+    .get(created.data.id).id;
+  const staleTime = new Date(Date.now() - 180000).toISOString();
+  const freshTime = new Date().toISOString();
+  ctx.db
+    .prepare(
+      "UPDATE company_notification_outbox SET status='sending',last_error_category=NULL,updated_at=? WHERE id=?",
+    )
+    .run(staleTime, another.lastInsertRowid);
+  ctx.db
+    .prepare(
+      "UPDATE company_notification_outbox SET status='sending',last_error_category=NULL,updated_at=? WHERE id=?",
+    )
+    .run(freshTime, deliveredOutboxId);
+  await deliverCompanyOutbox(ctx.db, {
+    from: settings.from,
+    to: settings.to,
+    origin: 'https://titanbyte.co.za',
+    transport: preview,
+  });
+  const interrupted = ctx.db
+    .prepare(
+      'SELECT status,last_error_category FROM company_notification_outbox WHERE id=?',
+    )
+    .get(another.lastInsertRowid);
+  assert.equal(interrupted.status, 'uncertain');
+  assert.equal(interrupted.last_error_category, 'interrupted');
+  assert.equal(
+    ctx.db
+      .prepare('SELECT status FROM company_notification_outbox WHERE id=?')
+      .get(deliveredOutboxId).status,
+    'sending',
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid IS NULL AND action='notification.interrupted' AND entity_id=?",
+      )
+      .get(another.lastInsertRowid).n,
+    1,
+  );
+  await deliverCompanyOutbox(ctx.db, {
+    from: settings.from,
+    to: settings.to,
+    origin: 'https://titanbyte.co.za',
+    transport: preview,
+  });
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid IS NULL AND action='notification.interrupted' AND entity_id=?",
+      )
+      .get(another.lastInsertRowid).n,
+    1,
+  );
   preview.close();
   assert.equal(
     ctx.db.prepare('SELECT COUNT(*) n FROM company_quote_versions').get().n,

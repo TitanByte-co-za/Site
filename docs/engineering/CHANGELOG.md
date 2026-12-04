@@ -4,6 +4,8 @@
 
 ### Added
 
+- Audit stale SMTP outbox sends when recovering them as uncertain after interruption.
+
 - Add a regression test that requires STARTTLS for configured SMTP submission and verifies implicit TLS mode.
 
 - Count unarchived new, in-progress and waiting enquiries as dashboard actions; keep technical staff counts assigned-only and avoid reading global aggregates for that role.

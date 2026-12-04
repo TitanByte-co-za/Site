@@ -122,10 +122,27 @@ export async function deliverCompanyOutbox(
   active.add(db);
   const result = { sent: 0, failed: 0, uncertain: 0, configured: true };
   try {
+    const now = new Date().toISOString();
     const stale = new Date(Date.now() - 120000).toISOString();
-    db.prepare(
-      "UPDATE company_notification_outbox SET status='uncertain',last_error_category='interrupted',updated_at=? WHERE status='sending' AND updated_at<?",
-    ).run(new Date().toISOString(), stale);
+    transact(db, () => {
+      const interrupted = db
+        .prepare(
+          "SELECT id FROM company_notification_outbox WHERE status='sending' AND updated_at<?",
+        )
+        .all(stale);
+      for (const row of interrupted) {
+        const changed = db
+          .prepare(
+            "UPDATE company_notification_outbox SET status='uncertain',last_error_category='interrupted',updated_at=? WHERE id=? AND status='sending' AND updated_at<?",
+          )
+          .run(now, row.id, stale).changes;
+        if (changed) {
+          db.prepare(
+            'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(NULL,?,?,?,?)',
+          ).run('notification.interrupted', 'notification', row.id, now);
+        }
+      }
+    });
     const pending = db
       .prepare(
         `SELECT o.id,o.enquiry_id,e.reference,e.service FROM company_notification_outbox o JOIN company_enquiries e ON e.id=o.enquiry_id
