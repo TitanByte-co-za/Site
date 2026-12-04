@@ -1,8 +1,8 @@
 # Upstream Reconciliation Review
 
-**Checked:** 2026-12-04 · **Feature branch:** `codex/production-readiness-foundation` at `4fd70d0` · **Upstream:** `origin/main` at `fb267bc` · **Common base:** `86c3590`
+**Checked:** 2026-12-04 · **Feature branch:** `codex/production-readiness-foundation` at `456447e` · **Upstream:** `origin/main` at `fb267bc` · **Common base:** `86c3590`
 
-This is a read-only review record. No merge or branch integration was performed. A fresh `git merge-tree --write-tree --messages HEAD origin/main` preview at `4fd70d0` found 47 content conflicts: 14 under `invoice-studio/` and 33 under `site/` (26 HTML pages and 7 other files). Of 55 paths changed on both sides, eight are eligible for automatic merge. The feature branch is 233 commits ahead of the common base; `main` is five commits ahead. These counts describe the checked refs and should be refreshed before any integration.
+This is a read-only review record. No merge or branch integration was performed. A fresh `git merge-tree --write-tree --messages HEAD origin/main` preview at `456447e` found 47 content conflicts: 14 under `invoice-studio/` and 33 under `site/` (26 HTML pages and 7 other files). Of 55 paths changed on both sides, eight are eligible for automatic merge. The feature branch is 236 commits ahead of the common base; `main` is five commits ahead. These counts describe the checked refs and should be refreshed before any integration.
 
 The five upstream commits refresh Version 3, enquiry and partner content, the partner journal, About/Character Studio, and mobile navigation. The overlaps combine substantial independent work, so resolve them by behavior and content rather than choosing one whole side. The feature branch adds extensive account, quote, billing, CRM, security and operations work; upstream includes new public-facing content and premium character experiences.
 
