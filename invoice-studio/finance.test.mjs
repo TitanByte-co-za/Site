@@ -866,6 +866,14 @@ test('public legal pages disclose draft status and unverified supplier particula
     terms,
     /Verified supplier particulars are not included in this draft/,
   );
+  const security = await fetch(ctx.origin + '/security/')
+    .then((response) => response.text())
+    .then((html) => html.replace(/\s+/g, ' '));
+  assert.match(security, /dedicated secure evidence channel has not/);
+  assert.match(security, /operational owner and deployed response procedure/);
+  assert.match(security, /qualified legal reviewer/);
+  assert.match(security, /policy owner, approval date and review schedule/);
+  assert.doesNotMatch(security, /TitanByte accepts good-faith reports/);
 });
 
 test('public routes load without static content security policy violations', async (t) => {
