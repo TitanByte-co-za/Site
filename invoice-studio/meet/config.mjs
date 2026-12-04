@@ -77,6 +77,12 @@ export function configFrom(env) {
   };
 }
 export const TOKEN_SECONDS = 45;
+export async function roomExists(client, name, id) {
+  const roomName = name(id);
+  return (await client.listRooms([roomName])).some(
+    (room) => room.name === roomName,
+  );
+}
 export function publication(room, member) {
   const config = JSON.parse(room.config);
   const sources = [];
@@ -116,6 +122,7 @@ export function mediaService(config) {
   return {
     name,
     health: () => client.listRooms(),
+    exists: (id) => roomExists(client, name, id),
     grants: (token) => verifier.verify(token),
     verify: (body, auth) => receiver.receive(body, auth),
     list: (id) => client.listParticipants(name(id)),

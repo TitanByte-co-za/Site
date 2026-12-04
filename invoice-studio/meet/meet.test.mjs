@@ -10,7 +10,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { RoomServiceClient } from 'livekit-server-sdk';
-import { configFrom, publication, allowedToShare } from './config.mjs';
+import {
+  configFrom,
+  publication,
+  allowedToShare,
+  roomExists,
+} from './config.mjs';
 
 const media = process.env.MEET_TEST_LIVEKIT_URL;
 const chrome =
@@ -124,6 +129,26 @@ test('LiveKit grants and room policies are scoped', () => {
       NODE_ENV: 'production',
       MEET_LIVEKIT_URL: 'ws://localhost:7880',
     }),
+  );
+});
+test('LiveKit room existence checks only the requested room name', async () => {
+  const requested = [];
+  const client = {
+    async listRooms(names) {
+      requested.push(names);
+      return [{ name: 'tb-meet-room-a' }];
+    },
+  };
+  const name = (id) => 'tb-meet-' + id;
+  assert.equal(await roomExists(client, name, 'room-a'), true);
+  assert.deepEqual(requested, [['tb-meet-room-a']]);
+  assert.equal(
+    await roomExists(
+      { listRooms: async () => [{ name: 'tb-meet-other' }] },
+      name,
+      'room-a',
+    ),
+    false,
   );
 });
 test('authenticated meeting lifecycle and membership isolation', async (t) => {
