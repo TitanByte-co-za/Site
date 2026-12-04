@@ -8,6 +8,7 @@ COPY invoice-studio/migrations ./migrations
 COPY invoice-studio/public ./public
 COPY invoice-studio/revenue ./revenue
 COPY docs/seo/faq-knowledge.json /app/docs/seo/faq-knowledge.json
+COPY scripts/partner-journal.json /app/scripts/partner-journal.json
 COPY invoice-studio/meet ./meet
 COPY invoice-studio/signature ./signature
 RUN npm run build:meet && npm prune --omit=dev

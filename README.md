@@ -4,7 +4,7 @@ The complete source includes the TitanByte marketing website, account portal, In
 
 ## Version 3
 
-This release adds keyword-aligned service and solution pages, permanent redirects and a generated sitemap. The homepage includes live partner links and three short TitanByte films. The contact wizard uses service mockups and a four-step brief. The partner journal publishes original stories and links to partner websites. Direct enquiry delivery uses the configured mail adapter. Account characters appear in Meet, with additional styles and a prismatic display name for paid tiers. Revenue intake and the 25 automated workflows run in a synthetic-data sandbox. See the [prelaunch implementation report](docs/PRELAUNCH-IMPLEMENTATION.md) and the [showcase asset record](docs/SHOWCASE-ASSETS.md).
+This release adds keyword-aligned service and solution pages, permanent redirects and a generated sitemap. The homepage includes live partner links and three short TitanByte films. The contact wizard uses service mockups and a four-step brief. The Partner Journal features expanded, source-backed articles, ten-second live-site tours and branded social previews. Readers can like or unlike a partner article, and the journal uses shared SQLite vote totals to show the most-liked stories first. Direct enquiry delivery uses the configured mail adapter. Account characters appear in Meet, with additional styles and a prismatic display name for paid tiers. Revenue intake and the 25 automated workflows run in a synthetic-data sandbox. See the [prelaunch implementation report](docs/PRELAUNCH-IMPLEMENTATION.md) and the [showcase asset record](docs/SHOWCASE-ASSETS.md).
 
 ## Run locally
 
@@ -25,6 +25,7 @@ Open [TitanByte](http://127.0.0.1:8080/) or [Tools](http://127.0.0.1:8080/tools/
 | Homepage, products, services, work, pricing, contact and support | [Marketing site](site/) |
 | Themes, ASCII background, refraction and shared navigation | [Website assets](site/assets/) |
 | `/tools/` | [Tools directory](site/tools/index.html) |
+| `/partnerships/` | [Partner Journal](site/partnerships/) and [article voting API](invoice-studio/partner-likes.mjs) |
 | `/account/` | [Account portal](site/account/index.html) and [shared account gateway](invoice-studio/server.mjs) |
 | `/tools/invoice-studio/` | [Editor and workspace](invoice-studio/public/) and [Invoice Studio operations](invoice-studio/OPERATIONS.md) |
 | `/tools/email-signature-studio/` | [Signature editor and official export](invoice-studio/signature/) |

@@ -268,7 +268,7 @@ function setupPartnerMotion() {
 
 
 function setupDisclosures() {
-  for (const disclosure of document.querySelectorAll('main details')) {
+  for (const disclosure of document.querySelectorAll('main details:not([data-native-disclosure])')) {
     const summary = disclosure.querySelector('summary');
     if (!summary) continue;
 

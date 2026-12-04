@@ -32,3 +32,13 @@ The three five-second clips use the attached motion pitch as a composition refer
 - Inventory software shows conflicting spreadsheet counts converging into an application where a sale updates shared stock.
 
 Source is in scripts/showcase-film.html. Render all three files into site/assets/showcase with python scripts/render-showcases.py and use --pilot to inspect key frames. Export requires Python Playwright, Chromium and FFmpeg.
+
+## Partner Journal articles
+
+The articles are generated from `scripts/partner-journal.json` by `python scripts/build-partner-journal.py`. The journal landing page supplies the shared site shell. Add the new story to the landing gallery and the sitemap when introducing a partner.
+
+For each story, use the partner’s approved brand asset and verify what the public website actually shows. Record the live directory or source URL for any customer feedback, attribute quoted or paraphrased reviews and keep TitanByte’s editorial opinion distinct from customer accounts. Use the optional reviews section when attributable customer feedback is available. Check contact details against the partner’s own site and use a destination that lets readers act on every numbered step.
+
+Pick three source frames that show the landing page, an actual service or product and the action or detail that follows. Add the URLs and optional focus selector to `scripts/render-partner-showcases.py`, then run `python scripts/render-partner-showcases.py` with Python Playwright, Chromium, Pillow and FFmpeg. The live-site captures create a ten-second MP4, a WebP poster and a 1200 × 630 JPEG share card with the TitanByte logo below the homepage capture. Check the frames for load errors, overlays and sensitive information before publishing.
+
+The article publishes the share card through Open Graph and Twitter metadata. Sharing uses the canonical TitanByte URL. The Node gateway stores article votes in SQLite and the journal orders cards by descending vote totals, keeping the published order for ties. A reader can add or remove one vote per article per browser. The gateway uses a signed, HTTP-only preference cookie scoped to the voting API, set on the first like attempt, and saves only a keyed token hash with the vote. Cookie lifetime is one year. The static preview shows the published order. Earlier browser-only reactions are not included in the shared totals.

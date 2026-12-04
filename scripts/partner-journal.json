@@ -1,0 +1,73 @@
+[
+  {
+    "slug": "peter-v-pizzeria",
+    "name": "Peter V’s Pizzeria",
+    "title": "Peter V’s Pizzeria | From the Springs pizza menu to your order",
+    "category": "Food & drink · Springs, Gauteng",
+    "logo": "/assets/partners/peter-v-pizza.png",
+    "published": "2026-12-03",
+    "updated": "2026-12-04",
+    "description": "Peter V’s is a local pizzeria in Edelweiss, Springs. Its online menu brings together thin-crust pizzas, folded pizza pies, subs and pastas, with direct ordering by WhatsApp or phone.",
+    "primary": ["Browse the menu", "https://petervpizza.co.za/menu/?category=pizza"],
+    "tour": "The live homepage, pizza menu and contact page, in that order.",
+    "editorial": "The homepage puts food choice first. The large menu photography gives diners a sense of each category, while the smaller thumbnails let a group quickly move from pizzas to subs or pasta. We also like that ordering and directions stay close to the menu, which matters when somebody is choosing dinner on a phone.",
+    "design": [
+      ["A category preview that responds", "Selecting a category changes the large photo and its caption. The thumbnails are a visual shortcut, and the matching text links lead to the actual menu."],
+      ["The menu carries the decision forward", "Named dishes, item details and the cart control keep the move from browsing to building an order in view."]
+    ],
+    "offer_title": "What’s on the menu",
+    "offer": [
+      ["Thin-crust pizzas", "The pizza list runs from Margarita and Regina to options such as Biltong Avo and V Special."],
+      ["Folded pizza pies, subs and pasta", "There are dedicated sections for pizza pies and subs, plus pastas such as beef lasagna. Yummies and extras have their own categories for adding something to the order."]
+    ],
+    "reviews": {
+      "source_label": "See the customer reviews on Restaurant Guru",
+      "source": "https://fr.restaurantguru.com/Peter-Vs-Pizzeria-Springs",
+      "highlights": [
+        ["A new takeaway favourite", "In a Google review reproduced by Restaurant Guru, Buhle Mdebele said the pizza was a hit with the family and described the pizzeria as their new regular choice."],
+        ["Local praise for the pizza", "Reviewer Matt Schankin singled out the pizza in Springs and mentioned the delivery service. Check the restaurant directly for current ordering options."]
+      ]
+    },
+    "route_title": "From the menu to your order",
+    "steps": [
+      ["Pick a category", "Start with the homepage’s visual menu or go straight to the pizza list. Switch categories if someone wants a sub, pasta or a folded pizza pie.", "Open the pizza menu", "https://petervpizza.co.za/menu/?category=pizza"],
+      ["Choose what you want", "Read the item details and use the menu’s cart to gather your choices. If your group has mixed preferences, check the sides and extras before placing the order.", "Browse the other menu categories", "https://petervpizza.co.za/#categories"],
+      ["Order or plan collection", "Send your order to the restaurant on WhatsApp, or call to confirm availability and collection or delivery details.", "Order on WhatsApp", "https://wa.me/27827287677"]
+    ],
+    "contact_title": "Order from Peter V’s",
+    "contact_note": "Find the pizzeria at 9 Protea Road, Edelweiss, Springs, Gauteng. Ask the restaurant about current hours and delivery availability.",
+    "contact": [["WhatsApp 082 728 7677", "https://wa.me/27827287677"], ["Call 069 368 0337", "tel:+27693680337"], ["Get directions", "https://www.google.com/maps?cid=16339453766474431602"], ["Visit the website", "https://petervpizza.co.za/"]]
+  },
+  {
+    "slug": "brandbuddy-promotions",
+    "name": "BrandBuddy Promotions",
+    "title": "BrandBuddy Promotions | From branded merchandise to a quote",
+    "category": "Corporate gifting · Branded merchandise",
+    "logo": "/assets/partners/brandbuddy.png",
+    "published": "2026-12-03",
+    "updated": "2026-12-04",
+    "description": "BrandBuddy Promotions helps organisations source branded corporate gifts, clothing, headwear and workwear. Its catalogue gives teams a place to shortlist products and explore how their branding could appear on them.",
+    "primary": ["Browse corporate gifts", "https://promoafrica.com/brandbuddy.co.za/catalogue/corporate-gifts"],
+    "tour": "The live storefront, drinkware catalogue and branding techniques guide, in that order.",
+    "editorial": "BrandBuddy serves two buyers well: the person exploring an event brief and the person who already has a product code. Category menus let the first person compare ideas, while catalogue search gives the second a direct route. The branding guide is especially useful because the choice between embroidery, engraving and printing affects how the finished item will look.",
+    "design": [
+      ["Two ways into a large catalogue", "Category menus go deep into ranges such as gifts and workwear. The search bar accepts a product name, code or keyword, with a category selector to narrow the search."],
+      ["The finish is part of the decision", "The homepage pairs branding techniques with visuals. Buyers can use the guide to identify a finish worth discussing alongside the item itself."]
+    ],
+    "offer_title": "What teams can source",
+    "offer": [
+      ["Gifts for events and clients", "The gifting catalogue includes drinkware, bags, notebooks, gift sets and tech accessories. Drinkware or notebooks are practical starting points for a conference brief."],
+      ["Clothing and workwear", "Corporate clothing, headwear and workwear are listed separately. Workwear includes high-visibility items, footwear and hospitality clothing."],
+      ["Brand application", "The site illustrates options including embroidery, laser engraving and screen printing. Share the intended item and logo with BrandBuddy to confirm which finish suits the material."]
+    ],
+    "route_title": "From a shortlist to a quote",
+    "steps": [
+      ["Start with the occasion or audience", "Browse the category closest to your brief. For an event giveaway, open drinkware to see how products are presented in a single range.", "Explore drinkware", "https://promoafrica.com/brandbuddy.co.za/catalogue/corporate-gifts/drinkware"],
+      ["Collect the product references", "Use the storefront search if you have a name or code. Record the product references, preferred colours and quantities for your shortlist.", "Open the catalogue search", "https://promoafrica.com/brandbuddy.co.za/#SearchBox"],
+      ["Send BrandBuddy your brief", "Email your shortlist with the delivery date, branding requirements and, if ready, your artwork. Ask the team to confirm current stock, suitable branding and a quote.", "Email your quote request", "mailto:info@brandbuddy.co.za?subject=BrandBuddy%20quote%20enquiry"]
+    ],
+    "contact_title": "Talk to BrandBuddy Promotions",
+    "contact_note": "Send your shortlist and intended use, or call the team if you need help identifying a category or branding finish.",
+    "contact": [["Email info@brandbuddy.co.za", "mailto:info@brandbuddy.co.za"], ["Call 063 977 8942", "tel:+27639778942"], ["Visit the storefront", "https://promoafrica.com/brandbuddy.co.za/"]]
+  }
+]
