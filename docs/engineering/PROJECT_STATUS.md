@@ -5,7 +5,8 @@
 ## Current state
 
 - **VERIFIED:** static corporate site plus Node 24 / Express 5 gateway, SQLite, account auth, Invoice Studio, Email Signature Studio and TitanByte Meet source.
-- **VERIFIED:** one public GitHub repository in the TitanByte org; branch `main`; five commits visible after unshallow fetch; no issues or pull requests returned by the connected account.
+- **VERIFIED (GitHub read-only check, 2026-12-04):** `TitanByte-co-za/Site` main is at `813421fc15e8767264973c8e592c65f3737fec3c`; main is unprotected, required status checks are off, and the API reports no Actions workflows, workflow runs or pull requests. The checked-in CI workflow exists only on this local feature branch and has not run on GitHub.
+- **VERIFIED (local branch comparison, 2026-12-04):** the feature branch base is `86c35905cce7ebf97555fc236c7caed539eb33f7`; remote main has two commits beyond it, while the feature branch has 193 commits beyond the common base. Both sides modify 54 of the same paths. No branch integration has been performed; reconcile those changes before any PR.
 - **VERIFIED:** working tree was clean before this branch. Baseline `npm test --prefix invoice-studio`: 19 passed, 0 failed, 1 skipped (real media acceptance requires `MEET_TEST_LIVEKIT_URL`). `npm audit --omit=dev --prefix invoice-studio`: zero vulnerabilities.
 - **VERIFIED:** package install on this host reports esbuild's postinstall script pending approval, but current build/test commands can be verified separately.
 - **UNKNOWN:** public live deployment, hosting, actual DNS/mail records, production data, operational backups/restore, monitoring and product availability. Public site fetch returned HTTP 520 from this environment.
