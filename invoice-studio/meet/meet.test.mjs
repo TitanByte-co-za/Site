@@ -69,13 +69,13 @@ async function backend(
       retryDelay: 100,
     });
   });
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 250; i++) {
     if (child.exitCode !== null) throw Error(logs);
     try {
       if ((await fetch(origin + '/api/meet/health')).ok)
         return { origin, logs: () => logs, data, configuredMedia };
     } catch {}
-    await sleep(60);
+    await sleep(40);
   }
   throw Error(logs || 'Backend did not start');
 }
