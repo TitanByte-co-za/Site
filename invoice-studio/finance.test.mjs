@@ -3132,6 +3132,9 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     assert.match(await contactSubmit.innerText(), /Send enquiry/);
     await contactSubmit.click();
     await page.getByText(/Your enquiry reference is TB-/).waitFor();
+    await page
+      .getByText('Your enquiry will be submitted to TitanByte.')
+      .waitFor();
     assert.equal(
       ctx.db.prepare('SELECT COUNT(*) n FROM company_enquiries').get().n,
       1,

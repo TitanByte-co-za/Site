@@ -66,7 +66,7 @@ if (enquiryForm) {
         submit.querySelector('span')?.remove();
         submit.firstChild.textContent = 'Send enquiry ';
         enquiryForm.querySelector('.plan-submit p').textContent =
-          'Your enquiry will be securely submitted to TitanByte.';
+          'Your enquiry will be submitted to TitanByte.';
       }
     })
     .catch(() => {})
