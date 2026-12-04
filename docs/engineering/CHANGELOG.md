@@ -8,6 +8,7 @@
 - Reject zero- and three-decimal currencies until quote calculations and stored minor units become currency-exponent-aware.
 - Correct the recovery guide to describe validation of every ordered migration present in the checkout rather than a stale fixed count.
 - Remove the enquiry form's unsupported “securely submitted” claim while live transport and storage protections remain unverified.
+- Mark the public security policy as a draft and qualify claims about safeguards, governance and source-level controls pending deployment and operational verification.
 - Allow only the exact synthetic enquiry fixture line on upstream `main` in the redacted Gitleaks history scan; confirm the workflow's command locally across 201 reachable commits.
 - Restore the **New quote draft** button after cancelling its form; cover the cancel-and-reopen flow in the staff browser regression.
 - Set the production gateway's Compose stop grace to 35 seconds and make the Meet source-policy check reject values that would truncate the default 30-second shutdown drain. Document the required override when operators increase `SHUTDOWN_GRACE_MS`.

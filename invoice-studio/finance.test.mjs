@@ -787,6 +787,7 @@ test('public legal pages disclose draft status and unverified supplier particula
     '/legal/terms/',
     '/legal/cookies/',
     '/legal/accessibility/',
+    '/security/',
   ]) {
     const response = await fetch(ctx.origin + path);
     assert.equal(response.status, 200, path);

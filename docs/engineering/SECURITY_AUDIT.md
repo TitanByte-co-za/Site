@@ -4,7 +4,7 @@
 
 The exact CI Gitleaks 8.30.1 history command initially found a generic-key false positive in an upstream synthetic enquiry-test fixture. A line-scoped allowlist requires the `test@example.test` fixture marker, the full line structure and the exact synthetic value encoded as hex escapes; the subsequent scan after feature commit `df91eff` covered 210 reachable commits with no findings and 100% redaction. Hosted CI has not run.
 
-The contact-form status copy no longer promises secure submission because the production transport and storage path have not been verified. Current source controls do not establish deployed TLS or hosting configuration.
+The contact-form status copy no longer promises secure submission because the production transport and storage path have not been verified. The public security policy is visibly marked as a draft and describes governance, monitoring, incident response, and backup/recovery as unverified until operational review. Current source controls do not establish deployed TLS or hosting configuration.
 
 ## Observed controls
 
