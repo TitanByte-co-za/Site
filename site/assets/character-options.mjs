@@ -1,5 +1,5 @@
 export const characterOptions = {
-  gender: { neutral: 'Neutral', feminine: 'Feminine', masculine: 'Masculine' },
+  gender: { masculine: 'Masculine', feminine: 'Feminine' },
   hair: {
     short1: 'Short', long: 'Long', afro: 'Afro', bun: 'Bun', noHair1: 'Shaved', twists: 'Twists',
     longCurly: 'Long curls', bangs: 'Fringe', cornrows: 'Cornrows', bantuKnots: 'Bantu knots',
@@ -20,6 +20,6 @@ export const characterOptions = {
 };
 export const premiumCharacterFields = ['eyewear', 'shirt', 'tie', 'accessory'];
 export const defaultCharacter = {
-  gender: 'neutral', hair: 'short1', eyes: 'open', expression: 'smile',
+  gender: 'masculine', hair: 'short1', eyes: 'open', expression: 'smile',
   eyewear: 'none', shirt: 'classic', tie: 'none', accessory: 'none'
 };

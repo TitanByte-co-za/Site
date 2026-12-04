@@ -113,9 +113,12 @@ test('character customisation follows the paid tier and excludes private profile
   const {origin,data}=await backend(t);
   const host=(await auth(origin,'avatar-fixture')).cookie;
   const request=async(body)=>fetch(origin+'/api/profile',{method:'PUT',headers:{'Content-Type':'application/json',Cookie:host},body:JSON.stringify(body)});
-  const base={name:'Profile Name',email:'private@example.test',phone:'+27 82 555 0123',character:{hair:'longCurly',eyes:'bright',expression:'laugh'}};
+  const base={name:'Profile Name',email:'private@example.test',phone:'+27 82 555 0123',character:{gender:'feminine',hair:'longCurly',eyes:'bright',expression:'laugh'}};
   const wardrobe={...base,character:{...base.character,eyewear:'sunglasses2',shirt:'cobalt',tie:'bow',accessory:'prism'}};
   assert.equal((await request(wardrobe)).status,403);
+  const legacy=await request({...base,character:{...base.character,gender:'neutral'}});
+  assert.equal(legacy.status,200);
+  assert.equal((await legacy.json()).character.gender,'masculine');
   assert.equal((await request(base)).status,200);
   const billing=change=>{
     const db=new DatabaseSync(resolve(data,'studio.sqlite'));
@@ -133,9 +136,13 @@ test('character customisation follows the paid tier and excludes private profile
   assert.equal(account.email,undefined);
   const image=new URL(account.avatar,origin);
   assert.equal(image.searchParams.get('eyewear'),'sunglasses2');
+  assert.equal(image.searchParams.get('gender'),'feminine');
   const svg=await (await fetch(image)).text();
   assert.match(svg,/data-dicebear-component="accessories"/);
   assert.match(svg,/#80f1ef/);
+  assert.match(svg,/M278 751/);
+  image.searchParams.set('view','stage');
+  assert.match(await (await fetch(image)).text(),/viewBox="-22 -110 824 1300"/);
   const created=await call(origin,rooms,{title:'Avatar identities',waiting:true},host);
   const room=rooms+'/'+created.data.id;
   const joined=await call(origin,room+'/join',{},host);

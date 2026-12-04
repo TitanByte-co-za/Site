@@ -169,8 +169,6 @@ location_body=(f'<main id="main" class="wrap"><div class="breadcrumb"><a href="/
     +section('Plan a handover that works locally',text('Decide who owns hosting, vendor accounts and support requests. Capture dependencies and recovery steps, including how staff continue critical work when an external system is unavailable.'))
     +'</main>')
 write(SITE/location.strip('/')/'index.html',meta(replace_main(solution_shell,location_body),location,'Johannesburg service area',location_title,location_desc,None,False))
-update(SITE/'about/index.html', lambda html:add_cards(html,'Company and service coverage',
-       [(location,'Johannesburg, Gauteng and South Africa'),('/services/','Commercial services'),('/products/','Software concepts'),('/tools/','Available tools'),('/contact/','Official contact')],'search-company-links'))
 
 guide='/resources/automation-readiness/'
 guide_title='Business automation readiness checklist'

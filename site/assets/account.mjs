@@ -1,4 +1,4 @@
-import { characterOptions, defaultCharacter } from './character-options.mjs?v=character-2';
+import { createCharacterStudio } from './character-studio.mjs?v=1';
 
 const signin = document.querySelector('#signin-panel');
 const profile = document.querySelector('#profile-panel');
@@ -6,7 +6,7 @@ const authForm = document.querySelector('#site-auth');
 const profileForm = document.querySelector('#account-profile');
 const authStatus = document.querySelector('#auth-status');
 const profileStatus = document.querySelector('#profile-status');
-const picture = document.querySelector('#character-preview');
+const studio = createCharacterStudio(profileForm, profileStatus);
 const next = new URLSearchParams(location.search).get('next');
 const invoice = ['invoice','subscription'].includes(next);
 const signatureTarget=next==='signature'?'/tools/email-signature-studio/':null;
@@ -43,14 +43,6 @@ function showMode(value) {
   authStatus.textContent = '';
 }
 
-function currentCharacter() {
-  return Object.fromEntries(Object.keys(characterOptions).map(key => [key, profileForm.elements[key].value]));
-}
-
-function showCharacter() {
-  picture.src = '/api/character.svg?' + new URLSearchParams(currentCharacter());
-}
-
 function putProfile(data) {
   const name = document.querySelector('#profile-title');
   const username = document.querySelector('#account-username');
@@ -58,25 +50,14 @@ function putProfile(data) {
   username.textContent = '@' + data.username;
   name.classList.toggle('premium-name', data.premium === true);
   username.classList.toggle('premium-name', data.premium === true);
-  document.querySelector('#character-wardrobe').disabled = data.premium !== true;
-  document.querySelector('#wardrobe-help').hidden = data.premium === true;
   for (const key of ['name', 'email', 'phone']) profileForm.elements[key].value = data[key] || '';
-  for (const key of Object.keys(characterOptions)) {
-    profileForm.elements[key].value = data.character?.[key] || defaultCharacter[key];
-  }
-  showCharacter();
+  studio.load(data);
   signin.hidden = true;
   profile.hidden = false;
   const accountLink = document.querySelector('.account-link');
   accountLink.textContent = 'Profile';
   accountLink.setAttribute('aria-label', 'Profile');
   active = true;
-}
-
-for (const [key, choices] of Object.entries(characterOptions)) {
-  const field = profileForm.elements[key];
-  for (const [value, label] of Object.entries(choices)) field.add(new Option(label, value));
-  field.addEventListener('change', showCharacter);
 }
 
 document.querySelector('#auth-switch').addEventListener('click', async event => {
@@ -110,12 +91,13 @@ authForm.addEventListener('submit', async event => {
 
 profileForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (studio.editing) return;
   const button = profileForm.querySelector('[type="submit"]');
   button.disabled = true;
   profileStatus.textContent = '';
   try {
     const { name, email, phone } = Object.fromEntries(new FormData(profileForm));
-    putProfile(await request('profile', 'PUT', { name, email, phone, character: currentCharacter() }));
+    putProfile(await request('profile', 'PUT', { name, email, phone, character: studio.character }));
     profileStatus.textContent = 'Profile saved.';
   } catch (error) {
     profileStatus.textContent = error.message;

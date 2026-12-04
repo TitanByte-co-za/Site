@@ -15,8 +15,9 @@
 <meta name="theme-color" content="#164DFF">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><script>try { document.documentElement.dataset.theme = localStorage.getItem('titanbyte-theme') === 'dark' ? 'dark' : 'light'; } catch {}</script><link rel="stylesheet" href="/assets/style.css?v=legal-1">
 <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') document.documentElement.classList.add('has-site-entry');</script><script src="/assets/app.js?v=tools-preview-6" defer></script>
-<script type="module" src="/assets/account.mjs?v=character-2"></script>
+<script type="module" src="/assets/account.mjs?v=character-3"></script>
 <link rel="stylesheet" href="/assets/premium-identity.css">
+<link rel="stylesheet" href="/assets/character-studio.css?v=2">
 </head>
 <body><div class="site-entry" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <a href="#main" class="skip">Skip to content</a>
@@ -53,46 +54,68 @@
   </form>
 </section>
 <section id="profile-panel" hidden>
-  <div class="pagehero account-profile-hero">
-    <div class="eyebrow">My profile</div>
-    <h1 id="profile-title">Your profile</h1>
-    <p id="account-username"></p>
-    <p><a href="/account/legal.html">Legal and privacy records</a></p>
-    <div class="account-actions">
-      <a class="btn secondary" href="/meet/dashboard">TitanByte Meet dashboard <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="/tools/invoice-studio/">Open Invoice Studio <span aria-hidden="true">↗</span></a>
-      <button id="signout" class="btn secondary" type="button">Sign out</button>
+  <header class="profile-header">
+    <div>
+      <div class="eyebrow">My profile</div>
+      <h1 id="profile-title">Your profile</h1>
+      <p id="account-username"></p>
     </div>
-  </div>
-  <form id="account-profile" class="feature account-panel profile-editor">
-    <section aria-labelledby="personal-title">
-      <h2 id="personal-title">Personal information</h2>
-      <label>Display name <input name="name" autocomplete="name" maxlength="100" required></label>
-      <label>Email address <input name="email" type="email" autocomplete="email" maxlength="254"></label>
-      <label>Phone number <input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+27 82 555 0123"></label>
-    </section>
-    <section aria-labelledby="character-title">
-      <h2 id="character-title">Character customization</h2>
-      <div class="character-editor">
-        <div class="character-portrait"><img id="character-preview" alt="Your character preview" width="160" height="160"></div>
-        <div class="character-options">
-          <label>Gender presentation <select name="gender" aria-label="Gender presentation"></select></label>
-          <label>Hair <select name="hair" aria-label="Hair"></select></label>
-          <label>Eyes <select name="eyes" aria-label="Eyes"></select></label>
-          <label>Facial expression <select name="expression" aria-label="Facial expression"></select></label>
-          <fieldset id="character-wardrobe" disabled aria-describedby="wardrobe-help">
-            <legend>Premium wardrobe</legend>
-            <label>Eyewear <select name="eyewear"></select></label>
-            <label>Shirt <select name="shirt"></select></label>
-            <label>Tie <select name="tie"></select></label>
-            <label>Accessory <select name="accessory"></select></label>
-          </fieldset>
-          <p id="wardrobe-help">Available with Starter, Pro and Elite.</p>
+    <nav class="profile-shortcuts" aria-label="Account shortcuts">
+      <a href="/meet/dashboard">TitanByte Meet <span aria-hidden="true">↗</span></a>
+      <a href="/tools/invoice-studio/">Invoice Studio <span aria-hidden="true">↗</span></a>
+      <a href="/account/legal.html">Legal records</a>
+      <button id="signout" type="button">Sign out</button>
+    </nav>
+  </header>
+
+  <form id="account-profile" class="profile-workspace">
+    <section class="character-studio" aria-labelledby="character-title">
+      <div class="character-studio-heading">
+        <h2 id="character-title">Character studio</h2>
+        <p>Your saved character also appears in TitanByte Meet.</p>
+      </div>
+      <div class="character-studio-grid">
+        <figure class="character-stage">
+          <div class="character-platform" aria-hidden="true"></div>
+          <img id="character-preview" alt="Your character preview" width="824" height="1300">
+          <figcaption id="character-preview-caption">Profile preview</figcaption>
+        </figure>
+        <div class="character-console">
+          <div class="character-menu" data-character-menu>
+            <h3>Customize your character</h3>
+            <button type="button" data-character-category="gender" aria-controls="character-popout" aria-expanded="false"><img alt=""><span><strong>Gender presentation</strong><small></small></span><span class="character-chevron" aria-hidden="true">›</span></button>
+            <button type="button" data-character-category="hair" aria-controls="character-popout" aria-expanded="false"><img alt=""><span><strong>Hair</strong><small></small></span><span class="character-chevron" aria-hidden="true">›</span></button>
+            <button type="button" data-character-category="eyes" aria-controls="character-popout" aria-expanded="false"><img alt=""><span><strong>Eyes</strong><small></small></span><span class="character-chevron" aria-hidden="true">›</span></button>
+            <button type="button" data-character-category="expression" aria-controls="character-popout" aria-expanded="false"><img alt=""><span><strong>Facial expression</strong><small></small></span><span class="character-chevron" aria-hidden="true">›</span></button>
+          </div>
+          <section class="character-popout" id="character-popout" aria-labelledby="character-popout-title" hidden>
+            <div class="character-popout-bar">
+              <h3 id="character-popout-title" tabindex="-1"></h3>
+              <button class="character-close" type="button" data-character-cancel aria-label="Cancel and close">×</button>
+            </div>
+            <div class="character-groups" aria-label="Option groups"></div>
+            <p class="character-plan-note" hidden>Choices marked × are included with Starter, Pro and Elite.</p>
+            <div class="character-choices" role="group"></div>
+            <div class="character-popout-actions">
+              <button class="btn" type="button" data-character-confirm>Confirm choice</button>
+              <button class="character-cancel" type="button" data-character-cancel>Cancel</button>
+            </div>
+          </section>
         </div>
       </div>
     </section>
+
+    <section class="profile-details" aria-labelledby="personal-title">
+      <h2 id="personal-title">Personal information</h2>
+      <div class="profile-fields">
+        <label>Display name <input name="name" autocomplete="name" maxlength="100" required></label>
+        <label>Email address <input name="email" type="email" autocomplete="email" maxlength="254"></label>
+        <label>Phone number <input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+27 82 555 0123"></label>
+      </div>
+    </section>
+
     <div class="profile-save">
-      <button class="btn" type="submit">Save profile</button>
+      <button class="btn" type="submit" id="save-profile">Save profile</button>
       <p id="profile-status" class="account-feedback" role="status"></p>
     </div>
   </form>
