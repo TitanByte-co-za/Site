@@ -4,6 +4,9 @@
 
 ### Added
 
+- Restore the **New quote draft** button after cancelling its form; cover the cancel-and-reopen flow in the staff browser regression.
+- Set the production gateway's Compose stop grace to 35 seconds and make the Meet source-policy check reject values that would truncate the default 30-second shutdown drain. Document the required override when operators increase `SHUTDOWN_GRACE_MS`.
+- Record a fresh loopback LiveKit media acceptance run: all five Meet tests passed, including media between independent browsers; the temporary listener was stopped and port 7880 was closed.
 - Audit stale SMTP outbox sends when recovering them as uncertain after interruption.
 - Add a composite quote-status/date index; SQLite query plans verify covering dashboard aggregation and ordered filtered quote lists without temporary sorts.
 - Allow more startup time for the Meet test backend in slower concurrent Linux test runs.
