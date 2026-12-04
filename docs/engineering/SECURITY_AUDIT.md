@@ -45,3 +45,5 @@ Post-extraction verification after commit f9b3c49 (2026-12-04): the authenticati
 
 
 Dashboard follow-up after commit b6b4d92 (2026-12-04): full Windows tests passed 70 of 73, with 3 expected skips and no failures. The review confirmed technical staff take an assigned-only code path before any global summary aggregates are queried. Gitleaks 8.30.1 scanned 176 reachable commits (3.86 MB), with 100% redaction and no leaks. The scan excludes the untracked `work/` directory, remote-only history and credentials outside this checkout.
+
+SMTP transport verification (2026-12-04): added a no-network regression test confirming configured non-implicit SMTP transport requires STARTTLS and implicit-TLS mode is selected when requested. The full Windows suite passed 71 of 74 tests, with 3 expected skips and no failures; syntax, lint, formatting and full npm audit also passed. This verifies transport options only: no provider credentials, live SMTP delivery or external email behavior was tested. The prior Gitleaks scan predates this test-only change; preserved untracked `work/`, remote-only history and credentials outside the checkout remain outside that scan.

@@ -1749,6 +1749,33 @@ async function start(
   return { origin, call, db, user, plan, data, stop };
 }
 
+test('SMTP transport requires STARTTLS or uses implicit TLS as configured', () => {
+  const base = {
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_USER: 'synthetic-user',
+    SMTP_PASSWORD: 'synthetic-password',
+    COMPANY_EMAIL_FROM: 'TitanByte <noreply@example.test>',
+    COMPANY_NOTIFICATION_TO: 'ops@example.test',
+  };
+  const startTls = createSmtpTransport({
+    ...base,
+    SMTP_PORT: '587',
+    SMTP_SECURE: 'false',
+  });
+  assert.equal(startTls.options.secure, false);
+  assert.equal(startTls.options.requireTLS, true);
+  startTls.close();
+
+  const implicitTls = createSmtpTransport({
+    ...base,
+    SMTP_PORT: '465',
+    SMTP_SECURE: 'true',
+  });
+  assert.equal(implicitTls.options.secure, true);
+  assert.equal(implicitTls.options.requireTLS, false);
+  implicitTls.close();
+});
+
 test('company enquiries require configured privacy acceptance and are visible only to authorised staff', async (t) => {
   const ctx = await start(t, { enquiryEnabled: true });
   assert.equal(

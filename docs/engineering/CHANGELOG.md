@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add a regression test that requires STARTTLS for configured SMTP submission and verifies implicit TLS mode.
+
 - Count unarchived new, in-progress and waiting enquiries as dashboard actions; keep technical staff counts assigned-only and avoid reading global aggregates for that role.
 - Recheck staff account activity transactionally after password verification before issuing a session, closing the suspension/login race.
 - Add an operator restore command that validates a SQLite snapshot and creates `studio.sqlite` only in a new or empty private data directory; reject corrupt backups, symlink targets and overwrites.
