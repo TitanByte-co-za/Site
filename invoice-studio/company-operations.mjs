@@ -43,6 +43,31 @@ const clean = (value, max) =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
 const validEmail = (value) =>
   value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+function customerContactDetails(input, current = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const read = (key, column, maximum) => {
+    const raw = input[key] === undefined ? (current[column] ?? '') : input[key];
+    if (typeof raw !== 'string') return null;
+    const value = raw.trim();
+    return Array.from(value).length <= maximum ? value : null;
+  };
+  const name = read('name', 'name', 100),
+    contactTitle = read('contactTitle', 'contact_title', 100),
+    email = read('email', 'email', 254),
+    phone = read('phone', 'phone', 32);
+  if (
+    name === null ||
+    contactTitle === null ||
+    email === null ||
+    phone === null ||
+    Array.from(name).length < 2 ||
+    (email && !validEmail(email)) ||
+    (phone && phone.replace(/\D/g, '').length < 7) ||
+    (!email && !phone)
+  )
+    return null;
+  return { name, contactTitle, email, phone };
+}
 function quoteLines(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 100)
     throw Object.assign(Error('Add between one and 100 quote line items.'), {
@@ -533,6 +558,11 @@ export function installCompanyOperations(
         'SELECT n.id,n.note,n.created_at createdAt,u.username author FROM company_customer_notes n JOIN users u ON u.id=n.author_uid WHERE n.customer_id=? ORDER BY n.id',
       )
       .all(id);
+    const contacts = db
+      .prepare(
+        'SELECT c.id,c.name,c.contact_title contactTitle,c.email,c.phone,c.created_at createdAt,c.updated_at updatedAt,u.username createdBy FROM company_customer_contacts c LEFT JOIN users u ON u.id=c.created_by WHERE c.customer_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100',
+      )
+      .all(id);
     const communications = db
       .prepare(
         'SELECT c.id,c.channel,c.direction,c.summary,c.created_at createdAt,u.username author FROM company_customer_communications c JOIN users u ON u.id=c.author_uid WHERE c.customer_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100',
@@ -557,7 +587,142 @@ export function installCompanyOperations(
       ORDER BY a.id DESC LIMIT 100`,
       )
       .all(customer.source_enquiry_id, id, id, id);
-    res.json({ customer, notes, communications, projects, quotes, activity });
+    res.json({
+      customer,
+      notes,
+      contacts,
+      communications,
+      projects,
+      quotes,
+      activity,
+    });
+  });
+  app.post('/api/company/admin/customers/:id/contacts', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canManage.has(role))
+      return res
+        .status(403)
+        .json({ error: 'This role cannot manage customer contacts.' });
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1)
+      return res.status(404).json({ error: 'Customer not found.' });
+    if (!db.prepare('SELECT 1 FROM company_customers WHERE id=?').get(id))
+      return res.status(404).json({ error: 'Customer not found.' });
+    const details = customerContactDetails(req.body);
+    if (!details)
+      return res
+        .status(400)
+        .json({ error: 'Check the customer contact details.' });
+    const now = new Date().toISOString();
+    const contactId = transact(db, () => {
+      const inserted = db
+        .prepare(
+          'INSERT INTO company_customer_contacts(customer_id,name,contact_title,email,phone,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
+        )
+        .run(
+          id,
+          details.name,
+          details.contactTitle,
+          details.email,
+          details.phone,
+          user.id,
+          now,
+          now,
+        );
+      const contactId = Number(inserted.lastInsertRowid);
+      db.prepare(
+        'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+      ).run(user.id, 'customer.contact_created', 'customer', id, now);
+      return contactId;
+    });
+    res
+      .status(201)
+      .json({ id: contactId, customerId: id, ...details, createdAt: now });
+  });
+  app.patch('/api/company/admin/customer-contacts/:contactId', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canManage.has(role))
+      return res
+        .status(403)
+        .json({ error: 'This role cannot manage customer contacts.' });
+    const contactId = Number(req.params.contactId),
+      current = Number.isSafeInteger(contactId)
+        ? db
+            .prepare('SELECT * FROM company_customer_contacts WHERE id=?')
+            .get(contactId)
+        : null;
+    if (!current) return res.status(404).json({ error: 'Contact not found.' });
+    const details = customerContactDetails(req.body, current);
+    if (!details)
+      return res
+        .status(400)
+        .json({ error: 'Check the customer contact details.' });
+    const now = new Date().toISOString();
+    transact(db, () => {
+      db.prepare(
+        'UPDATE company_customer_contacts SET name=?,contact_title=?,email=?,phone=?,updated_at=? WHERE id=?',
+      ).run(
+        details.name,
+        details.contactTitle,
+        details.email,
+        details.phone,
+        now,
+        contactId,
+      );
+      db.prepare(
+        'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+      ).run(
+        user.id,
+        'customer.contact_updated',
+        'customer',
+        current.customer_id,
+        now,
+      );
+    });
+    res.json({
+      id: contactId,
+      customerId: current.customer_id,
+      ...details,
+      updatedAt: now,
+    });
+  });
+  app.delete('/api/company/admin/customer-contacts/:contactId', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canManage.has(role))
+      return res
+        .status(403)
+        .json({ error: 'This role cannot manage customer contacts.' });
+    const contactId = Number(req.params.contactId),
+      current = Number.isSafeInteger(contactId)
+        ? db
+            .prepare(
+              'SELECT customer_id FROM company_customer_contacts WHERE id=?',
+            )
+            .get(contactId)
+        : null;
+    if (!current) return res.status(404).json({ error: 'Contact not found.' });
+    const now = new Date().toISOString();
+    transact(db, () => {
+      db.prepare('DELETE FROM company_customer_contacts WHERE id=?').run(
+        contactId,
+      );
+      db.prepare(
+        'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+      ).run(
+        user.id,
+        'customer.contact_deleted',
+        'customer',
+        current.customer_id,
+        now,
+      );
+    });
+    res.json({ id: contactId, customerId: current.customer_id, deleted: true });
   });
   app.post('/api/company/admin/customers/:id/communications', (req, res) => {
     const user = account(req);

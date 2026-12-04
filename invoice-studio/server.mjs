@@ -210,20 +210,32 @@ const meetLifecycle = installMeet(app, db, account);
 shutdownComponents.add(meetLifecycle.close);
 installSignatureStudio(app, db, account);
 app.post('/api/company/enquiries', express.json({ limit: '64kb' }));
-const parseCommunicationJson = express.json({ limit: '8kb' });
-app.use('/api/company/admin/customers/:id/communications', (req, res, next) => {
-  if (req.method !== 'POST') return next();
-  parseCommunicationJson(req, res, (error) => {
+const parseSmallCompanyJson = express.json({ limit: '8kb' });
+const boundedCompanyJson = (label) => (req, res, next) => {
+  if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  parseSmallCompanyJson(req, res, (error) => {
     if (!error) return next();
     const status = error.status === 413 ? 413 : 400;
     return res.status(status).json({
       error:
         status === 413
-          ? 'Communication log request is too large.'
-          : 'Invalid communication log request.',
+          ? `${label} request is too large.`
+          : `Invalid ${label.toLowerCase()} request.`,
     });
   });
-});
+};
+app.use(
+  '/api/company/admin/customers/:id/communications',
+  boundedCompanyJson('Communication log'),
+);
+app.use(
+  '/api/company/admin/customers/:id/contacts',
+  boundedCompanyJson('Customer contact'),
+);
+app.use(
+  '/api/company/admin/customer-contacts/:contactId',
+  boundedCompanyJson('Customer contact'),
+);
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');

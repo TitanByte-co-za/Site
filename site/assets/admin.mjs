@@ -35,6 +35,191 @@ function showMessage(node, message) {
   node.textContent = message;
 }
 
+function customerContactField(labelText, name, type, maximum, value = '') {
+  const label = document.createElement('label'),
+    input = document.createElement('input');
+  label.append(document.createTextNode(labelText));
+  input.name = name;
+  input.type = type;
+  input.maxLength = maximum;
+  input.value = value;
+  label.append(input);
+  return { label, input };
+}
+
+function buildCustomerContacts(customerId) {
+  const details = document.createElement('details'),
+    summaryLabel = document.createElement('summary'),
+    form = document.createElement('form'),
+    list = document.createElement('div'),
+    formStatus = document.createElement('p'),
+    name = customerContactField('Name', 'name', 'text', 100),
+    title = customerContactField('Job title', 'contactTitle', 'text', 100),
+    email = customerContactField('Email', 'email', 'email', 254),
+    phone = customerContactField('Phone', 'phone', 'tel', 32),
+    submit = document.createElement('button');
+  details.dataset.customerContacts = '';
+  summaryLabel.textContent = 'Customer contacts';
+  form.dataset.contactForm = '';
+  name.input.required = true;
+  formStatus.setAttribute('role', 'status');
+  submit.type = 'submit';
+  submit.className = 'btn';
+  submit.textContent = 'Add contact';
+  form.append(
+    name.label,
+    title.label,
+    email.label,
+    phone.label,
+    submit,
+    formStatus,
+  );
+  list.dataset.contactList = '';
+  details.append(summaryLabel, form, list);
+
+  const makeContactCard = (contact, reload) => {
+    const card = document.createElement('article'),
+      heading = document.createElement('h4'),
+      contactName = customerContactField(
+        'Name',
+        'name',
+        'text',
+        100,
+        contact.name,
+      ),
+      contactTitle = customerContactField(
+        'Job title',
+        'contactTitle',
+        'text',
+        100,
+        contact.contactTitle,
+      ),
+      contactEmail = customerContactField(
+        'Email',
+        'email',
+        'email',
+        254,
+        contact.email,
+      ),
+      contactPhone = customerContactField(
+        'Phone',
+        'phone',
+        'tel',
+        32,
+        contact.phone,
+      ),
+      save = document.createElement('button'),
+      remove = document.createElement('button'),
+      message = document.createElement('p');
+    card.className = 'feature';
+    heading.textContent = contact.name;
+    contactName.input.required = true;
+    save.type = 'button';
+    save.className = 'btn secondary';
+    save.textContent = 'Save contact';
+    remove.type = 'button';
+    remove.className = 'btn secondary';
+    remove.textContent = 'Remove contact';
+    message.setAttribute('role', 'status');
+    card.append(
+      heading,
+      contactName.label,
+      contactTitle.label,
+      contactEmail.label,
+      contactPhone.label,
+      save,
+      remove,
+      message,
+    );
+    save.addEventListener('click', async () => {
+      if (
+        !contactEmail.input.value.trim() &&
+        !contactPhone.input.value.trim()
+      ) {
+        showMessage(message, 'Enter an email address or phone number.');
+        return;
+      }
+      save.disabled = true;
+      try {
+        await request('/customer-contacts/' + contact.id, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: contactName.input.value,
+            contactTitle: contactTitle.input.value,
+            email: contactEmail.input.value,
+            phone: contactPhone.input.value,
+          }),
+        });
+        showMessage(message, 'Contact updated.');
+        await reload();
+      } catch (error) {
+        showMessage(message, error.message);
+      } finally {
+        save.disabled = false;
+      }
+    });
+    remove.addEventListener('click', async () => {
+      if (!window.confirm('Remove this customer contact?')) return;
+      remove.disabled = true;
+      try {
+        await request('/customer-contacts/' + contact.id, {
+          method: 'DELETE',
+          body: JSON.stringify({}),
+        });
+        await reload();
+      } catch (error) {
+        showMessage(message, error.message);
+        remove.disabled = false;
+      }
+    });
+    return card;
+  };
+
+  const load = async () => {
+    const profile = await request('/customers/' + customerId);
+    if (!profile.contacts.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No additional contacts are recorded.';
+      list.replaceChildren(empty);
+      return;
+    }
+    list.replaceChildren(
+      ...profile.contacts.map((contact) => makeContactCard(contact, load)),
+    );
+  };
+  details.addEventListener('toggle', () => {
+    if (details.open)
+      void load().catch((error) => showMessage(status, error.message));
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!email.input.value.trim() && !phone.input.value.trim()) {
+      showMessage(formStatus, 'Enter an email address or phone number.');
+      return;
+    }
+    submit.disabled = true;
+    try {
+      await request('/customers/' + customerId + '/contacts', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: name.input.value,
+          contactTitle: title.input.value,
+          email: email.input.value,
+          phone: phone.input.value,
+        }),
+      });
+      form.reset();
+      showMessage(formStatus, 'Contact added.');
+      await load();
+    } catch (error) {
+      showMessage(formStatus, error.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return details;
+}
+
 function drawEnquiries(
   enquiries,
   assignees = [],
@@ -463,6 +648,9 @@ async function drawCustomers(query = '', state = '') {
       const row = document.createElement('article');
       row.className = 'feature';
       row.innerHTML = `<h3>${esc(customer.name)}</h3><p>${esc(customer.business)} · ${esc(customer.status)} · from ${esc(customer.enquiryReference)}</p><p>${esc(customer.email)} ${customer.phone ? `· ${esc(customer.phone)}` : ''}</p><details><summary>Customer profile and internal notes</summary><p>${esc(customer.service)}</p><label>Internal note <input maxlength="2000" aria-label="Note for ${esc(customer.name)}"></label> <button type="button" class="btn" data-note-save>Save note</button><p role="status" data-note-status></p><fieldset data-customer-edit><legend>Customer details</legend><label>Name <input name="name" maxlength="100" value="${esc(customer.name)}" required></label><label>Email <input name="email" type="email" maxlength="254" value="${esc(customer.email)}" required></label><label>Phone <input name="phone" maxlength="32" value="${esc(customer.phone)}"></label><label>Business <input name="business" maxlength="150" value="${esc(customer.business)}"></label><label>Customer status <select name="status"><option value="prospect">Prospect</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><button type="button" class="btn secondary" data-customer-save>Save customer details</button><p role="status" data-customer-status></p></fieldset></details><details data-customer-communications><summary>Communication history</summary><p>Log a brief business summary only. This does not send email.</p><form data-communication-form><label>Channel <select name="channel"><option value="email">Email</option><option value="phone">Phone</option><option value="meeting">Meeting</option><option value="other">Other</option></select></label><label>Direction <select name="direction"><option value="inbound">Inbound</option><option value="outbound">Outbound</option><option value="internal">Internal</option></select></label><label>Brief summary <textarea name="summary" maxlength="1000" rows="3" required></textarea></label><button type="submit" class="btn">Log communication</button><p role="status" data-communication-status></p></form><div data-communication-list><p>Open Communication history to load entries.</p></div></details><details data-projects><summary>Projects</summary><button type="button" class="btn secondary" data-project-refresh>Refresh projects</button> <button type="button" class="btn secondary" data-project-new>New project</button><div data-project-list><p>Open Projects to load this customer's project list.</p></div><form data-project-form hidden><label>Project title <input name="title" maxlength="120" required></label><label>Description <textarea name="description" maxlength="2000" rows="3"></textarea></label><button type="submit" class="btn">Create project</button><p role="status"></p></form></details><details data-customer-quotes><summary>Quotes</summary><div data-customer-quote-list><p>Open Quotes to load this customer's quote list.</p></div></details><details data-customer-activity><summary>Recorded activity</summary><div data-customer-activity-list><p>Open Recorded activity to load this customer's audited changes.</p></div></details><button type="button" class="btn secondary" data-quote-new>New quote draft</button><div data-quote-form></div>`;
+      row
+        .querySelector('[data-customer-communications]')
+        .after(buildCustomerContacts(customer.id));
       const detailFields = row.querySelector('[data-customer-edit]');
       detailFields.elements.status.value = customer.status;
       row

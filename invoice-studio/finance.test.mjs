@@ -2147,6 +2147,101 @@ test('company enquiries require configured privacy acceptance and are visible on
       (event) => event.action === 'customer.communication_logged',
     ),
   );
+  const contactsPath =
+    '/api/company/admin/customers/' + converted.data.customerId + '/contacts';
+  assert.equal(
+    (await ctx.call(contactsPath, { method: 'POST', body: {} })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await ctx.call(contactsPath, {
+        cookie: staff.cookie,
+        body: { name: 'No way to reach this contact' },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await ctx.call(contactsPath, {
+        cookie: staff.cookie,
+        body: {
+          name: 'Synthetic invalid contact',
+          email: 'invalid',
+          phone: '',
+        },
+      })
+    ).status,
+    400,
+  );
+  const oversizedContact = await ctx.call(contactsPath, {
+    cookie: staff.cookie,
+    body: {
+      name: 'Synthetic oversized contact',
+      email: 'contact@example.test',
+      contactTitle: 'x'.repeat(16 * 1024),
+    },
+  });
+  assert.equal(oversizedContact.status, 413);
+  assert.equal(
+    oversizedContact.data.error,
+    'Customer contact request is too large.',
+  );
+  const addedContact = await ctx.call(contactsPath, {
+    cookie: staff.cookie,
+    body: {
+      name: 'Synthetic secondary contact',
+      contactTitle: 'Operations lead',
+      email: 'operations@example.test',
+    },
+  });
+  assert.equal(addedContact.status, 201, JSON.stringify(addedContact.data));
+  assert.equal(addedContact.data.contactTitle, 'Operations lead');
+  const contactPath =
+    '/api/company/admin/customer-contacts/' + addedContact.data.id;
+  const updatedContact = await ctx.call(contactPath, {
+    cookie: staff.cookie,
+    method: 'PATCH',
+    body: { contactTitle: 'Finance manager', phone: '+27115551234' },
+  });
+  assert.equal(updatedContact.status, 200);
+  assert.equal(updatedContact.data.name, 'Synthetic secondary contact');
+  assert.equal(updatedContact.data.contactTitle, 'Finance manager');
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/customers/' + converted.data.customerId,
+        { cookie: staff.cookie },
+      )
+    ).data.contacts[0].phone,
+    '+27115551234',
+  );
+  const removedContact = await ctx.call(contactPath, {
+    cookie: staff.cookie,
+    method: 'DELETE',
+    body: {},
+  });
+  assert.deepEqual(removedContact.data, {
+    id: addedContact.data.id,
+    customerId: converted.data.customerId,
+    deleted: true,
+  });
+  assert.ok(
+    ctx.db
+      .prepare(
+        "SELECT 1 FROM company_audit_log WHERE action='customer.contact_deleted' AND entity_id=?",
+      )
+      .get(converted.data.customerId),
+  );
+  const retainedContact = await ctx.call(contactsPath, {
+    cookie: staff.cookie,
+    body: {
+      name: 'Synthetic retention contact',
+      phone: '+27115551235',
+    },
+  });
+  assert.equal(retainedContact.status, 201);
   assert.equal(
     (
       await ctx.call(
@@ -2201,6 +2296,18 @@ test('company enquiries require configured privacy acceptance and are visible on
       "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)",
     )
     .run(projectReader.id, new Date().toISOString());
+  assert.equal(
+    (
+      await ctx.call(contactsPath, {
+        cookie: projectReader.cookie,
+        body: {
+          name: 'Read-only cannot create contacts',
+          email: 'blocked@example.test',
+        },
+      })
+    ).status,
+    403,
+  );
   assert.equal(
     (
       await ctx.call(communicationsPath, {
@@ -3153,6 +3260,14 @@ test('company enquiries require configured privacy acceptance and are visible on
       .get(converted.data.customerId).n,
     1,
   );
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT COUNT(*) n FROM company_customer_contacts WHERE customer_id=?',
+      )
+      .get(converted.data.customerId).n,
+    1,
+  );
   ctx.db
     .prepare('DELETE FROM company_customers WHERE id=?')
     .run(converted.data.customerId);
@@ -3160,6 +3275,14 @@ test('company enquiries require configured privacy acceptance and are visible on
     ctx.db
       .prepare(
         'SELECT COUNT(*) n FROM company_customer_communications WHERE customer_id=?',
+      )
+      .get(converted.data.customerId).n,
+    0,
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        'SELECT COUNT(*) n FROM company_customer_contacts WHERE customer_id=?',
       )
       .get(converted.data.customerId).n,
     0,
@@ -3519,6 +3642,33 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
     await communications
       .getByText(/inbound phone · admin-ui-user · Synthetic browser call recap/)
       .waitFor();
+    const contacts = customer.locator('[data-customer-contacts]');
+    await contacts.locator('summary').click();
+    const contactForm = contacts.locator('[data-contact-form]');
+    await contactForm.locator('[name="name"]').fill('UI secondary contact');
+    await contactForm
+      .locator('[name="contactTitle"]')
+      .fill('Project coordinator');
+    await contactForm.locator('[name="email"]').fill('ui-contact@example.test');
+    await contactForm.getByRole('button', { name: 'Add contact' }).click();
+    await contactForm.getByRole('status').getByText('Contact added.').waitFor();
+    const contactCard = contacts.locator('article').first();
+    await contactCard
+      .getByRole('heading', { name: 'UI secondary contact' })
+      .waitFor();
+    await contactCard
+      .locator('[name="contactTitle"]')
+      .fill('Account coordinator');
+    await contactCard.getByRole('button', { name: 'Save contact' }).click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(
+          '[data-customer-contacts] article [name="contactTitle"]',
+        )?.value === 'Account coordinator',
+    );
+    page.once('dialog', (dialog) => dialog.accept());
+    await contacts.getByRole('button', { name: 'Remove contact' }).click();
+    await contacts.getByText('No additional contacts are recorded.').waitFor();
     await customer
       .locator('[data-customer-edit] [name="business"]')
       .fill('UI Prospect Updated');
