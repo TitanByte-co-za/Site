@@ -2426,6 +2426,16 @@ test('company enquiries require configured privacy acceptance and are visible on
     },
   );
   assert.equal(pricedWithoutCurrency.status, 400);
+  const oversizedQuoteCreate = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
+    {
+      cookie: staff.cookie,
+      method: 'POST',
+      body: { padding: 'x'.repeat(300 * 1024) },
+    },
+  );
+  assert.equal(oversizedQuoteCreate.status, 413);
+  assert.equal(oversizedQuoteCreate.data.error, 'Quote request is too large.');
   const draft = await ctx.call(
     '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
     {
@@ -2446,6 +2456,16 @@ test('company enquiries require configured privacy acceptance and are visible on
   assert.equal(draft.data.status, 'draft');
   assert.equal(draft.data.subtotalCents, null);
   assert.equal(draft.data.totalCents, null);
+  const oversizedQuoteUpdate = await ctx.call(
+    '/api/company/admin/quotes/' + draft.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { padding: 'x'.repeat(300 * 1024) },
+    },
+  );
+  assert.equal(oversizedQuoteUpdate.status, 413);
+  assert.equal(oversizedQuoteUpdate.data.error, 'Quote request is too large.');
   assert.equal(
     (
       await ctx.call('/api/company/admin/quotes/' + draft.data.id, {

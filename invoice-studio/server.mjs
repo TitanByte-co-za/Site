@@ -211,19 +211,22 @@ shutdownComponents.add(meetLifecycle.close);
 installSignatureStudio(app, db, account);
 app.post('/api/company/enquiries', express.json({ limit: '64kb' }));
 const parseSmallCompanyJson = express.json({ limit: '8kb' });
-const boundedCompanyJson = (label) => (req, res, next) => {
-  if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return next();
-  parseSmallCompanyJson(req, res, (error) => {
-    if (!error) return next();
-    const status = error.status === 413 ? 413 : 400;
-    return res.status(status).json({
-      error:
-        status === 413
-          ? `${label} request is too large.`
-          : `Invalid ${label.toLowerCase()} request.`,
+const parseCompanyQuoteJson = express.json({ limit: '256kb' });
+const boundedCompanyJson =
+  (label, parser = parseSmallCompanyJson) =>
+  (req, res, next) => {
+    if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return next();
+    parser(req, res, (error) => {
+      if (!error) return next();
+      const status = error.status === 413 ? 413 : 400;
+      return res.status(status).json({
+        error:
+          status === 413
+            ? `${label} request is too large.`
+            : `Invalid ${label.toLowerCase()} request.`,
+      });
     });
-  });
-};
+  };
 app.use(
   '/api/company/admin/customers/:id/communications',
   boundedCompanyJson('Communication log'),
@@ -245,6 +248,14 @@ app.use(
   boundedCompanyJson('Project'),
 );
 app.patch('/api/company/admin/projects/:id', boundedCompanyJson('Project'));
+app.use(
+  '/api/company/admin/customers/:id/quotes',
+  boundedCompanyJson('Quote', parseCompanyQuoteJson),
+);
+app.use(
+  '/api/company/admin/quotes',
+  boundedCompanyJson('Quote', parseCompanyQuoteJson),
+);
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');
