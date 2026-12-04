@@ -26,6 +26,7 @@ The five upstream commits refresh Version 3, enquiry and partner content, the pa
 - Stale-room cleanup now has a tested `media.exists()` adapter backed by a room-name-filtered LiveKit query. Preserve this implementation and its regression when reconciling `config.mjs` and `routes.mjs`.
 - Keep the local workspace billing, payment, reports, reminders and recurring flows; merge upstream theme synchronization and plan comparison as additive UI behavior. Keep Signature official-export credit and idempotency behavior while applying any safe premium-name display updates.
 - Preserve database migrations and route/schema dependencies added on the feature branch. Do not copy upstream source files over the local branch as a whole.
+- The upstream `automation.mjs` change exports `deliveryConfig()`. Carry that small API addition without replacing the local reminder, recurring-job, SMTP and outbox behavior.
 
 ## Review gates for an approved integration
 
