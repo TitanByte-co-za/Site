@@ -18,3 +18,5 @@ These questions affect lawful data handling, access, commercial terms or irrever
 14. **Security incident and disclosure process:** designate an operational owner, an approved initial reporting route, a secure channel for sensitive evidence, triage/escalation responsibilities and recordkeeping/retention rules. Have legal/management review the public policy and verify the contact path before removing its draft notice or representing the process as operational.
 
 Until answered, keep production intake disabled and implement only reversible engineering that does not change external services.
+
+The current per-group conflict inventory and behavior-preservation notes are in [UPSTREAM_RECONCILIATION.md](UPSTREAM_RECONCILIATION.md). They are review guidance only; no branch integration was performed.
