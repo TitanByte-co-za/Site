@@ -54,6 +54,17 @@ test('production Compose rejects a gateway bind outside loopback', () => {
   );
 });
 
+test('production Compose requires a gateway stop grace above the default drain', () => {
+  assert.throws(
+    () =>
+      validateMeetIngressConfiguration(
+        caddyfile,
+        compose.replace('    stop_grace_period: 35s\n', ''),
+      ),
+    /stop grace must exceed its default 30-second shutdown drain/,
+  );
+});
+
 test('production Compose rejects public Docker port mappings', () => {
   const exposedCompose = compose.replace(
     '  livekit:\n',

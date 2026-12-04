@@ -102,7 +102,7 @@ function drawEnquiries(
   );
 }
 
-function draftForm(customer, quote = null) {
+function draftForm(customer, quote = null, onCancel = null) {
   const form = document.createElement('form');
   form.className = 'feature';
   form.innerHTML = `<h4>${quote ? 'Edit draft ' + esc(quote.reference) : 'Create an unapproved quote draft'}</h4>
@@ -124,9 +124,10 @@ function draftForm(customer, quote = null) {
   form
     .querySelector('[data-add]')
     .addEventListener('click', () => addLine(null));
-  form
-    .querySelector('[data-cancel]')
-    .addEventListener('click', () => form.remove());
+  form.querySelector('[data-cancel]').addEventListener('click', () => {
+    form.remove();
+    onCancel?.();
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = form.querySelector('[type="submit"]'),
@@ -637,10 +638,13 @@ async function drawCustomers(query = '', state = '') {
       row
         .querySelector('[data-quote-new]')
         .addEventListener('click', (event) => {
-          event.currentTarget.disabled = true;
-          row
-            .querySelector('[data-quote-form]')
-            .replaceChildren(draftForm(customer));
+          const button = event.currentTarget;
+          button.disabled = true;
+          row.querySelector('[data-quote-form]').replaceChildren(
+            draftForm(customer, null, () => {
+              button.disabled = false;
+            }),
+          );
         });
       return row;
     }),

@@ -3219,7 +3219,13 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       .getByRole('status')
       .getByText('Project updated.')
       .waitFor();
-    await customer.getByRole('button', { name: 'New quote draft' }).click();
+    const newQuoteButton = customer.getByRole('button', {
+      name: 'New quote draft',
+    });
+    await newQuoteButton.click();
+    await customer.getByRole('button', { name: 'Cancel' }).click();
+    assert.equal(await newQuoteButton.isEnabled(), true);
+    await newQuoteButton.click();
     const form = customer.locator('form');
     await form.getByLabel('Draft title').fill('Internal website estimate');
     await form.getByLabel('Currency code (optional)').fill('ZAR');

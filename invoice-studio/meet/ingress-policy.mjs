@@ -103,6 +103,11 @@ export function validateMeetIngressConfiguration(caddyfile, composeFile) {
     'The gateway database volume must remain persistent at /data.',
   );
   requireMatch(
+    app,
+    /^\s+stop_grace_period:\s*(?:3[1-9]|[4-9]\d|[1-2]\d{2}|300)s\s*$/m,
+    'The production gateway stop grace must exceed its default 30-second shutdown drain.',
+  );
+  requireMatch(
     liveKit,
     /^\s+image:\s*livekit\/livekit-server:v\d+\.\d+\.\d+\s*$/m,
     'The production LiveKit image must use an explicit version tag.',
