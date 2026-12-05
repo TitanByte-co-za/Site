@@ -75,8 +75,14 @@ export function installMeet(app, db, account, env = process.env) {
     )?.[1];
   const blocked = (uid) =>
     uid && Boolean(get('SELECT 1 FROM meet_disabled WHERE uid=?', uid));
-  const invite = (req, id) =>
-    (cfg.origin || 'http://' + req.get('Host')) + '/meet/room/' + id;
+  const invite = (req, id) => {
+    const origin =
+      cfg.origin ||
+      (cfg.production ? null : `http://127.0.0.1:${req.socket.localPort}`);
+    if (!origin)
+      fail(503, 'origin', 'Meeting public origin is not configured.');
+    return origin + '/meet/room/' + id;
+  };
   const safeRoom = (r) => ({
     id: r.id,
     title: r.title,

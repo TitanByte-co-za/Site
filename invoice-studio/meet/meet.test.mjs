@@ -25,7 +25,11 @@ const chrome =
     : undefined);
 async function backend(
   t,
-  { configuredMedia = Boolean(media), clockOffsetMs = 0 } = {},
+  {
+    configuredMedia = Boolean(media),
+    clockOffsetMs = 0,
+    publicOrigin = true,
+  } = {},
 ) {
   const data = await mkdtemp(resolve(tmpdir(), 'tb-meet-'));
   const socket = createServer().listen(0, '127.0.0.1');
@@ -44,7 +48,7 @@ async function backend(
       NODE_ENV: 'test',
       STUDIO_JOB_INTERVAL_MS: '0',
       MEET_TEST_CLOCK_OFFSET_MS: String(clockOffsetMs),
-      MEET_PUBLIC_ORIGIN: origin,
+      MEET_PUBLIC_ORIGIN: publicOrigin ? origin : '',
       MEET_LIVEKIT_URL: configuredMedia ? media || 'ws://127.0.0.1:7880' : '',
       MEET_LIVEKIT_KEY: configuredMedia
         ? process.env.MEET_TEST_LIVEKIT_KEY || 'devkey'
@@ -112,6 +116,22 @@ const auth = (origin, name) =>
     username: name,
     password: 'fictional-test-password',
   });
+test('Meet invites ignore an untrusted Host when no public origin is configured', async (t) => {
+  const { origin } = await backend(t, {
+    configuredMedia: false,
+    publicOrigin: false,
+  });
+  const host = (await auth(origin, 'host-header-fixture')).cookie;
+  const created = await call(
+    origin,
+    rooms,
+    { title: 'Host header check' },
+    host,
+    { Host: 'attacker.example' },
+  );
+  assert.equal(created.status, 201);
+  assert.equal(new URL(created.data.invite).origin, origin);
+});
 test('LiveKit grants and room policies are scoped', () => {
   const settings = { sharing: 'host', microphone: true, camera: false };
   const p = { id: 'guest', role: 'guest', mic: 0 },
