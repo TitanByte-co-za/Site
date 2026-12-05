@@ -405,6 +405,15 @@ test('staff alert outbox retry is role-gated, audited, and acknowledges uncertai
     .prepare('SELECT id FROM company_notification_outbox WHERE enquiry_id=?')
     .get(submitted.data.id).id;
   const path = '/api/company/admin/notifications/' + outboxId + '/retry';
+  const oversizedRetry = await ctx.call(path, {
+    cookie: admin.cookie,
+    body: { acknowledgeDuplicateRisk: 'x'.repeat(16 * 1024) },
+  });
+  assert.equal(oversizedRetry.status, 413);
+  assert.equal(
+    oversizedRetry.data.error,
+    'Notification retry request is too large.',
+  );
   assert.equal((await ctx.call(path, { body: {} })).status, 401);
   assert.equal(
     (await ctx.call(path, { cookie: sales.cookie, body: {} })).status,
@@ -665,6 +674,19 @@ test('staff account suspension revokes sessions, is audited and protects the las
   assert.equal(
     (await ctx.call('/api/session', { cookie: customer.cookie })).data.username,
     customer.username,
+  );
+  const oversizedStaffStatus = await ctx.call(
+    '/api/company/admin/staff/' + staff.id + '/status',
+    {
+      cookie: admin.cookie,
+      method: 'PUT',
+      body: { status: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedStaffStatus.status, 413);
+  assert.equal(
+    oversizedStaffStatus.data.error,
+    'Staff status update request is too large.',
   );
   const suspended = await ctx.call(
     '/api/company/admin/staff/' + staff.id + '/status',
@@ -3309,6 +3331,18 @@ test('company enquiries require configured privacy acceptance and are visible on
       )
     ).status,
     403,
+  );
+  const oversizedSessionRevocation = await ctx.call(
+    '/api/company/admin/staff/' + revocable.id + '/sessions/revoke',
+    {
+      cookie: activeRoot.cookie,
+      body: { reason: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedSessionRevocation.status, 413);
+  assert.equal(
+    oversizedSessionRevocation.data.error,
+    'Staff session revocation request is too large.',
   );
   const revoked = await ctx.call(
     '/api/company/admin/staff/' + revocable.id + '/sessions/revoke',
