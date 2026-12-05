@@ -4,6 +4,8 @@
 
 Current source review (2026-12-05, snapshot digest `4197bcc1…84aca`, Standard scan `a6afb9ef-9131-4b79-9393-dc1c59c391d6`) completed for `invoice-studio/`. Five reviewed surfaces covered bounded request parsing, CRM authorization/validation/audit/retention, account sessions and CSRF, SQLite backup/restore, and notification outbox/SMTP behavior; no reportable source finding was confirmed. `work/**` and `site/**` were excluded. This is scoped source evidence, not a whole-repository or deployment assessment. Production TLS/proxy behavior, filesystem permissions, offsite backup controls, actual mail configuration and unresolved legal/management policy decisions remain open.
 
+A separate read-only review of the public `site/` source on 2026-12-06 found no reportable issue in the reviewed HTML sinks, privacy-record links or account return-path handling. It did not perform browser/runtime testing and is not included in the scoped Standard scan above.
+
 The exact CI Gitleaks 8.30.1 history command initially found a generic-key false positive in an upstream synthetic enquiry-test fixture. A line-scoped allowlist requires the `test@example.test` fixture marker, the full line structure and the exact synthetic value encoded as hex escapes; the subsequent scan after feature commit `b9464ed` covered 212 reachable commits with no findings and 100% redaction. Hosted CI has not run.
 
 Fresh reachable-history scan (2026-12-04, commit `8d8a216`): the CI-pinned Gitleaks 8.30.1 command scanned 249 commits reachable from local refs (about 5.08 MB), used 100% redaction and found no leaks. It excludes preserved untracked `work/`, remote-only history and credentials outside the checkout; hosted CI remains unverified.
