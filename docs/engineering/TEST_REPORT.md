@@ -1,6 +1,8 @@
 # Test Report
 
-**Date:** 2026-12-04 · **Branch:** `codex/production-readiness-foundation` · **Runtime:** Node v24.19.0, npm 11.17.0, Windows.
+**Date:** 2026-12-06 · **Branch:** `codex/production-readiness-foundation` · **Runtime:** Node v24.19.0, npm 11.17.0, Windows.
+
+- Current verification on code commit `f064fe6` (2026-12-06): 8 KB request caps now cover enquiry updates, notification retries and staff role/status/session mutations before the general 12 MB parser; `PUT` is included in the shared bounded parser. Oversized enquiry PATCH and staff-role PUT requests receive 413 in integration coverage. The complete Windows suite passed 78 tests (75 passed, 0 failed, 3 expected environment skips); lint checked 79 files with 0 warnings, syntax passed for 80 JavaScript files, and Prettier passed. Checksum-verified Gitleaks 8.30.1 scanned 251 commits reachable from local refs (about 5.09 MB) with 100% redaction and found no leaks. The preserved untracked `work/` scratch directory remains excluded. Hosted CI, production behavior and upstream integration remain unverified.
 
 - Fresh reachable-history secret scan on commit `8d8a216` (2026-12-04): the CI-pinned Gitleaks 8.30.1 command scanned 249 commits reachable from local refs (about 5.08 MB), used 100% redaction and found no leaks. Separate staged-change scans also found no leaks. The history scan excludes preserved untracked `work/`, remote-only history and credentials outside the checkout. Hosted CI remains unverified.
 
