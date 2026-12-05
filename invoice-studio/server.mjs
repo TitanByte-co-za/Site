@@ -215,7 +215,7 @@ const parseCompanyQuoteJson = express.json({ limit: '256kb' });
 const boundedCompanyJson =
   (label, parser = parseSmallCompanyJson) =>
   (req, res, next) => {
-    if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return next();
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) return next();
     parser(req, res, (error) => {
       if (!error) return next();
       const status = error.status === 413 ? 413 : 400;
@@ -255,6 +255,26 @@ app.use(
 app.use(
   '/api/company/admin/quotes',
   boundedCompanyJson('Quote', parseCompanyQuoteJson),
+);
+app.patch(
+  '/api/company/admin/enquiries/:id',
+  boundedCompanyJson('Enquiry update'),
+);
+app.post(
+  '/api/company/admin/notifications/:id/retry',
+  boundedCompanyJson('Notification retry'),
+);
+app.put(
+  '/api/company/admin/staff/:id/role',
+  boundedCompanyJson('Staff role update'),
+);
+app.put(
+  '/api/company/admin/staff/:id/status',
+  boundedCompanyJson('Staff status update'),
+);
+app.post(
+  '/api/company/admin/staff/:id/sessions/revoke',
+  boundedCompanyJson('Staff session revocation'),
 );
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {

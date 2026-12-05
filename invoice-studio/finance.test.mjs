@@ -1993,6 +1993,19 @@ test('company enquiries require configured privacy acceptance and are visible on
     { cookie: staff.cookie, method: 'PATCH', body: { status: 'converted' } },
   );
   assert.equal(repeatedConversion.status, 200);
+  const oversizedEnquiryUpdate = await ctx.call(
+    '/api/company/admin/enquiries/' + created.data.id,
+    {
+      cookie: staff.cookie,
+      method: 'PATCH',
+      body: { notes: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedEnquiryUpdate.status, 413);
+  assert.equal(
+    oversizedEnquiryUpdate.data.error,
+    'Enquiry update request is too large.',
+  );
   assert.equal(
     ctx.db
       .prepare(
@@ -3236,6 +3249,19 @@ test('company enquiries require configured privacy acceptance and are visible on
       })
     ).status,
     403,
+  );
+  const oversizedStaffRoleUpdate = await ctx.call(
+    '/api/company/admin/staff/' + revocable.id + '/role',
+    {
+      cookie: activeRoot.cookie,
+      method: 'PUT',
+      body: { role: 'x'.repeat(16 * 1024) },
+    },
+  );
+  assert.equal(oversizedStaffRoleUpdate.status, 413);
+  assert.equal(
+    oversizedStaffRoleUpdate.data.error,
+    'Staff role update request is too large.',
   );
   const changedRole = await ctx.call(
     '/api/company/admin/staff/' + revocable.id + '/role',
