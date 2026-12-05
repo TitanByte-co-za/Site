@@ -253,6 +253,10 @@ app.use(
   boundedCompanyJson('Quote', parseCompanyQuoteJson),
 );
 app.use(
+  '/api/company/admin/quotes/:id/status',
+  boundedCompanyJson('Quote review status'),
+);
+app.use(
   '/api/company/admin/quotes',
   boundedCompanyJson('Quote', parseCompanyQuoteJson),
 );

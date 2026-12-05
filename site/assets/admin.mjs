@@ -409,7 +409,37 @@ async function drawQuotes() {
                 quote.currency,
               ) + (quote.discountCents ? ' after entered draft discount' : '')
             : 'Calculated amount · currency unset';
-      card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal draft. It is not approved and cannot be sent as a commercial offer.</p><button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button> <button class="btn secondary" type="button" data-history>Version history</button><p role="status"></p><div></div><div data-version-history></div>`;
+      card.innerHTML = `<h3>${esc(quote.reference)} · ${esc(quote.title)}</h3><p>${esc(quote.customerName)} · ${esc(quote.status)} · ${esc(amount)}</p><p>Internal quote record. It is not approved and cannot be sent as a commercial offer.</p>${quote.status === 'draft' ? '<button class="btn secondary" type="button" data-edit>Edit draft</button> <button class="btn secondary" type="button" data-pdf>Download internal draft PDF</button> ' : ''}<button class="btn secondary" type="button" data-history>Version history</button><p role="status"></p><div></div><div data-version-history></div>`;
+      if (canManageQuoteDrafts) {
+        const review = document.createElement('button');
+        review.type = 'button';
+        review.className = 'btn secondary';
+        review.textContent =
+          quote.status === 'draft'
+            ? 'Mark ready for internal review'
+            : 'Return to draft';
+        review.addEventListener('click', async () => {
+          review.disabled = true;
+          const nextStatus = quote.status === 'draft' ? 'review' : 'draft';
+          try {
+            await request(`/quotes/${quote.id}/status`, {
+              method: 'PATCH',
+              body: JSON.stringify({ status: nextStatus }),
+            });
+            await load();
+            showMessage(
+              status,
+              nextStatus === 'review'
+                ? 'Quote marked ready for internal review. It is not approved or sent.'
+                : 'Quote returned to draft for editing.',
+            );
+          } catch (error) {
+            showMessage(card.querySelector('[role="status"]'), error.message);
+            review.disabled = false;
+          }
+        });
+        card.insertBefore(review, card.querySelector('[role="status"]'));
+      }
       card
         .querySelector('[data-history]')
         .addEventListener('click', async (event) => {
@@ -502,7 +532,7 @@ async function drawQuotes() {
         });
       card
         .querySelector('[data-edit]')
-        .addEventListener('click', async (event) => {
+        ?.addEventListener('click', async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
           try {
@@ -516,7 +546,7 @@ async function drawQuotes() {
         });
       card
         .querySelector('[data-pdf]')
-        .addEventListener('click', async (event) => {
+        ?.addEventListener('click', async (event) => {
           const button = event.currentTarget,
             message = card.querySelector('[role="status"]');
           button.disabled = true;
@@ -582,7 +612,7 @@ function drawOverview(data, stats) {
         })
         .join('')
     : '<li>No queued notification records.</li>';
-  summary.innerHTML = `<p><strong>${stats.total || 0}</strong> enquiries · <strong>${stats.new || 0}</strong> new · <strong>${stats.inProgress || 0}</strong> in progress · <strong>${stats.waiting || 0}</strong> waiting · <strong>${stats.converted || 0}</strong> converted · <strong>${stats.closed || 0}</strong> closed</p><p><strong>${data.customerCount}</strong> CRM prospects/customers · <strong>${quoteCounts.draft || 0}</strong> quote drafts · <strong>${data.pendingNotifications}</strong> queued/sending notices · <strong>${data.failedNotifications}</strong> failed · <strong>${data.uncertainNotifications}</strong> uncertain · <strong>${data.outstandingActions}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>${data.role === 'management_readonly' ? '' : `<h2>Notification queue</h2><ul>${notifications}</ul><h2>Recent activity</h2><ul>${recent}</ul>`}`;
+  summary.innerHTML = `<p><strong>${stats.total || 0}</strong> enquiries · <strong>${stats.new || 0}</strong> new · <strong>${stats.inProgress || 0}</strong> in progress · <strong>${stats.waiting || 0}</strong> waiting · <strong>${stats.converted || 0}</strong> converted · <strong>${stats.closed || 0}</strong> closed</p><p><strong>${data.customerCount}</strong> CRM prospects/customers · <strong>${quoteCounts.draft || 0}</strong> quote drafts · <strong>${quoteCounts.review || 0}</strong> ready for internal review · <strong>${data.pendingNotifications}</strong> queued/sending notices · <strong>${data.failedNotifications}</strong> failed · <strong>${data.uncertainNotifications}</strong> uncertain · <strong>${data.outstandingActions}</strong> outstanding actions</p><p>Staff role: ${esc(data.role)}</p>${data.role === 'management_readonly' ? '' : `<h2>Notification queue</h2><ul>${notifications}</ul><h2>Recent activity</h2><ul>${recent}</ul>`}`;
   for (const button of summary.querySelectorAll('[data-notification-retry]'))
     button.addEventListener('click', async (event) => {
       const control = event.currentTarget,

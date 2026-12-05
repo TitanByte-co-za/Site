@@ -3590,6 +3590,175 @@ test('quote calculations accept the safe-integer limit and reject subtotal or VA
   assert.equal(vatOverflow.status, 400);
 });
 
+test('quote review status is a reversible audited internal workflow', async (t) => {
+  const ctx = await start(t, { enquiryEnabled: true });
+  const enquiry = await ctx.call('/api/company/enquiries', {
+    body: {
+      name: 'Review Workflow Fixture',
+      email: 'review@example.test',
+      phone: '',
+      service: 'Web Development',
+      goal: 'Build something new',
+      business: 'Review Fixture Ltd',
+      budget: '',
+      requirements: 'Synthetic quote review workflow test.',
+      privacyAcknowledged: true,
+      privacyNoticeVersion: 'test-notice-1',
+    },
+  });
+  assert.equal(enquiry.status, 201);
+  const manager = await ctx.user('quote-review-manager');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'sales',?)",
+    )
+    .run(manager.id, new Date().toISOString());
+  const converted = await ctx.call(
+    '/api/company/admin/enquiries/' + enquiry.data.id,
+    {
+      cookie: manager.cookie,
+      method: 'PATCH',
+      body: { status: 'converted' },
+    },
+  );
+  assert.equal(converted.status, 200);
+  const created = await ctx.call(
+    '/api/company/admin/customers/' + converted.data.customerId + '/quotes',
+    {
+      cookie: manager.cookie,
+      body: {
+        title: 'Synthetic review fixture',
+        currency: 'ZAR',
+        vatRateBps: 0,
+        lineItems: [
+          {
+            description: 'Synthetic work',
+            quantityMilli: 1000,
+            unitPriceCents: 10000,
+          },
+        ],
+      },
+    },
+  );
+  assert.equal(created.status, 201);
+  const statusPath = '/api/company/admin/quotes/' + created.data.id + '/status',
+    changeStatus = (status, cookie = manager.cookie, body = { status }) =>
+      ctx.call(statusPath, { cookie, method: 'PATCH', body });
+  assert.equal(
+    (
+      await ctx.call(statusPath, {
+        method: 'PATCH',
+        body: { status: 'review' },
+      })
+    ).status,
+    401,
+  );
+  const reader = await ctx.user('quote-review-reader');
+  ctx.db
+    .prepare(
+      "INSERT INTO company_roles(uid,role,created_at) VALUES(?,'management_readonly',?)",
+    )
+    .run(reader.id, new Date().toISOString());
+  assert.equal((await changeStatus('review', reader.cookie)).status, 403);
+  assert.equal((await changeStatus('approved')).status, 400);
+  assert.equal(
+    (
+      await changeStatus('review', manager.cookie, {
+        status: 'review',
+        extra: 1,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await changeStatus('review', manager.cookie, {
+        status: 'review',
+        extra: 'x'.repeat(9 * 1024),
+      })
+    ).status,
+    413,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/999999/status', {
+        cookie: manager.cookie,
+        method: 'PATCH',
+        body: { status: 'review' },
+      })
+    ).status,
+    404,
+  );
+  const submitted = await changeStatus('review');
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.data.status, 'review');
+  assert.equal(submitted.data.approved, false);
+  assert.equal(submitted.data.termsVersion, null);
+  assert.equal(
+    ctx.db
+      .prepare('SELECT status FROM company_quotes WHERE id=?')
+      .get(created.data.id).status,
+    'review',
+  );
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='quote.review_requested' AND entity_id=?",
+      )
+      .get(manager.id, created.data.id).n,
+    1,
+  );
+  assert.equal((await changeStatus('review')).status, 409);
+  assert.equal(
+    (
+      await ctx.call('/api/company/admin/quotes/' + created.data.id, {
+        cookie: manager.cookie,
+        method: 'PATCH',
+        body: { title: 'Must return to draft before editing' },
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await ctx.call(
+        '/api/company/admin/quotes/' + created.data.id + '/draft.pdf',
+        { cookie: manager.cookie },
+      )
+    ).status,
+    404,
+  );
+  const returned = await changeStatus('draft');
+  assert.equal(returned.status, 200);
+  assert.equal(returned.data.status, 'draft');
+  assert.equal(returned.data.approved, false);
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE actor_uid=? AND action='quote.review_returned_to_draft' AND entity_id=?",
+      )
+      .get(manager.id, created.data.id).n,
+    1,
+  );
+  ctx.db.exec(
+    `CREATE TRIGGER ignore_quote_review BEFORE UPDATE ON company_quotes WHEN OLD.id=${created.data.id} BEGIN SELECT RAISE(IGNORE); END`,
+  );
+  const auditBeforeConflict = ctx.db
+    .prepare(
+      "SELECT COUNT(*) n FROM company_audit_log WHERE entity_type='quote' AND entity_id=?",
+    )
+    .get(created.data.id).n;
+  assert.equal((await changeStatus('review')).status, 409);
+  assert.equal(
+    ctx.db
+      .prepare(
+        "SELECT COUNT(*) n FROM company_audit_log WHERE entity_type='quote' AND entity_id=?",
+      )
+      .get(created.data.id).n,
+    auditBeforeConflict,
+  );
+});
+
 test('browser: staff converts an enquiry and creates an unapproved quote draft', async (t) => {
   const ctx = await start(t, { enquiryEnabled: true });
   const { chromium } = await import('playwright');
@@ -3941,7 +4110,51 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       await page.locator('#quote-list').innerText(),
       /not approved and cannot be sent/,
     );
+    await quoteStatus.selectOption('');
+    await page
+      .locator('#quote-list')
+      .getByText(/UI Prospect · draft ·/)
+      .waitFor();
     const quoteCard = page.locator('#quote-list article').first();
+    const quoteId = ctx.db
+      .prepare('SELECT id FROM company_quotes WHERE title=?')
+      .get('Internal website estimate').id;
+    const reviewTransition = page.waitForResponse(
+      (response) =>
+        response
+          .url()
+          .includes(`/api/company/admin/quotes/${quoteId}/status`) &&
+        response.request().method() === 'PATCH',
+    );
+    await quoteCard
+      .getByRole('button', { name: 'Mark ready for internal review' })
+      .click();
+    const reviewedResponse = await reviewTransition;
+    assert.equal(reviewedResponse.status(), 200);
+    assert.equal((await reviewedResponse.json()).status, 'review');
+    assert.equal(
+      ctx.db
+        .prepare('SELECT status FROM company_quotes WHERE id=?')
+        .get(quoteId).status,
+      'review',
+    );
+    const reviewedCard = page.locator('#quote-list article').first();
+    await reviewedCard.getByText(/UI Prospect · review ·/).waitFor();
+    assert.match(await reviewedCard.innerText(), /· review ·/);
+    assert.equal(await reviewedCard.locator('[data-edit]').count(), 0);
+    assert.equal(await reviewedCard.locator('[data-pdf]').count(), 0);
+    const returnTransition = page.waitForResponse(
+      (response) =>
+        response
+          .url()
+          .includes(`/api/company/admin/quotes/${quoteId}/status`) &&
+        response.request().method() === 'PATCH',
+    );
+    await reviewedCard.getByRole('button', { name: 'Return to draft' }).click();
+    assert.equal((await returnTransition).status(), 200);
+    const quoteCardAfterReview = page.locator('#quote-list article').first();
+    await quoteCardAfterReview.getByText(/UI Prospect · draft ·/).waitFor();
+    assert.match(await quoteCardAfterReview.innerText(), /· draft ·/);
     await quoteCard.getByRole('button', { name: 'Edit draft' }).click();
     const edit = quoteCard.locator('form');
     await edit.getByRole('button', { name: 'Add line item' }).click();
@@ -4015,10 +4228,14 @@ test('browser: staff converts an enquiry and creates an unapproved quote draft',
       creditsBefore = ctx.db
         .prepare('SELECT COUNT(*) n FROM credit_exports WHERE uid=?')
         .get(staff.id).n;
+    const pdfResponse = page.waitForResponse((response) =>
+      response.url().endsWith(`/quotes/${quoteId}/draft.pdf`),
+    );
     const pdfDownload = page.waitForEvent('download');
     await pdfCard
       .getByRole('button', { name: 'Download internal draft PDF' })
       .click();
+    assert.equal((await pdfResponse).status(), 200);
     const downloaded = await pdfDownload;
     assert.match(downloaded.suggestedFilename(), /^DRAFT-TB-[A-F0-9-]+\.pdf$/);
     assert.equal(

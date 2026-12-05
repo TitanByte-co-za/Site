@@ -1240,6 +1240,64 @@ export function installCompanyOperations(
       approved: false,
     });
   });
+  app.patch('/api/company/admin/quotes/:id/status', (req, res) => {
+    const user = account(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const role = roleOf(db, user.id);
+    if (!role || !canManage.has(role))
+      return res
+        .status(403)
+        .json({ error: 'This role cannot change quote review status.' });
+    const id = Number(req.params.id),
+      requested = req.body?.status;
+    if (
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      !req.body ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).length !== 1 ||
+      !['draft', 'review'].includes(requested)
+    )
+      return res.status(400).json({ error: 'Invalid quote review status.' });
+    const current = db
+      .prepare('SELECT status FROM company_quotes WHERE id=?')
+      .get(id);
+    if (!current)
+      return res.status(404).json({ error: 'Quote draft not found.' });
+    if (!(
+      (current.status === 'draft' && requested === 'review') ||
+      (current.status === 'review' && requested === 'draft')
+    ))
+      return res
+        .status(409)
+        .json({ error: 'Quote review status has already changed.' });
+    const now = new Date().toISOString();
+    const changed = transact(db, () => {
+      const updated = db
+        .prepare(
+          'UPDATE company_quotes SET status=?,updated_at=? WHERE id=? AND status=?',
+        )
+        .run(requested, now, id, current.status).changes;
+      if (!updated) return false;
+      db.prepare(
+        'INSERT INTO company_audit_log(actor_uid,action,entity_type,entity_id,created_at) VALUES(?,?,?,?,?)',
+      ).run(
+        user.id,
+        requested === 'review'
+          ? 'quote.review_requested'
+          : 'quote.review_returned_to_draft',
+        'quote',
+        id,
+        now,
+      );
+      return true;
+    });
+    if (!changed)
+      return res
+        .status(409)
+        .json({ error: 'Quote review status has already changed.' });
+    res.json({ ...quoteSnapshot(db, id), approved: false, termsVersion: null });
+  });
   app.get('/api/company/admin/quotes/:id/versions', (req, res) => {
     const user = account(req);
     if (!user) return res.status(401).json({ error: 'Sign in required.' });
