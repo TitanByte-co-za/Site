@@ -1,6 +1,6 @@
 # Deployment Preparation
 
-This guide describes the current source configuration only. No host, production environment or deployment is approved or verified.
+This guide describes the current source configuration. The Afrihost SilverHome account and its cPanel Git repository have been inspected, but the Node runtime, PHP version/extensions, production database, app process, and deployment path are not verified. The account currently serves an older static homepage; see the [Afrihost deployment assessment](AFRIHOST_DEPLOYMENT_ASSESSMENT.md) for evidence and the safe preview path.
 
 ## Runtime settings
 
@@ -20,4 +20,4 @@ API, health and Meet webhook responses include a server-generated `X-Request-Id`
 
 The Express gateway attaches CSP and related security headers when it serves the static pages. The checked-in `site/.htaccess` currently sets caching behavior and a 404 page only. If the selected host or CDN serves the static site directly, configure the needed security headers there and verify the actual staging responses before public traffic.
 
-Follow the dedicated [Backup and Recovery](BACKUP_AND_RECOVERY.md) guide and [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) before any production rollout. Do not change Afrihost DNS/email, deploy, purchase services or enable production intake without explicit approvals and required management/legal decisions.
+Follow the dedicated [Backup and Recovery](BACKUP_AND_RECOVERY.md) guide and [Invoice Studio OPERATIONS.md](../../invoice-studio/OPERATIONS.md) before any production rollout. Keep the current document root intact while preparing a review preview. Do not replace the live homepage, change Afrihost DNS/email, purchase services or enable production intake without the required approval and management/legal decisions.
