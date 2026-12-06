@@ -2,11 +2,11 @@
 
 **Checked:** 2026-12-06  
 **Repository:** `TitanByte-co-za/Site`  
-**Verified source:** `origin/main` / `5f4f3205877dc43ba0845495e6cd7fa2a145b136`
+**Verified source:** `origin/main` / `391874e7296a416f28bb7c3de77a091fe8619a58`
 
 ## Current result
 
-The latest pushed source is available on GitHub and its `Verify` workflow passed. The public homepage responds with HTTP 200, but its heading and content do not match the pushed `site/index.html`. Public `GET /healthz` and `GET /api/session` both return 404, so the current production host is not serving the repository's Express backend at those routes.
+The latest pushed source is available on GitHub and its `Verify` workflow passed for commit `391874e7296a416f28bb7c3de77a091fe8619a58` (run 47592467748). The public homepage responds with HTTP 200, but its heading and content do not match the pushed `site/index.html`. Public `GET /healthz` and `GET /api/session` both return 404, so the current production host is not serving the repository's Express backend at those routes.
 
 The existing Afrihost homepage was left in place. No DNS, email, hosting plan or live files were changed during this assessment.
 
@@ -14,7 +14,7 @@ The existing Afrihost homepage was left in place. No DNS, email, hosting plan or
 
 The signed-in cPanel account identifies the package as `SilverHome`, cPanel 138.0.36 with the Jupiter theme, Linux on an EL9 kernel, Apache 2.4.71 with PHP-FPM, and MariaDB 10.11.20. The account exposes Git, SSH access, Terminal, Cron Jobs, PHP management, and MariaDB tools. Its Tools list did not expose `Application Manager`, `Setup Node.js App`, or `Web Apps`.
 
-The cPanel Git repository is `/home/titanbq3d9a2/repositories/Site`, points to `https://github.com/TitanByte-co-za/Site.git`, and checks out `main`. When inspected, its HEAD was `fb267bca84b6827363a5cbc129377336fa61c208`, before the latest pushed commit. cPanel reported that Git deployment was unavailable because `.cpanel.yml` was missing; it had no recorded deployment information. The repository has not yet been updated from remote. The cPanel session expired before the PHP version and document root could be confirmed.
+The primary domain's document root is `/home/titanbq3d9a2/public_html`. MultiPHP Manager shows PHP 8.3 (ea-php83) with PHP-FPM for `titanbyte.co.za`; the system default is also PHP 8.3. The cPanel Git repository is `/home/titanbq3d9a2/repositories/Site`, points to `https://github.com/TitanByte-co-za/Site.git`, and checks out `main`. Its HEAD remains `fb267bca84b6827363a5cbc129377336fa61c208`, before the latest pushed commit. cPanel reported that Git deployment was unavailable because `.cpanel.yml` was missing; it had no recorded deployment information. An attempt to update this clone from remote failed with cPanel's message, "The system could not contact the remote repository." The verified document root has not been changed.
 
 ## Runtime compatibility
 
@@ -43,14 +43,14 @@ SMTP settings and deliverability were not verified. The browser-based real LiveK
 ## Safe route to a reviewable release
 
 1. Keep the current homepage and document root unchanged.
-2. After the cPanel user signs back in, verify the document root and confirm a unique preview path does not already contain user files. Deploy only the static `site/` tree to that preview path; do not copy over the root.
+2. In cPanel File Manager, verify a unique preview path under `/home/titanbq3d9a2/public_html/` is unused, then deploy only the static `site/` tree there; do not copy over the root. The cPanel Git clone could not be refreshed, so deploy only from the exact verified GitHub commit after confirming the static build contents.
 3. Ask Afrihost to confirm in writing whether SilverHome permits customer Node.js 24 applications, Passenger or equivalent process management, persistent processes/restarts, SQLite file/WAL storage, Chromium dependencies, reverse-proxy bindings, and LiveKit media networking. The cPanel UI does not currently show these capabilities.
 4. If the host does not support those requirements, choose between a separately scoped PHP/MariaDB backend port for explicitly selected features or leaving backend-dependent routes disabled on this plan. Do not imply that static-page deployment makes those APIs available.
 5. Before any root cutover, run the complete account/API/PDF/mail/Meet smoke suite on the selected backend, verify backups and restore, and obtain explicit approval to replace the current homepage.
 
 ## Outstanding verification
 
-- Re-authenticate to cPanel, then verify the active document root, current PHP version/extensions, and whether account-level Node/Passenger tools remain unavailable.
-- Update the cPanel repository from remote and confirm it reaches `5f4f3205877dc43ba0845495e6cd7fa2a145b136` before preparing a preview deployment.
+- Verify a unique non-root preview directory is unused and inspect the `public_html` listing before uploading anything.
+- Diagnose why cPanel Git cannot contact the GitHub remote, or transfer only the checked-out static site from verified commit `391874e7296a416f28bb7c3de77a091fe8619a58` by an approved method.
 - Obtain Afrihost's answer on Node/Passenger/Chromium/LiveKit support for SilverHome; the account UI alone cannot prove whether a shell `node` binary exists or whether persistent user processes are permitted.
 - Keep all root deployment, DNS, email, purchase, and hosting-plan changes out of scope until separately approved.

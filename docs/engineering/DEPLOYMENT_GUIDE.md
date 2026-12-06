@@ -1,6 +1,6 @@
 # Deployment Preparation
 
-This guide describes the current source configuration. The Afrihost SilverHome account and its cPanel Git repository have been inspected, but the Node runtime, PHP version/extensions, production database, app process, and deployment path are not verified. The account currently serves an older static homepage; see the [Afrihost deployment assessment](AFRIHOST_DEPLOYMENT_ASSESSMENT.md) for evidence and the safe preview path.
+This guide describes the current source configuration. The Afrihost SilverHome account uses `/home/titanbq3d9a2/public_html` for `titanbyte.co.za` and PHP 8.3 with PHP-FPM. No Node application manager appears in cPanel, and its Git clone could not contact GitHub to update. The account currently serves an older homepage; see the [Afrihost deployment assessment](AFRIHOST_DEPLOYMENT_ASSESSMENT.md) for evidence and the safe preview path. No files have been deployed to the document root or a preview directory.
 
 ## Runtime settings
 
