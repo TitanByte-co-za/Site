@@ -1882,12 +1882,14 @@ async function start(
     startup += data;
   });
   const origin = 'http://127.0.0.1:' + port;
-  for (let attempt = 0; attempt < 250; attempt++) {
+  // Linux CI/WSL can start several SQLite-backed server processes at once.
+  // Allow 30 seconds for readiness while still failing immediately on exit.
+  for (let attempt = 0; attempt < 750; attempt++) {
     if (server.exitCode !== null) throw Error(startup);
     try {
       if ((await fetch(origin + '/api/session')).ok) break;
     } catch {}
-    if (attempt === 249) throw Error(startup);
+    if (attempt === 749) throw Error(startup);
     await delay(40);
   }
   db = new DatabaseSync(dbPath);

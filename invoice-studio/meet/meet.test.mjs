@@ -78,7 +78,9 @@ async function backend(
       retryDelay: 100,
     });
   });
-  for (let i = 0; i < 250; i++) {
+  // Allow a slower Linux CI/WSL worker to start the backend, while preserving
+  // the fast child-exit check for genuine startup errors.
+  for (let i = 0; i < 750; i++) {
     if (child.exitCode !== null) throw Error(logs);
     try {
       if ((await fetch(origin + '/api/meet/health')).ok)
