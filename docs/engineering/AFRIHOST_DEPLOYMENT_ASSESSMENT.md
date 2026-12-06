@@ -2,13 +2,13 @@
 
 **Checked:** 2026-12-06  
 **Repository:** `TitanByte-co-za/Site`  
-**Verified source:** `origin/main` / `391874e7296a416f28bb7c3de77a091fe8619a58`
+**Verified source:** `origin/main` / `d2672e2af53b55afeaef6f3de788008692654a99` (the static site tree staged below is unchanged from `391874e7296a416f28bb7c3de77a091fe8619a58`)
 
 ## Current result
 
-The latest pushed source is available on GitHub and its `Verify` workflow passed for commit `391874e7296a416f28bb7c3de77a091fe8619a58` (run 47592467748). The public homepage responds with HTTP 200, but its heading and content do not match the pushed `site/index.html`. Public `GET /healthz` and `GET /api/session` both return 404, so the current production host is not serving the repository's Express backend at those routes.
+The latest pushed source is available on GitHub at `d2672e2af53b55afeaef6f3de788008692654a99`, matching `origin/main`. The `Verify` workflow passed on the preceding code commit `391874e7296a416f28bb7c3de77a091fe8619a58` (run 47592467748); the later docs-only commit has no workflow run. The public homepage responds with HTTP 200, but its heading and content do not match the pushed `site/index.html`. Public `GET /healthz` and `GET /api/session` both return 404, so the current production host is not serving the repository's Express backend at those routes.
 
-The existing Afrihost homepage was left in place. No DNS, email, hosting plan or live files were changed during this assessment.
+The existing Afrihost homepage was left in place. A static copy of `site/` from code commit `391874e7296a416f28bb7c3de77a091fe8619a58` was extracted at `https://titanbyte.co.za/preview-d2672e2/`; the live root was not changed. Directories are 0755 and regular files are 0644, and the uploaded archive was moved outside `public_html`. This is a visual homepage review copy only: the source uses root-relative links and `/assets/...` paths, so navigation and assets resolve against the existing live root rather than staying within the preview. Backend APIs remain unavailable. No DNS, email, hosting plan or root files were changed.
 
 ## Account evidence
 
@@ -43,14 +43,14 @@ SMTP settings and deliverability were not verified. The browser-based real LiveK
 ## Safe route to a reviewable release
 
 1. Keep the current homepage and document root unchanged.
-2. In cPanel File Manager, verify a unique preview path under `/home/titanbq3d9a2/public_html/` is unused, then deploy only the static `site/` tree there; do not copy over the root. The cPanel Git clone could not be refreshed, so deploy only from the exact verified GitHub commit after confirming the static build contents.
+2. The isolated static copy is staged at `/home/titanbq3d9a2/public_html/preview-d2672e2/`. Use it only to review the copied homepage markup; its root-relative navigation and assets point at the current live root. The cPanel Git clone could not be refreshed, so this static copy came from the checked-out `site/` tree for verified code commit `391874e7296a416f28bb7c3de77a091fe8619a58` (the same static content as latest `origin/main`, `d2672e2...`).
 3. Ask Afrihost to confirm in writing whether SilverHome permits customer Node.js 24 applications, Passenger or equivalent process management, persistent processes/restarts, SQLite file/WAL storage, Chromium dependencies, reverse-proxy bindings, and LiveKit media networking. The cPanel UI does not currently show these capabilities.
 4. If the host does not support those requirements, choose between a separately scoped PHP/MariaDB backend port for explicitly selected features or leaving backend-dependent routes disabled on this plan. Do not imply that static-page deployment makes those APIs available.
 5. Before any root cutover, run the complete account/API/PDF/mail/Meet smoke suite on the selected backend, verify backups and restore, and obtain explicit approval to replace the current homepage.
 
 ## Outstanding verification
 
-- Verify a unique non-root preview directory is unused and inspect the `public_html` listing before uploading anything.
-- Diagnose why cPanel Git cannot contact the GitHub remote, or transfer only the checked-out static site from verified commit `391874e7296a416f28bb7c3de77a091fe8619a58` by an approved method.
+- Make the preview self-contained (including root-relative links/assets) before using it as a full-site staging environment.
+- Diagnose why cPanel Git cannot contact the GitHub remote; the cPanel clone remains at `fb267bca84b6827363a5cbc129377336fa61c208`.
 - Obtain Afrihost's answer on Node/Passenger/Chromium/LiveKit support for SilverHome; the account UI alone cannot prove whether a shell `node` binary exists or whether persistent user processes are permitted.
 - Keep all root deployment, DNS, email, purchase, and hosting-plan changes out of scope until separately approved.

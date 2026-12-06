@@ -1,6 +1,6 @@
 # Deployment Preparation
 
-This guide describes the current source configuration. The Afrihost SilverHome account uses `/home/titanbq3d9a2/public_html` for `titanbyte.co.za` and PHP 8.3 with PHP-FPM. No Node application manager appears in cPanel, and its Git clone could not contact GitHub to update. The account currently serves an older homepage; see the [Afrihost deployment assessment](AFRIHOST_DEPLOYMENT_ASSESSMENT.md) for evidence and the safe preview path. No files have been deployed to the document root or a preview directory.
+This guide describes the current source configuration. The Afrihost SilverHome account uses `/home/titanbq3d9a2/public_html` for `titanbyte.co.za` and PHP 8.3 with PHP-FPM. No Node application manager appears in cPanel, and its Git clone could not contact GitHub to update. The account currently serves an older homepage. A static homepage review copy is at `https://titanbyte.co.za/preview-d2672e2/`; it is not an isolated full-site staging environment because its root-relative links and assets resolve against the live root. The existing document root remains unchanged. See the [Afrihost deployment assessment](AFRIHOST_DEPLOYMENT_ASSESSMENT.md) for account evidence and backend limitations.
 
 ## Runtime settings
 
