@@ -119,6 +119,120 @@ test('account authentication rate limit allows 15 requests per source window', a
   );
 });
 
+test('account can revoke every active session without affecting another account', async (t) => {
+  const ctx = await start(t),
+    user = await ctx.user('logout-all-owner'),
+    other = await ctx.user('logout-all-other');
+  const secondLogin = await ctx.call('/api/auth/login', {
+    body: { username: user.username, password: login.password },
+  });
+  assert.equal(secondLogin.status, 200);
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM sessions WHERE uid=?').get(user.id)
+      .n,
+    2,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/logout/all', {
+        body: {},
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/logout/all', {
+        cookie: user.cookie,
+        body: {},
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.call('/api/logout/all', {
+        cookie: user.cookie,
+        body: { extra: 'x'.repeat(9 * 1024) },
+      })
+    ).status,
+    413,
+  );
+  const result = await ctx.call('/api/logout/all', {
+    cookie: user.cookie,
+    body: {},
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.revokedSessions, 2);
+  assert.match(result.headers.get('set-cookie'), /tb_session=/);
+  assert.match(result.headers.get('set-cookie'), /expires=/i);
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: user.cookie })).data.username,
+    null,
+  );
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: secondLogin.cookie })).data
+      .username,
+    null,
+  );
+  assert.equal(
+    (await ctx.call('/api/session', { cookie: other.cookie })).data.username,
+    other.username,
+  );
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM sessions WHERE uid=?').get(user.id)
+      .n,
+    0,
+  );
+  assert.equal(
+    ctx.db.prepare('SELECT COUNT(*) n FROM sessions WHERE uid=?').get(other.id)
+      .n,
+    1,
+  );
+  const renewedLogin = await ctx.call('/api/auth/login', {
+    body: { username: user.username, password: login.password },
+  });
+  assert.equal(renewedLogin.status, 200);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (process.platform === 'win32' &&
+      existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')
+        ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+        : undefined),
+  });
+  try {
+    const page = await browser.newPage();
+    await page.context().addCookies([
+      {
+        name: 'tb_session',
+        value: renewedLogin.cookie.split('=')[1],
+        url: ctx.origin,
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ]);
+    await page.goto(ctx.origin + '/account/');
+    await page.locator('#profile-panel').waitFor({ state: 'visible' });
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+    await page.locator('#site-auth').waitFor({ state: 'visible' });
+    assert.equal(
+      (await ctx.call('/api/session', { cookie: renewedLogin.cookie })).data
+        .username,
+      null,
+    );
+    assert.equal(
+      (await ctx.call('/api/session', { cookie: other.cookie })).data.username,
+      other.username,
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
 test('expired account sessions are deleted at their deadline using the expiry index', async (t) => {
   const ctx = await start(t);
   const user = await ctx.user('session-maintenance');

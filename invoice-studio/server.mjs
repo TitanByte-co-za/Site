@@ -280,6 +280,7 @@ app.post(
   '/api/company/admin/staff/:id/sessions/revoke',
   boundedCompanyJson('Staff session revocation'),
 );
+app.post('/api/logout/all', boundedCompanyJson('Session revocation'));
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -473,6 +474,16 @@ app.post('/api/auth/:mode', async (req, res) => {
 app.post('/api/logout', (req, res) => {
   db.prepare('DELETE FROM sessions WHERE token=?').run(session(req));
   res.clearCookie('tb_session', cookie).json({ username: null, limit: 1 });
+});
+app.post('/api/logout/all', (req, res) => {
+  const user = account(req);
+  if (!user) return res.status(401).json({ error: 'Sign in required.' });
+  const revokedSessions = db
+    .prepare('DELETE FROM sessions WHERE uid=?')
+    .run(user.id).changes;
+  res
+    .clearCookie('tb_session', cookie)
+    .json({ username: null, limit: 1, revokedSessions });
 });
 
 const css = readFileSync(root + 'public/paper.css', 'utf8');

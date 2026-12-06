@@ -180,6 +180,26 @@ document.querySelector('#signout').addEventListener('click', async (event) => {
   }
 });
 
+document
+  .querySelector('#signout-all')
+  .addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (
+      !window.confirm(
+        'Sign out this account on all currently signed-in devices?',
+      )
+    )
+      return;
+    button.disabled = true;
+    try {
+      await request('logout/all', 'POST', {});
+      location.assign('/account/');
+    } catch (error) {
+      profileStatus.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
 try {
   const session = await request('session');
   if (session.username && adminTarget) location.assign(adminTarget);
