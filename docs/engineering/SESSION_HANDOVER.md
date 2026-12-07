@@ -4,7 +4,7 @@
 **Repository:** `TitanByte-co-za/Site`  
 **Branch:** `codex/titanbyte-completion`  
 **Starting verified commit:** `4e209cc04ec48d4a6b88d3794e457c12ce528383` (`origin/main` at task start)  
-**Worktree:** has a pushed verified checkpoint at `2346199`; parser-hardening follow-up changes are currently uncommitted. Review `git status` before continuing.
+**Worktree:** contains parser-hardening follow-up changes and a local pricing fallback fix. The fallback is not deployed; review `git status` before continuing.
 
 ## Completed in this session
 
@@ -16,6 +16,7 @@
 - Generated a CycloneDX SBOM with 171 components.
 - Ran checksum-verified Gitleaks 8.30.1 over 262 reachable commits and the current checkout; no leaks found. `npm audit signatures` verified signatures for all 171 packages and 34 attestations.
 - Independent read-only frontend review found no verified release-blocking issue within static inspection; ops review confirmed existing external deployment blockers and flagged the Meet health gate for follow-up.
+- Live GET checks confirmed the public static pages load, while `/api/plans`, `/api/session`, `/api/company/enquiries/config`, `/api/legal/registration`, `/healthz` and `/admin/` return 404. Added an accessible pricing fallback when plan data fails; its browser regression and full local suite pass (85 passed, 0 failed, 1 optional LiveKit skip). Production deployment remains blocked by unavailable backend routing/provider access.
 - Fixed the production image's restrictive copied-source permissions, then built it using a temporary Dockerfile with the managed BuildKit CA secret mount. The isolated image ran as `node`; `/healthz` returned 200 and Meet `/readyz` returned 503 without a LiveKit SFU. Its temporary volume/container were removed.
 - Added Meet `/readyz`, Compose and Caddy health gates, ingress startup dependency and rollback `--wait`. Compose config passed, Caddy 2.11.2 validated the Caddyfile, and deploy/rollback scripts passed `sh -n`.
 

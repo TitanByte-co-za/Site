@@ -5239,6 +5239,42 @@ test('browser: public pricing, paid workspace, editor, payments and mobile', asy
   }
 });
 
+test('pricing page explains unavailable plan data and offers a contact path', async (t) => {
+  const ctx = await start(t);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/api/plans', (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Service unavailable.' }),
+      }),
+    );
+    await page.goto(ctx.origin + '/pricing/#invoice-studio-pricing');
+    await page
+      .getByRole('heading', {
+        name: 'Plan details are temporarily unavailable.',
+      })
+      .waitFor();
+    await page
+      .getByRole('link', { name: 'Ask about Invoice Studio' })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole('link', { name: 'Ask about Invoice Studio' })
+        .getAttribute('href'),
+      '/contact/?product=studio-bundle',
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('reminder queue skips a paid invoice and records provider acceptance and rejection', async (t) => {
   const ctx = await start(t);
   const pro = await ctx.user('email-fixture');

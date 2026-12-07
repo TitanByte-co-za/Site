@@ -4,6 +4,8 @@
 
 ## Current task verification (2026-12-07)
 
+- **Follow-up pricing fallback regression:** simulated HTTP 503 from `/api/plans`; verified the pricing page explains plan data is unavailable, offers the Invoice Studio contact link, and produces no browser JavaScript errors. Focused test passed 1/1. Full suite after this change: 86 total, 85 passed, 0 failed, 1 optional LiveKit media test skipped. This verifies local source only; the production static host still returns 404 for `/api/plans` and has not received this source change.
+
 - Starting release source was freshly fetched `origin/main` at `4e209cc04ec48d4a6b88d3794e457c12ce528383`; all changes are on `codex/titanbyte-completion`.
 - `npm ci --ignore-scripts --prefix invoice-studio --cache /tmp/titanbyte-npm-cache`: passed; 171 packages installed from the lockfile.
 - `npm run --prefix invoice-studio build:meet`: passed; generated 613.3 KB bundle.

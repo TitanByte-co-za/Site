@@ -7,10 +7,26 @@ if (container) {
     if (className) element.className = className;
     return element;
   }
+  function showUnavailable() {
+    const card = make('article', '', 'tile studio-plan');
+    card.setAttribute('aria-live', 'polite');
+    card.append(
+      make('h3', 'Plan details are temporarily unavailable.'),
+      make(
+        'p',
+        'We could not load current Invoice Studio plan details. Contact TitanByte for accurate information.',
+      ),
+    );
+    const contact = make('a', 'Ask about Invoice Studio', 'link');
+    contact.href = '/contact/?product=studio-bundle';
+    card.append(contact);
+    container.replaceChildren(card);
+  }
   try {
     const response = await fetch('/api/plans');
     if (!response.ok) throw Error();
     const plans = await response.json();
+    if (!Array.isArray(plans) || plans.length === 0) throw Error();
     const label = {
       elite: 'Elite',
       pro: 'Pro',
@@ -68,6 +84,6 @@ if (container) {
     );
     installBundleOptions(container, plans);
   } catch {
-    /* The link remains available when viewing a static preview. */
+    showUnavailable();
   }
 }

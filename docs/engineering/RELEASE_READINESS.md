@@ -13,6 +13,7 @@
 | Lint and format | PASS | ESLint: 79 files, 0 warnings/errors. Prettier passed. |
 | Syntax and repository checks | PASS | 80 JavaScript files, 1,800 internal references across 28 pages, 24 Docker-context exclusions, Meet ingress source policy. |
 | Full test suite | PASS WITH SKIP | Latest rerun after parser hardening: 85 total, 84 passed, 0 failed, 1 optional real-media test skipped because no LiveKit SFU was configured. |
+| Pricing data unavailable fallback | PASS (local source) | Browser regression simulating HTTP 503 confirms a clear status message and contact link; no browser errors. Public `/api/plans` still returns 404, and this change has not been deployed. |
 | Dependency audit | PASS | `npm audit`: 0 vulnerabilities. |
 | Secret scan | PASS WITH SCOPE | Gitleaks 8.30.1, SHA-256 verified, redacted; 262 reachable commits and the current checkout scanned, no leaks. Unreachable Git objects and credentials outside the checkout are not covered. |
 | Production image and runtime | PASS (isolated) | Image built with BuildKit session CA secret mount in a temporary Dockerfile. Non-root container startup passed; `/healthz` returned 200, Meet `/readyz` returned 503 without an SFU, and temporary container/volume were removed. The tracked Dockerfile grants copied application files read access while keeping `/data` owner-only. |
@@ -26,6 +27,7 @@ Request-parsing review found additional avoidable work before authentication. Sm
 ## Production blockers
 
 - Public homepages and `/tools/` return HTTP 200, but apex `/healthz`, `/api/session`, and `/api/meet/health` return HTTP 404; the Node gateway/API routes are not exposed on the current public origin. Hosting support, deployed application version and API routing must be resolved before release.
+- Follow-up safe GET checks also found `/api/plans`, `/api/company/enquiries/config`, `/api/legal/registration` and `/admin/` return 404. The local pricing fallback is not yet present on the live static site.
 - Live firewall rules, Meet public signaling path and TURN relay have not been tested from the real provider network.
 - Production SMTP, account enrollment/recovery, operator identities, backups/restore, retention, monitoring and incident ownership need authorized operators.
 - Business registration, legal text, VAT status, prices, signatories, data processing choices, product ownership and customer claims need verified founder/legal input.
