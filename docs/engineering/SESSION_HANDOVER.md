@@ -4,16 +4,17 @@
 **Repository:** `TitanByte-co-za/Site`  
 **Branch:** `codex/titanbyte-completion`  
 **Starting verified commit:** `4e209cc04ec48d4a6b88d3794e457c12ce528383` (`origin/main` at task start)  
-**Worktree:** contains uncommitted implementation and documentation changes; review `git status` before continuing.
+**Worktree:** has a pushed verified checkpoint at `2346199`; parser-hardening follow-up changes are currently uncommitted. Review `git status` before continuing.
 
 ## Completed in this session
 
 - Fetched and verified `origin/main`; preserved the starting checkout and created a dedicated local implementation branch.
 - Ran the local CI-equivalent build, lint, format, syntax, site-link, Docker-context, ingress, full test and dependency-audit commands.
 - Reviewed current backend request parsing and added route-specific 8 KB JSON parsing for `/api/auth/:mode` and `/api/profile` before the general 12 MB parser.
+- Continued the source review after the checkpoint: added 8 KB privacy/logout bounds, pre-parse account checks for Invoice Studio and PDF routes, and a 64 KB default parser with 12 MB reserved for document writes/PDF exports. Focused regressions and the full suite pass (84 passed, 0 failed, 1 optional media skip); lint, formatting, syntax, links, Docker context, Meet ingress and dependency audit also pass.
 - Added regression coverage for early 413 responses and auth-attempt accounting.
 - Generated a CycloneDX SBOM with 171 components.
-- Ran checksum-verified Gitleaks 8.30.1 over 261 reachable commits and all changed files; no leaks found. `npm audit signatures` verified signatures for all 171 packages and 34 attestations.
+- Ran checksum-verified Gitleaks 8.30.1 over 262 reachable commits and the current checkout; no leaks found. `npm audit signatures` verified signatures for all 171 packages and 34 attestations.
 - Independent read-only frontend review found no verified release-blocking issue within static inspection; ops review confirmed existing external deployment blockers and flagged the Meet health gate for follow-up.
 - Fixed the production image's restrictive copied-source permissions, then built it using a temporary Dockerfile with the managed BuildKit CA secret mount. The isolated image ran as `node`; `/healthz` returned 200 and Meet `/readyz` returned 503 without a LiveKit SFU. Its temporary volume/container were removed.
 - Added Meet `/readyz`, Compose and Caddy health gates, ingress startup dependency and rollback `--wait`. Compose config passed, Caddy 2.11.2 validated the Caddyfile, and deploy/rollback scripts passed `sh -n`.

@@ -133,6 +133,11 @@ test('authentication and profile JSON bodies are bounded before the shared parse
     oversizedLogin.data.error,
     'Authentication request is too large.',
   );
+  const oversizedLogout = await ctx.call('/api/logout', {
+    body: { extra: 'x'.repeat(9 * 1024) },
+  });
+  assert.equal(oversizedLogout.status, 413);
+  assert.equal(oversizedLogout.data.error, 'Logout request is too large.');
 
   const oversizedProfile = await ctx.call('/api/profile', {
     method: 'PUT',
@@ -158,6 +163,24 @@ test('authentication and profile JSON bodies are bounded before the shared parse
     ).status,
     429,
   );
+});
+
+test('protected Invoice Studio and PDF routes authenticate before JSON parsing', async (t) => {
+  const ctx = await start(t);
+  const workspace = await ctx.call('/api/studio/privacy', { rawBody: '{' });
+  assert.equal(workspace.status, 401);
+  assert.equal(workspace.data.error, 'Sign in to use Invoice Studio.');
+  const pdf = await ctx.call('/api/pdf', { rawBody: '{' });
+  assert.equal(pdf.status, 401);
+  assert.equal(pdf.data.error, 'Sign in to export a PDF.');
+});
+
+test('ordinary JSON routes use a 64 KB limit while document exports retain a larger parser', async (t) => {
+  const ctx = await start(t);
+  const oversized = await ctx.call('/api/not-a-route', {
+    body: { extra: 'x'.repeat(65 * 1024) },
+  });
+  assert.equal(oversized.status, 413);
 });
 
 test('account can revoke every active session without affecting another account', async (t) => {
@@ -467,6 +490,11 @@ test('company mail outbox migration preserves queued rows and enables delivery s
 test('privacy request workflow is authenticated, account-scoped and deduplicates pending categories', async (t) => {
   const ctx = await start(t);
   assert.equal((await ctx.call('/api/legal/privacy-requests')).status, 401);
+  const oversizedAnonymous = await ctx.call('/api/legal/privacy-requests', {
+    body: { category: 'access', extra: 'x'.repeat(9 * 1024) },
+  });
+  assert.equal(oversizedAnonymous.status, 413);
+  assert.equal(oversizedAnonymous.data.error, 'Privacy request is too large.');
   const first = await ctx.user('privacy-request-owner');
   const other = await ctx.user('privacy-request-other');
   assert.equal(
@@ -1950,16 +1978,17 @@ async function start(
 
   async function call(
     path,
-    { cookie, body, method = 'POST', headers = {} } = {},
+    { cookie, body, rawBody, method = 'POST', headers = {} } = {},
   ) {
+    const hasBody = body !== undefined || rawBody !== undefined;
     const response = await fetch(origin + path, {
-      method: body === undefined ? 'GET' : method,
+      method: hasBody ? method : 'GET',
       headers: {
         ...headers,
         ...(cookie ? { Cookie: cookie } : {}),
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
     const data = response.headers
       .get('content-type')

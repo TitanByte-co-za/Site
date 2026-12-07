@@ -283,7 +283,29 @@ app.post(
 app.post('/api/logout/all', boundedCompanyJson('Session revocation'));
 app.use('/api/auth/:mode', boundedCompanyJson('Authentication'));
 app.use('/api/profile', boundedCompanyJson('Profile'));
-app.use(express.json({ limit: '12mb' }));
+app.post('/api/logout', boundedCompanyJson('Logout'));
+app.use('/api/legal/privacy-requests', boundedCompanyJson('Privacy'));
+app.use('/api/studio', (req, res, next) => {
+  if (!account(req))
+    return res.status(401).json({ error: 'Sign in to use Invoice Studio.' });
+  next();
+});
+app.post('/api/pdf', (req, res, next) => {
+  if (!account(req))
+    return res.status(401).json({ error: 'Sign in to export a PDF.' });
+  next();
+});
+const parseStandardJson = express.json({ limit: '64kb' });
+const parseLargeStudioJson = express.json({ limit: '12mb' });
+app.use((req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  if (
+    req.path === '/api/pdf' ||
+    /^\/api\/studio\/businesses\/\d+\/documents(?:\/\d+)?\/?$/.test(req.path)
+  )
+    return parseLargeStudioJson(req, res, next);
+  parseStandardJson(req, res, next);
+});
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   try {

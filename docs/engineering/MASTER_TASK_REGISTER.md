@@ -10,10 +10,10 @@ This register tracks the actionable engineering work from the TitanByte completi
 |---|---|---|
 | Checkout identity and preservation | VERIFIED | `origin` is the requested TitanByte repository; clean starting checkout matched freshly fetched `origin/main` at `4e209cc`. Work is isolated on `codex/titanbyte-completion`. |
 | Existing public frontend and interaction preservation | TESTED | 1,800 internal references across 28 pages pass; existing browser suite covers contact, account, CRM, quote and responsive flows. This phase made no visual redesign. Manual screen-reader certification remains outstanding. |
-| Gateway, account, CRM, quote, Invoice Studio, Signature Studio and Meet | TESTED | Current suite passed 82/82 executed tests. One optional real LiveKit media acceptance test was skipped without an isolated SFU. |
-| Request parser resource bounds | VERIFIED | Added 8 KB pre-parser bounds for authentication and profile writes. Regression proves oversized requests return 413 before login throttling and do not consume an auth attempt. Full suite passed. |
+| Gateway, account, CRM, quote, Invoice Studio, Signature Studio and Meet | TESTED | Latest suite passed 84 tests, with 0 failures and one optional real LiveKit media acceptance test skipped without an isolated SFU. |
+| Request parser resource bounds | VERIFIED (local source scope) | Default JSON bodies are capped at 64 KB; 12 MB is limited to Invoice Studio document writes and PDF exports. Auth, profile, logout, privacy requests and company mutations have 8 KB bounds as appropriate. Invoice Studio/PDF routes authenticate before shared parsing. Focused regressions and the full suite pass. This does not cover edge-level connection/concurrency limits. |
 | Build, lint, formatting, syntax and repository policy checks | VERIFIED | Meet build, ESLint, Prettier, syntax, site-link, Docker-context and Meet-ingress checks passed on this branch. |
-| Dependency and secret scanning | VERIFIED | `npm audit` found 0 vulnerabilities; `npm audit signatures` verified registry signatures for all 171 packages (34 attestations). Checksum-verified Gitleaks 8.30.1 scanned 261 reachable commits and all changed files (~2.96 MB) with redaction; no leaks found. |
+| Dependency and secret scanning | VERIFIED | `npm audit` found 0 vulnerabilities; `npm audit signatures` verified registry signatures for all 171 packages (34 attestations). Checksum-verified Gitleaks 8.30.1 scanned 262 reachable commits (~4.49 MB) and the current checkout (~2.97 MB) with full redaction; no leaks found. |
 | SBOM | VERIFIED | CycloneDX 1.5 generated from `invoice-studio/package-lock.json`; 171 components. Regenerate after dependency/lockfile changes. |
 | Production container | VERIFIED | Final image built with a temporary Dockerfile containing the cloud-documented BuildKit CA secret mount; the tracked Dockerfile keeps credentials out. Isolated runtime ran as `node`, `/healthz` returned 200, and Meet `/readyz` returned 503 without an SFU. Caddyfile validates and Compose config parses. |
 | Meet production readiness gate | VERIFIED (source/runtime scope) | New `/api/meet/readyz`, Compose health check, Caddy active health check and startup dependency hold initial ingress until configured media is healthy. Deploy/rollback wait for Compose health. Static policy regression, Caddy validation and isolated no-SFU runtime behavior pass; public host firewall/traffic behavior remains unverified. |
@@ -26,8 +26,6 @@ This register tracks the actionable engineering work from the TitanByte completi
 
 ## Next actions
 
-1. Run Gitleaks over the final changed files, including the new infrastructure and documentation; verify npm registry signatures if supported.
-2. Complete `git diff --check`, inspect the full diff and ensure no tracked frontend or business files changed outside the described scope.
-3. Confirm temporary Compose files, containers and volumes are gone and update the test/security records.
-4. Commit a coherent verified milestone on this branch and push only the implementation branch if Git access allows; never push unfinished work to `main`.
-5. Continue the broader backlog in [Implementation Roadmap](IMPLEMENTATION_ROADMAP.md); external hosting, legal and business decisions remain blockers.
+1. Commit the verified parser follow-up and push only `codex/titanbyte-completion`; full suite, diff review and redacted working-tree/history secret scans have passed.
+2. Continue source security and accessibility reviews where tools permit. These can proceed independently while hosting, legal and business decisions are pending.
+3. Keep the external gates in [Blockers](BLOCKERS.md) visible; no deployment, DNS, mail or payment action is required to continue local engineering.
