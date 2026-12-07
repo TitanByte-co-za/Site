@@ -118,6 +118,12 @@ const auth = (origin, name) =>
     username: name,
     password: 'fictional-test-password',
   });
+test('Meet readiness blocks traffic until LiveKit is configured and healthy', async (t) => {
+  const { origin } = await backend(t, { configuredMedia: false });
+  const response = await fetch(origin + meet + '/readyz');
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { status: 'unavailable' });
+});
 test('Meet invites ignore an untrusted Host when no public origin is configured', async (t) => {
   const { origin } = await backend(t, {
     configuredMedia: false,

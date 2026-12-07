@@ -334,6 +334,11 @@ export function installMeet(app, db, account, env = process.env) {
   api.get('/health', (_req, res) =>
     res.json({ app: true, configured: !!media, media: healthy }),
   );
+  api.get('/readyz', (_req, res) => {
+    if (!media || healthy !== true)
+      return res.status(503).json({ status: 'unavailable' });
+    res.json({ status: 'ready' });
+  });
   api.get('/account', (req, res) =>
     res.json({
       username: req.user?.username || null,

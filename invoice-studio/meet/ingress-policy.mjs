@@ -108,6 +108,11 @@ export function validateMeetIngressConfiguration(caddyfile, composeFile) {
     'The production gateway stop grace must exceed its default 30-second shutdown drain.',
   );
   requireMatch(
+    app,
+    /^\s+test:\s+\["CMD","node","-e","fetch\('http:\/\/127\.0\.0\.1:8080\/api\/meet\/readyz'\)/m,
+    'The production gateway healthcheck must require Meet media readiness.',
+  );
+  requireMatch(
     liveKit,
     /^\s+image:\s*livekit\/livekit-server:v\d+\.\d+\.\d+\s*$/m,
     'The production LiveKit image must use an explicit version tag.',
@@ -116,6 +121,16 @@ export function validateMeetIngressConfiguration(caddyfile, composeFile) {
     ingress,
     /^\s+image:\s*caddy:\d+\.\d+\.\d+\s*$/m,
     'The production Caddy image must use an explicit version tag.',
+  );
+  requireMatch(
+    ingress,
+    /^\s+depends_on:\s*\n\s+titanbyte:\s*\n\s+condition:\s*service_healthy\s*$/m,
+    'Caddy must wait until the gateway and Meet media are healthy.',
+  );
+  requireMatch(
+    site,
+    /reverse_proxy\s+127\.0\.0\.1:8080\s*\{\s*health_uri\s+\/api\/meet\/readyz\s+health_interval\s+5s\s+health_timeout\s+3s\s*\}/,
+    'The public proxy must stop routing to a gateway that is not Meet-ready.',
   );
   if (/^\s*(?:ports|expose)\s*:/m.test(compose))
     throw new Error(

@@ -7,4 +7,4 @@ cd "$(dirname "$0")"
 docker compose -f compose.production.yml --env-file .env config -q
 docker compose -f compose.production.yml --env-file .env build titanbyte
 docker compose -f compose.production.yml --env-file .env up -d --wait
-curl -fsS http://127.0.0.1:8080/api/meet/health
+curl -fsS http://127.0.0.1:8080/api/meet/readyz

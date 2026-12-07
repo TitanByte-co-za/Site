@@ -119,6 +119,47 @@ test('account authentication rate limit allows 15 requests per source window', a
   );
 });
 
+test('authentication and profile JSON bodies are bounded before the shared parser', async (t) => {
+  const ctx = await start(t);
+  const oversizedLogin = await ctx.call('/api/auth/login', {
+    body: {
+      username: 'bounded-user',
+      password: 'valid-password',
+      extra: 'x'.repeat(9 * 1024),
+    },
+  });
+  assert.equal(oversizedLogin.status, 413);
+  assert.equal(
+    oversizedLogin.data.error,
+    'Authentication request is too large.',
+  );
+
+  const oversizedProfile = await ctx.call('/api/profile', {
+    method: 'PUT',
+    body: { name: 'Synthetic', extra: 'x'.repeat(9 * 1024) },
+  });
+  assert.equal(oversizedProfile.status, 413);
+  assert.equal(oversizedProfile.data.error, 'Profile request is too large.');
+
+  for (let attempt = 0; attempt < 15; attempt++)
+    assert.equal(
+      (
+        await ctx.call('/api/auth/login', {
+          body: { username: 'x', password: 'not-a-valid-password' },
+        })
+      ).status,
+      400,
+    );
+  assert.equal(
+    (
+      await ctx.call('/api/auth/login', {
+        body: { username: 'x', password: 'not-a-valid-password' },
+      })
+    ).status,
+    429,
+  );
+});
+
 test('account can revoke every active session without affecting another account', async (t) => {
   const ctx = await start(t),
     user = await ctx.user('logout-all-owner'),

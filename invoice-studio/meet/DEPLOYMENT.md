@@ -34,7 +34,7 @@ docker compose -f compose.production.yml ps
 curl -fsS https://titanbyte.co.za/api/meet/health
 ```
 
-Require `configured: true` and `media: true` before opening the Tools page to production traffic. Set `TRUST_SINGLE_PROXY=1` only with a private single-hop gateway behind Caddy. Use off-host HTTPS probes for the marketing app, API and signaling path. Keep the LiveKit metrics service private. For token or guest issues inspect the HTTP status without logging query strings, raw SDP, tokens, passwords, display names or chat contents.
+The production gateway readiness route `/api/meet/readyz` returns HTTP 200 only when LiveKit is configured and its health check succeeds. Compose waits for this route before starting Caddy, Caddy actively checks it before routing site requests, and deploy/rollback wait for the gateway healthcheck. The diagnostic `/api/meet/health` endpoint remains available for the separate `configured` and `media` fields. Set `TRUST_SINGLE_PROXY=1` only with a private single-hop gateway behind Caddy. Use off-host HTTPS probes for the marketing app, API and signaling path. Keep the LiveKit metrics service private. For token or guest issues inspect the HTTP status without logging query strings, raw SDP, tokens, passwords, display names or chat contents.
 
 ## Port matrix
 

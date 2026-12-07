@@ -281,6 +281,8 @@ app.post(
   boundedCompanyJson('Staff session revocation'),
 );
 app.post('/api/logout/all', boundedCompanyJson('Session revocation'));
+app.use('/api/auth/:mode', boundedCompanyJson('Authentication'));
+app.use('/api/profile', boundedCompanyJson('Profile'));
 app.use(express.json({ limit: '12mb' }));
 app.get('/healthz', (_req, res) => {
   res.set('Cache-Control', 'no-store');
